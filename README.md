@@ -1,1 +1,96 @@
 # embroidery-calculator
+
+A browser calculator that turns an embroidery job into estimates of needle thread, bobbin thread, backing and topping
+and machine run time, per piece and per order. Each output feeds one of two purposes: **BOM usage** (material
+quantities) or **capacity planning** (machine hours and pieces per week). The formulas and a worked example for each
+are in the app's own Guide tab and in [SPEC.md](SPEC.md).
+
+Every rate and cost in this repository is a flat round placeholder. Set your own under *Settings and lists*.
+
+Author: Manuel Campos, built with Claude Code.
+
+## Install
+
+Needs Python 3.13 and Node 22 (the versions this was run on, on Linux).
+
+```sh
+git clone https://github.com/ccmanuelf/embroidery-calculator.git
+cd embroidery-calculator
+python3 -m venv backend/.venv
+backend/.venv/bin/python -m pip install -r backend/requirements-dev.txt
+cd frontend
+npm ci
+```
+
+`backend/requirements.txt` holds what the app needs to run; `requirements-dev.txt` adds the test tools.
+
+## Run
+
+```sh
+cd frontend
+npm run build
+npm run backend
+```
+
+Open http://127.0.0.1:8712. The backend serves the built page and listens on 127.0.0.1 only.
+
+To work on the page with live reload, run `npm run backend` in one terminal and `npm run dev` in another, then open
+http://127.0.0.1:5712; the page sends its `/api` calls to the backend.
+
+The ports are 8712 (backend) and 5712 (page), so the four calculators can run side by side. To change them, copy
+`.env.example` to `.env` and edit it.
+
+The saved data is one SQLite file, `backend/data/embroidery.sqlite`, made on first run from the placeholder defaults in
+`backend/app/seed/settings.json`. Set `EMBROIDERY_DB` to keep it somewhere else. It is not committed.
+
+### Solo and team modes
+
+The app starts in **solo** mode: no sign-in, and whoever opens the page is Admin. So it listens on 127.0.0.1 only, and
+in solo mode the app itself refuses any request that does not come from this computer by a loopback name
+(`127.0.0.1` or `localhost`). An Admin can switch to **team** mode on the *Accounts* tab, which adds sign-in and the
+four roles:
+
+| Role | Can |
+|---|---|
+| Reader | View results and the settings, read-only. |
+| Creator | Enter a job and run it. |
+| PowerUser | Change settings, lists, rates and costs; see costs; change a setting for one run. |
+| Admin | All of that, plus accounts and the mode. |
+
+Only PowerUser and Admin see a rate or a cost, on screen or in an export.
+
+To serve a team from another address (for example behind a reverse proxy), set two variables before starting the
+backend:
+
+| Variable | What it does |
+|---|---|
+| `EMBROIDERY_ALLOWED_HOSTS` | Host names the app answers to, comma-separated, besides the loopback ones. Any other name is refused. |
+| `EMBROIDERY_COOKIE_SECURE` | `1` when the page is served over HTTPS: the sign-in cookie is marked Secure and the browser is told to keep using HTTPS. |
+
+## Test
+
+```sh
+backend/.venv/bin/python -m pytest backend
+cd frontend
+npm run typecheck
+npm test
+npm run test:browser-install
+npm run test:e2e
+```
+
+`test:browser-install` downloads Playwright's Chromium into `frontend/node_modules`; the browser tests start the backend
+on a throwaway database of their own.
+
+## Exports and the hand-off file
+
+Each saved result exports as CSV, XLSX or PDF, each a copy of the saved result, and as a JSON hand-off file for
+another app. The hand-off file carries quantities and minutes only, never a rate or a cost, whoever exports it. Its
+fields follow the Calculator conventions note v1.1, section 6; an example is
+`examples/handoff-example.json`.
+
+## The shared thread math
+
+`backend/app/threadmath.py` is a marked copy of the thread math (unit conversions, weight from tex, waste applied
+once, the cone count rule) that the thread consumption calculator owns. It names the version it came from and runs
+against the same known-answer tests (`backend/tests/test_threadmath.py`). Change it only when the owner's version
+changes. Embroidery thread has its own list here, separate from sewing thread.
