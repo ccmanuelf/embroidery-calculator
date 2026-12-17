@@ -59,6 +59,8 @@
     "machine": "Máquina",
     "bobbin": "Bobina",
     "machineLine": "{heads} cabezas, {speed} puntadas por minuto",
+    "compareHeads": "Cabezas comparadas, hasta (1 a 24)",
+    "compareHeadsEmpty": "Déjalo vacío para las {heads} cabezas de la máquina.",
     "perColor": "Puntadas por color (opcional)",
     "perColorHint": "Agrega una fila por color para contar conos por color. Déjalo vacío para un total de hilo.",
     "addColor": "Agregar fila de color",

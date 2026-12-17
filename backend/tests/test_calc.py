@@ -256,8 +256,27 @@ def test_thread_cost_follows_each_items_cone_length():
     assert c["thread_per_order_up"] == pytest.approx(440)
 
 
-def test_heads_compared_from_1_to_12_on_the_same_cycle():
+def test_heads_compared_stop_at_the_machines_own_heads_by_default():
+    # Owner, Dec 17: the table goes as far as the person picks; left empty, to the picked machine's heads (6 here)
     out = run()
+    assert [r["heads"] for r in out["head_comparison"]] == list(range(1, 7))
+    assert out["inputs_used"]["compare_heads"] == 6
+    assert [r["heads"] for r in run({"compare_heads": ""})["head_comparison"]] == list(range(1, 7))
+
+
+def test_heads_compared_go_as_far_as_the_person_picks_up_to_24():
+    assert [r["heads"] for r in run({"compare_heads": 4})["head_comparison"]] == [1, 2, 3, 4]
+    assert len(run({"compare_heads": "24"})["head_comparison"]) == 24
+    with pytest.raises(calc.InputError) as err:
+        run({"compare_heads": 25})
+    assert (err.value.code, err.value.field, err.value.params) == ("at_most", "compare_heads", {"maximum": 24})
+    with pytest.raises(calc.InputError) as err:
+        run({"compare_heads": 0})
+    assert (err.value.code, err.value.field) == ("at_least", "compare_heads")
+
+
+def test_heads_compared_from_1_to_12_on_the_same_cycle():
+    out = run({"compare_heads": 12})
     rows = out["head_comparison"]
     assert [r["heads"] for r in rows] == list(range(1, 13))
     six = rows[5]

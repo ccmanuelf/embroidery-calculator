@@ -28,6 +28,7 @@ function blank(): Inputs {
     thread_item_id: lists.value.thread_items[0]?.id ?? '',
     machine_id: lists.value.machines[0]?.id ?? '',
     bobbin_id: lists.value.bobbins[0]?.id ?? '',
+    compare_heads: '',
   }
 }
 
@@ -60,6 +61,8 @@ const machineOptions = computed(() => lists.value.machines.map(row => ({
   value: row.id,
   label: `${row.name}: ${t('job.machineLine', { heads: row.heads, speed: row.speed_spm })}`,
 })))
+// Left empty, the heads table stops at the picked machine's own heads; the hint under the field says how many.
+const machineHeads = computed(() => (lists.value.machines.find(row => row.id === job.machine_id) ?? lists.value.machines[0])?.heads)
 const settingOptions = computed(() => Object.keys(store.settings!.settings)
   .filter(key => !(key in oneRun))
   .map(key => ({ value: key, label: fieldName(key) })))
@@ -141,6 +144,12 @@ async function run() {
       </Field>
       <Field v-slot="{ id }" :label="t('job.machine')">
         <NativeSelect :id="id" v-model="job.machine_id" :options="machineOptions" />
+      </Field>
+      <Field v-slot="{ id }" :label="t('job.compareHeads')">
+        <Input :id="id" v-model="job.compare_heads" inputmode="numeric" />
+        <p v-if="machineHeads" class="text-body-compact text-muted-foreground" data-testid="compare-heads-hint">
+          {{ t('job.compareHeadsEmpty', { heads: machineHeads }) }}
+        </p>
       </Field>
       <Field v-slot="{ id }" :label="t('job.bobbin')">
         <NativeSelect :id="id" v-model="job.bobbin_id" :options="options(lists.bobbins)" />

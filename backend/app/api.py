@@ -19,7 +19,8 @@ from app.rules import SOURCE_TAGS, RuleError, check_lists, check_settings, check
 router = APIRouter(prefix="/api")
 
 INPUT_KEYS = ("stitches", "stitches_per_color", "colors", "trims", "logos", "pieces_per_hoop", "quantity",
-              "thread_item_id", "bobbin_id", "hoop_id", "layers", "topping", "machine_id")
+              "thread_item_id", "bobbin_id", "hoop_id", "layers", "topping", "machine_id",
+              "compare_heads")
 
 
 def _bad(code: str, where: str, **params):

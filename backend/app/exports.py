@@ -136,7 +136,7 @@ def head_columns(lang: str) -> list[str]:
 
 
 def head_rows(view: dict, lang: str) -> list[list[str]]:
-    """Capacity of the same order on 1 to 12 heads; for a machine of up to 12 heads, its row is the one the result above uses."""
+    """Capacity of the same order on 1 head up to the heads the person picked (by default the machine's own, whose row is the one the result above uses)."""
     return [[str(h["heads"]), _num(h["min_per_piece"], 3), _num(h["pieces_per_machine_hour"], 2),
              _num(h["pieces_per_week"], 1), _num(h["hours_per_order"], 2), _num(h["weeks_for_order"], 2)]
             for h in view["output"].get("head_comparison", [])]

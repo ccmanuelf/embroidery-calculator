@@ -67,6 +67,7 @@ const JOB_FIELDS: Record<string, string> = {
   thread_item_id: 'job.threadItem',
   machine_id: 'job.machine',
   bobbin_id: 'job.bobbin',
+  compare_heads: 'job.compareHeads',
   stitches_per_color: 'job.perColor',
   username: 'signIn.username',
   password: 'signIn.password',

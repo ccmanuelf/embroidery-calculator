@@ -185,6 +185,37 @@ def test_a_machine_of_up_to_24_heads_is_accepted_and_divides_the_cycle(solo):
     assert solo.post("/api/calculate", json={"inputs": {**JOB, "machine_id": "machine-24"}}).status_code == 200
 
 
+def test_the_heads_table_follows_the_machine_or_the_persons_pick_and_is_saved_with_the_run(solo):
+    lists = solo.get("/api/settings").json()["lists"]
+    lists["machines"].append({"id": "machine-21", "name": "Machine 21", "heads": 21, "speed_spm": 800})
+    assert solo.put("/api/settings", json={"lists": lists}).status_code == 200
+    # left empty, the table goes to the picked machine's 21 heads, and its last row is the machine's own result
+    view = solo.post("/api/calculate", json={"inputs": {**JOB, "machine_id": "machine-21", "compare_heads": ""}}).json()
+    rows = view["output"]["head_comparison"]
+    assert [r["heads"] for r in rows] == list(range(1, 22))
+    assert rows[-1]["min_per_piece"] == pytest.approx(view["output"]["machine"]["min_per_piece"])
+    assert view["inputs"]["compare_heads"] == 21
+    # a person who thinks in 1 to 4 heads picks 4; the saved run, its screen and its exports all show 4 rows
+    view = solo.post("/api/calculate", json={"inputs": {**JOB, "machine_id": "machine-21", "compare_heads": "4"}}).json()
+    assert view["inputs"]["compare_heads"] == 4
+    again = solo.get(f"/api/results/{view['id']}").json()
+    assert [r[0] for r in again["shown"]["heads"]] == ["1", "2", "3", "4"]
+    text = solo.get(f"/api/results/{view['id']}/export/csv").content.decode("utf-8-sig")
+    out = list(csv.reader(io.StringIO(text)))
+    start = out.index(["Heads compared"]) + 2
+    assert [r[0] for r in out[start:start + 4]] == ["1", "2", "3", "4"]
+    assert out[start + 4] == []
+    sheet = load_workbook(io.BytesIO(solo.get(f"/api/results/{view['id']}/export/xlsx").content))["Heads compared"]
+    assert [c.value for c in sheet["A"]] == ["Heads", "1", "2", "3", "4"]
+    # the pick comes back for the next job as typed
+    assert solo.get("/api/last-inputs").json()["inputs"]["compare_heads"] == "4"
+    # 25 is refused
+    r = solo.post("/api/calculate", json={"inputs": {**JOB, "compare_heads": 25}})
+    assert r.status_code == 422
+    assert r.json()["detail"]["field"] == "compare_heads"
+    assert r.json()["detail"]["params"] == {"maximum": 24}
+
+
 def test_a_one_run_change_is_marked_and_leaves_the_saved_settings_alone(solo):
     view = solo.post("/api/calculate", json={"inputs": JOB, "one_run": {"bobbin_waste_percent": 10}}).json()
     # 10,000 x 0.003 x 1.1 = 33 m
@@ -234,9 +265,10 @@ def test_every_export_is_a_copy_of_the_saved_result(solo):
     assert "(Cones to buy) Tj" in pdf_text(pdf.content)
     es = solo.get(f"{base}/csv?lang=es").content.decode("utf-8-sig")
     assert "Conos a comprar" in es
-    # the head comparison: 12 rows, and the 6-head row matches the result's own machine hours
-    heads = rows[rows.index(["Heads compared"]) + 2: rows.index(["Heads compared"]) + 14]
-    assert [r[0] for r in heads] == [str(n) for n in range(1, 13)]
+    # the head comparison stops at the machine's own 6 heads, and that last row matches the result's machine hours
+    heads = rows[rows.index(["Heads compared"]) + 2: rows.index(["Heads compared"]) + 8]
+    assert [r[0] for r in heads] == [str(n) for n in range(1, 7)]
+    assert rows[rows.index(["Heads compared"]) + 8] == []
     hours = next(r for r in rows if len(r) > 3 and r[1] == "Machine hours")[3]
     assert heads[5][4] == hours
     assert [c.value for c in book["Heads compared"][1]][0] == "Heads"
@@ -245,7 +277,7 @@ def test_every_export_is_a_copy_of_the_saved_result(solo):
     assert ["Thread item 1 (Color 1): Thread waste", "20", "%", "default", ""] in rows
     assert ["Thread item 1 (Color 1): Cone length", "5000", "m", "default", ""] in rows
     shown = solo.get(f"/api/results/{view['id']}").json()["shown"]
-    assert shown["head_columns"][0] == "Heads" and len(shown["heads"]) == 12
+    assert shown["head_columns"][0] == "Heads" and len(shown["heads"]) == 6
 
 
 def test_settings_saved_before_the_per_item_thread_catalog_are_moved_onto_each_item(tmp_path):
@@ -389,6 +421,9 @@ def test_creator_and_reader_cannot_change_a_setting(app, role):
 def test_a_creator_runs_with_everyday_inputs_only(app):
     c = team(app)["creator"]
     assert c.post("/api/calculate", json={"inputs": JOB}).status_code == 200
+    # how far the heads table goes only changes what is shown, so a Creator picks it like any input
+    picked = c.post("/api/calculate", json={"inputs": {**JOB, "compare_heads": 3}}).json()
+    assert len(picked["output"]["head_comparison"]) == 3
     assert c.post("/api/calculate", json={"inputs": JOB, "one_run": {"bobbin_waste_percent": 10}}).status_code == 403
 
 

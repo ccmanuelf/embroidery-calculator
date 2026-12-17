@@ -90,6 +90,7 @@ estimated and flagged until verified. Lengths show in yards and inches by defaul
 | Backing layers | Everyday | 1 (1 to 3) | Madeira backing guide; Brother guidance |
 | Topping | Everyday | off | Brother guidance (via EduTech Wiki) |
 | Machine (heads, speed from the machine list) | Everyday | first machine | Default machine list (estimate); 1 to 24 heads per machine 【M】 Dec 17 |
+| Heads compared, up to | Everyday, optional | the picked machine's heads | 1 to 24; only changes how far the heads table goes 【M】 Dec 17 |
 | Bobbin type | Everyday | L | Default |
 | Needle thread tex (per thread item) | Configurator | 27 | Madeira Polyneon 40 data sheet |
 | Needle thread waste (per thread item) | Configurator | 20% (warn outside 5 to 30%) | 【M】 Dec 14; per item 【M】 Dec 17 |
@@ -133,7 +134,8 @@ shown in yards and inches unless the metric switch is on (1 yd = 0.9144 m, 1 in 
   events; machine minutes per piece = cycle x logos / (heads x pieces per hoop).
 - Capacity: pieces per machine hour = 60 / machine minutes per piece; pieces per week = that x machine hours per
   week. No blended pool of hours; any reduction would be one named setting, and there is none.
-- Heads compared: for 1 to 12 heads, machine minutes per piece = cycle x logos / (heads x pieces per hoop), with
+- Heads compared: for 1 head up to the heads the person picks (1 to 24; left empty, the picked machine's own heads),
+  machine minutes per piece = cycle x logos / (heads x pieces per hoop), with
   pieces per machine hour, pieces per week, machine hours for the order and weeks for the order, using the picked
   machine's speed.
 
@@ -142,7 +144,8 @@ shown in yards and inches unless the metric switch is on (1 yd = 0.9144 m, 1 in 
 - **BOM usage:** per thread item yards (meters), pounds, grams and cones (exact and rounded up); bobbins as yards,
   pounds and each; backing and topping as pre-cut sheets, or roll length and area in the roll form.
 - **Capacity planning:** pieces per machine hour and per week, with machine minutes per piece and machine hours per
-  order as the working detail, and a table comparing 1 to 12 heads for the same order (hours and weeks).
+  order as the working detail, and a table comparing 1 head up to the picked number of heads for the same order
+  (hours and weeks); the number is saved with the result, so the screen and every export show the same rows.
 - **Cost:** thread cost per piece and per order, PowerUser and Admin only.
 - Each result is saved add-only with its inputs, the settings version, one-run changes, who and when.
 - **Exports:** CSV, XLSX, PDF and the JSON hand-off file, each a copy of a saved result.
@@ -246,8 +249,11 @@ written from that calculator's spec, run against the same known-answer tests. It
 
 - [x] D1 — Thread catalog structure. 【M】 Dec 17: "Per thread item". Waste and cone length are fields of each
   thread item, as in the thread calculator; the bobbin keeps its own waste setting. The worked example is unchanged.
-- [x] D2 — "Heads: 1 (1 to 12 compared)". 【M】 Dec 17: "Add the comparison". The result has a table of 1 to 12 heads
+- [x] D2 — "Heads: 1 (1 to 12 compared)". 【M】 Dec 17: "Add the comparison". The result has a table of heads
   for the order: minutes per piece, pieces per hour and per week, machine hours and weeks for the order.
+  【M】 Dec 17, on how far it goes: "if the user only want to see the comparison from 1 to 4, then just truncate to 4"
+  and, for the default, "machine's own head count". Any role that runs a job picks it (1 to 24), because it only
+  changes what is shown; left empty, the table stops at the picked machine's heads.
 - [x] D3 — Bobbin cross-check threshold. 【M】 Dec 17: "Still no warning but make those two numbers to match". The
   bobbin change interval is no longer a setting: machine time counts a change each time a bobbin runs out (bobbin
   length / bobbin thread per stitch with waste), and the result shows that number for both. No warning.

@@ -4,7 +4,7 @@ import { expect, test } from '@playwright/test'
 // The whole path through the real wiring: the form, the backend, the database file and back to the screen.
 // The worked job is the guide's first example (10,000 stitches, 5 colors, 6 trims, 1,500 pieces on Machine 2).
 
-async function runWorkedJob(page: Page, name: string) {
+async function runWorkedJob(page: Page, name: string, compareHeads = '') {
   await page.goto('/')
   const form = page.getByTestId('job-form')
   await expect(form).toBeVisible()
@@ -19,6 +19,7 @@ async function runWorkedJob(page: Page, name: string) {
   await form.getByLabel('Hoop', { exact: true }).selectOption('hoop-1')
   await form.getByLabel('Machine', { exact: true }).selectOption('machine-2')
   await form.getByLabel('Bobbin', { exact: true }).selectOption('L')
+  await form.getByLabel('Heads compared, up to (1 to 24)').fill(compareHeads)
   await form.getByRole('button', { name: 'Calculate and save' }).click()
   await expect(page.getByTestId('result-name')).toHaveText(name)
 }
@@ -33,9 +34,18 @@ test('a job runs through the backend and its saved result shows the known answer
   await expect(resultRow(page, 'Cones to buy').locator('[col-id="c3"]')).toHaveText('22')
   await expect(resultRow(page, 'Backing, sheets to buy').locator('[col-id="c3"]')).toHaveText('1575')
   await expect(resultRow(page, 'Pieces per week').locator('[col-id="c2"]')).toHaveText('1,211.7')
+  // Left empty, the heads table stops at Machine 2's own 6 heads, and its last row is the result above
+  await expect(page.getByTestId('compare-heads-hint')).toHaveText("Leave empty for the machine's own 6 heads.")
   const heads = page.getByTestId('result-heads')
-  await expect(heads.locator('.ag-row')).toHaveCount(12)
+  await expect(heads.locator('.ag-row')).toHaveCount(6)
   await expect(heads.locator('.ag-row[row-index="5"] [col-id="c3"]')).toHaveText('1,211.7')
+})
+
+test('the heads table goes as far as the person picks', async ({ page }) => {
+  await runWorkedJob(page, 'E2E four heads', '4')
+  await expect(page.getByTestId('result-heads').locator('.ag-row')).toHaveCount(4)
+  await runWorkedJob(page, 'E2E twelve heads', '12')
+  await expect(page.getByTestId('result-heads').locator('.ag-row')).toHaveCount(12)
 })
 
 test('the saved result is listed, and its CSV export is a copy of it', async ({ page, request }) => {

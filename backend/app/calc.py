@@ -53,6 +53,8 @@ class Warning_:
 
 
 INPUT_MAX = 100_000_000
+# Heads on one machine of the machine list, and the most rows the heads table can show (owner, Dec 17).
+MAX_HEADS = 24
 
 
 def _require_int(inputs: dict, name: str, minimum: int, default=None) -> int:
@@ -188,6 +190,13 @@ def calculate(inputs: dict, settings: dict, lists: dict) -> dict:
         raise InputError("list_empty", "bobbin_id")
     bobbin = _find(bobbins, inputs.get("bobbin_id") or bobbins[0]["id"], "bobbin_id")
     topping_on = bool(inputs.get("topping", False))
+    # How far the heads table goes is the person's pick; left empty, it stops at the picked machine's own heads.
+    if inputs.get("compare_heads") in (None, ""):
+        compare_heads = machine["heads"]
+    else:
+        compare_heads = _require_int(inputs, "compare_heads", 1)
+        if compare_heads > MAX_HEADS:
+            raise InputError("at_most", "compare_heads", maximum=MAX_HEADS)
 
     warnings: list[Warning_] = []
 
@@ -384,9 +393,9 @@ def calculate(inputs: dict, settings: dict, lists: dict) -> dict:
         "weeks_for_order": order_min / 60 / hours_week,
     }
 
-    # Head comparison (SPEC 4): the same cycle, at the picked machine's speed, on 1 to 12 heads
+    # Head comparison (SPEC 4): the same cycle, at the picked machine's speed, on 1 to compare_heads heads
     head_comparison = []
-    for n_heads in range(1, 13):
+    for n_heads in range(1, compare_heads + 1):
         per_piece = cycle_min * logos / (n_heads * per_hoop)
         head_comparison.append({
             "heads": n_heads,
@@ -416,7 +425,7 @@ def calculate(inputs: dict, settings: dict, lists: dict) -> dict:
             "stitches": stitches, "colors": colors, "trims": trims, "logos": logos,
             "pieces_per_hoop": per_hoop, "quantity": quantity, "layers": layers,
             "hoop_id": hoop["id"], "thread_item_id": thread_item["id"], "machine_id": machine["id"],
-            "bobbin_id": bobbin["id"], "topping": topping_on,
+            "bobbin_id": bobbin["id"], "topping": topping_on, "compare_heads": compare_heads,
             "stitches_per_color": [{"stitches": s, "thread_item_id": it["id"]} for it, s in rows] if per_color else [],
         },
         "needle": needle,
