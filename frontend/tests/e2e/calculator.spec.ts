@@ -16,9 +16,9 @@ async function runWorkedJob(page: Page, name: string) {
   await form.getByLabel('Pieces per hoop').fill('1')
   await form.getByLabel('Order quantity (pieces)').fill('1500')
   await form.getByLabel('Backing layers').fill('1')
-  await form.getByLabel('Hoop').selectOption('hoop-1')
-  await form.getByLabel('Machine').selectOption('machine-2')
-  await form.getByLabel('Bobbin').selectOption('L')
+  await form.getByLabel('Hoop', { exact: true }).selectOption('hoop-1')
+  await form.getByLabel('Machine', { exact: true }).selectOption('machine-2')
+  await form.getByLabel('Bobbin', { exact: true }).selectOption('L')
   await form.getByRole('button', { name: 'Calculate and save' }).click()
   await expect(page.getByTestId('result-name')).toHaveText(name)
 }

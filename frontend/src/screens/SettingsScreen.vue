@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { ColDef } from 'ag-grid-community'
 import type { Lang, ListRow, Lists, Version } from '@/api'
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref, toRaw, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
 import { api } from '@/api'
@@ -19,6 +19,11 @@ const s = computed(() => store.settings!)
 const words = computed(() => s.value.labels[locale.value as Lang])
 const readOnly = computed(() => s.value.read_only)
 
+// The store's settings are a reactive proxy, which structuredClone refuses; clone the plain object underneath.
+function copyLists(): Lists {
+  return structuredClone(toRaw(store.settings!.lists))
+}
+
 const GROUPS = ['thread', 'stabilizer', 'topping', 'machine', 'capacity']
 const LIST_NAMES = ['thread_items', 'hoops', 'machines', 'bobbins'] as const
 const NUMBER_FIELDS = new Set(['tex', 'length_in', 'width_in', 'heads', 'speed_spm', 'length_m'])
@@ -26,7 +31,7 @@ const NUMBER_FIELDS = new Set(['tex', 'length_in', 'width_in', 'heads', 'speed_s
 // The form keeps what the person typed as text; the backend checks it and names any field it refuses.
 const values = reactive<Record<string, string | boolean>>({})
 const sources = reactive<Record<string, string>>({})
-const lists = ref<Lists>(structuredClone(s.value.lists))
+const lists = ref<Lists>(copyLists())
 const note = ref('')
 const problem = ref('')
 const versions = ref<Version[]>([])
@@ -43,7 +48,7 @@ function reset() {
     values[name] = shown(meta.value)
     sources[name] = meta.source
   }
-  lists.value = structuredClone(s.value.lists)
+  lists.value = copyLists()
   note.value = ''
 }
 

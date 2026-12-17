@@ -77,7 +77,7 @@ onMounted(start)
         </div>
       </div>
       <Tabs v-model="tab">
-        <TabsList>
+        <TabsList class="max-w-full flex-wrap justify-start group-data-horizontal/tabs:h-auto">
           <TabsTrigger value="calculate">
             {{ t('tabs.calculate') }}
           </TabsTrigger>
