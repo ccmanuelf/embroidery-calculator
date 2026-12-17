@@ -68,7 +68,7 @@ Only PowerUser and Admin change settings and lists. Creator and Reader see the s
 
 Saving writes a new settings version with your name, the time and an optional note. Nothing is overwritten, and the list of versions shows who changed what and when. A value that breaks a rule, such as machine hours per week above the legal maximum for the plan year, is refused with the field named.
 
-The lists hold the embroidery thread items, hoops, machines and bobbins. Each thread item carries its own tex, waste and cone length. Embroidery thread has its own list and is never mixed with sewing thread.
+The lists hold the embroidery thread items, hoops, machines and bobbins. A machine has 1 to 24 heads. Each thread item carries its own tex, waste and cone length. Embroidery thread has its own list and is never mixed with sewing thread.
 
 ## Exports and the hand-off file
 

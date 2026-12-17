@@ -164,10 +164,25 @@ def test_lists_can_be_changed_and_a_job_picks_from_them(solo):
 
 def test_a_list_with_a_bad_row_is_refused_by_row(solo):
     lists = solo.get("/api/settings").json()["lists"]
-    lists["machines"][0]["heads"] = 13
+    lists["machines"][0]["heads"] = 25
     r = solo.put("/api/settings", json={"lists": lists})
     assert r.status_code == 422
     assert r.json()["detail"]["field"] == "machines.1.heads"
+    assert r.json()["detail"]["params"] == {"maximum": 24}
+
+
+def test_a_machine_of_up_to_24_heads_is_accepted_and_divides_the_cycle(solo):
+    # Owner, Dec 17: a machine may have up to 24 heads; a 21-head machine runs like any other
+    lists = solo.get("/api/settings").json()["lists"]
+    lists["machines"].append({"id": "machine-21", "name": "Machine 21", "heads": 21, "speed_spm": 800})
+    lists["machines"].append({"id": "machine-24", "name": "Machine 24", "heads": 24, "speed_spm": 800})
+    assert solo.put("/api/settings", json={"lists": lists}).status_code == 200
+    six = solo.post("/api/calculate", json={"inputs": JOB}).json()["output"]["machine"]
+    big = solo.post("/api/calculate", json={"inputs": {**JOB, "machine_id": "machine-21"}}).json()["output"]["machine"]
+    assert big["heads"] == 21 and big["cycle_min"] == pytest.approx(six["cycle_min"])
+    # 13.667 min per cycle / 21 heads = 0.6508 min per piece
+    assert big["min_per_piece"] == pytest.approx(six["cycle_min"] / 21)
+    assert solo.post("/api/calculate", json={"inputs": {**JOB, "machine_id": "machine-24"}}).status_code == 200
 
 
 def test_a_one_run_change_is_marked_and_leaves_the_saved_settings_alone(solo):

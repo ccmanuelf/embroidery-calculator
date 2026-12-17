@@ -98,7 +98,7 @@ LIST_FIELDS = {
     "thread_items": {"text": ("id", "name", "type", "size", "color"), "number": (("tex", 0.1, False, None), ("waste_percent", 0, False, None),
                                                                           ("cone_length_m", 1, False, None))},
     "hoops": {"text": ("id", "name"), "number": (("length_in", 0.1, False, None), ("width_in", 0.1, False, None))},
-    "machines": {"text": ("id", "name"), "number": (("heads", 1, True, 12), ("speed_spm", 1, False, None))},
+    "machines": {"text": ("id", "name"), "number": (("heads", 1, True, 24), ("speed_spm", 1, False, None))},
     "bobbins": {"text": ("id", "name"), "number": (("length_m", 0.1, False, None),)},
 }
 

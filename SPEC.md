@@ -89,7 +89,7 @@ estimated and flagged until verified. Lengths show in yards and inches by defaul
 | Hoop (from the hoop list) | Everyday | required | The user's own hoop list |
 | Backing layers | Everyday | 1 (1 to 3) | Madeira backing guide; Brother guidance |
 | Topping | Everyday | off | Brother guidance (via EduTech Wiki) |
-| Machine (heads, speed from the machine list) | Everyday | first machine | Default machine list (estimate) |
+| Machine (heads, speed from the machine list) | Everyday | first machine | Default machine list (estimate); 1 to 24 heads per machine 【M】 Dec 17 |
 | Bobbin type | Everyday | L | Default |
 | Needle thread tex (per thread item) | Configurator | 27 | Madeira Polyneon 40 data sheet |
 | Needle thread waste (per thread item) | Configurator | 20% (warn outside 5 to 30%) | 【M】 Dec 14; per item 【M】 Dec 17 |

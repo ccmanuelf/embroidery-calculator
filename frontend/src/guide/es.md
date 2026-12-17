@@ -68,7 +68,7 @@ Solo PowerUser y Admin cambian la configuración y las listas. Creador y Lector 
 
 Guardar escribe una nueva versión de la configuración con tu nombre, la hora y una nota opcional. Nada se sobrescribe, y la lista de versiones muestra quién cambió qué y cuándo. Un valor que rompe una regla, como horas de máquina por semana arriba del máximo legal del año del plan, se rechaza y se nombra el campo.
 
-Las listas guardan los hilos de bordado, los bastidores, las máquinas y las bobinas. Cada hilo lleva su propio tex, desperdicio y largo del cono. El hilo de bordado tiene su propia lista y nunca se mezcla con el hilo de costura.
+Las listas guardan los hilos de bordado, los bastidores, las máquinas y las bobinas. Una máquina tiene de 1 a 24 cabezas. Cada hilo lleva su propio tex, desperdicio y largo del cono. El hilo de bordado tiene su propia lista y nunca se mezcla con el hilo de costura.
 
 ## Exportaciones y archivo de entrega
 
