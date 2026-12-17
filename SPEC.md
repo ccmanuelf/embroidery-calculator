@@ -223,7 +223,7 @@ Nothing leaves the machine, as far as the backend's code paths (`backend/app/`) 
 Follows Calculator conventions note v1.1. Its word-for-word copy, `docs/CONVENTIONS.md`, waits on D4.
 
 Delivery rung: 1 user space, no admin (Python and Node run as the user).
-Licence: AGPL-3.0 or MIT by what the app is; the owner's call before the first release.
+Licence: MIT (the owner's choice, 2026-12-17); see LICENSE.
 Interface language: English and Spanish.
 Platforms: Linux with Python 3.13 and Node 22, as run for this pull request; macOS not yet tried.
 Web interface: the personal-project web starter (Vue 3, Vite, Tailwind, AG Grid Community), with its visual standard.

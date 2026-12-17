@@ -7,7 +7,7 @@ are in the app's own Guide tab and in [SPEC.md](SPEC.md).
 
 Every rate and cost in this repository is a flat round placeholder. Set your own under *Settings and lists*.
 
-Author: Manuel Campos, built with Claude Code.
+Author: Manuel Campos, built with Claude Code. Licence: MIT, see [LICENSE](LICENSE).
 
 ## Install
 
