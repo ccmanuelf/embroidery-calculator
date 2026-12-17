@@ -139,11 +139,13 @@ test('the language switch changes the text and survives a reload', async ({ page
 
 test('Inter really loads, in the three weights the tokens use', async ({ page }) => {
   await page.goto('/')
-  await page.evaluate(() => document.fonts.ready)
-  const loaded = await page.evaluate(() => [...document.fonts]
-    .filter(font => font.family.replace(/["']/g, '') === 'Inter' && font.status === 'loaded')
-    .map(font => font.weight))
-  expect(new Set(loaded)).toEqual(new Set(['400', '500', '600']))
+  // document.fonts.ready can settle before the page has asked for every weight, so wait for all three.
+  await expect.poll(async () => new Set(await page.evaluate(async () => {
+    await document.fonts.ready
+    return [...document.fonts]
+      .filter(font => font.family.replace(/["']/g, '') === 'Inter' && font.status === 'loaded')
+      .map(font => font.weight)
+  }))).toEqual(new Set(['400', '500', '600']))
   await expect(page.locator('body')).toHaveCSS('font-family', /^Inter/)
 })
 
