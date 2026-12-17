@@ -129,6 +129,19 @@ def table_rows(view: dict, lang: str, units: str) -> list[list[str]]:
     return rows
 
 
+def head_columns(lang: str) -> list[str]:
+    w = WORDS[lang]
+    return [w["heads_col"], w["machine_minutes"], w["pieces_per_hour"], w["pieces_per_week"],
+            w["hours_for_order"], w["weeks_for_order"]]
+
+
+def head_rows(view: dict, lang: str) -> list[list[str]]:
+    """Capacity of the same order on 1 to 12 heads; the picked machine's row is the one the result above uses."""
+    return [[str(h["heads"]), _num(h["min_per_piece"], 3), _num(h["pieces_per_machine_hour"], 2),
+             _num(h["pieces_per_week"], 1), _num(h["hours_per_order"], 2), _num(h["weeks_for_order"], 2)]
+            for h in view["output"].get("head_comparison", [])]
+
+
 def screen_tables(view: dict, lang: str, units: str) -> dict:
     """What the page shows for a saved result: the same rows the exports write, so the two never differ."""
     w = WORDS[lang]
@@ -138,6 +151,9 @@ def screen_tables(view: dict, lang: str, units: str) -> dict:
         "settings_columns": [w["setting"], w["value"], w["unit"], w["source"], w["flags"]],
         "settings": settings_rows(view, lang),
         "warnings": warning_rows(view, lang),
+        "head_title": w["head_comparison"],
+        "head_columns": head_columns(lang),
+        "heads": head_rows(view, lang),
     }
 
 
@@ -157,6 +173,11 @@ def settings_rows(view: dict, lang: str) -> list[list[str]]:
                                           if isinstance(value, (int, float)) else str(value))
         rows.append([SETTINGS[lang].get(s["name"], s["name"]), shown, s["unit"],
                      SOURCES[lang].get(s["source"], s["source"]), "; ".join(flags)])
+    # Waste and cone length live on each thread item, so the items this result used are listed with them.
+    for item in view["output"]["needle"]["items"]:
+        name = f'{item["name"]} ({item["color"]})'
+        rows.append([f'{name}: {w["waste"]}', f'{item["waste_percent"]:g}', "%", SOURCES[lang]["default"], ""])
+        rows.append([f'{name}: {w["cone"]}', f'{item["cone_length_m"]:g}', "m", SOURCES[lang]["default"], ""])
     return rows
 
 
@@ -197,6 +218,10 @@ def to_csv(view: dict, lang: str, units: str) -> bytes:
     out.writerow([w["section"], w["item"], w["per_piece"], w["per_order"], w["unit"]])
     out.writerows(map(_safe, table_rows(view, lang, units)))
     out.writerow([])
+    out.writerow([w["head_comparison"]])
+    out.writerow(head_columns(lang))
+    out.writerows(head_rows(view, lang))
+    out.writerow([])
     out.writerow([w["settings"], w["value"], w["unit"], w["source"], w["flags"]])
     out.writerows(map(_safe, settings_rows(view, lang)))
     out.writerow([])
@@ -217,6 +242,11 @@ def to_xlsx(view: dict, lang: str, units: str) -> bytes:
     ws.cell(ws.max_row, 1).font = Font(bold=True)
     for row in table_rows(view, lang, units):
         ws.append(_safe(row))
+    hc = wb.create_sheet(w["head_comparison"][:31])
+    hc.append(head_columns(lang))
+    hc.cell(1, 1).font = Font(bold=True)
+    for row in head_rows(view, lang):
+        hc.append(row)
     st = wb.create_sheet(w["settings"][:31])
     st.append([w["setting"], w["value"], w["unit"], w["source"], w["flags"]])
     for row in settings_rows(view, lang):
@@ -266,6 +296,9 @@ def to_pdf(view: dict, lang: str, units: str) -> bytes:
 
     table([w["section"], w["item"], w["per_piece"], w["per_order"], w["unit"]],
           table_rows(view, lang, units), [45, 120, 35, 35, 20])
+    pdf.set_font("Helvetica", "B", 9)
+    pdf.cell(0, 6, _latin(w["head_comparison"]), new_x="LMARGIN", new_y="NEXT")
+    table(head_columns(lang), head_rows(view, lang), [20, 40, 50, 45, 60, 40])
     table([w["setting"], w["value"], w["unit"], w["source"], w["flags"]],
           settings_rows(view, lang), [75, 30, 20, 25, 105])
     table([w["row"], w["message"]], warning_rows(view, lang) or [[w["none"], ""]], [55, 200])
@@ -277,20 +310,20 @@ def handoff(view: dict, purpose: str) -> dict:
     out = view["output"]
     inputs = view["inputs"]
     sources = {s["name"]: s["source"] for s in view["settings"]}
-    thread_waste = next((s["value"] for s in view["settings"] if s["name"] == "thread_waste_percent"), None)
+    bobbin_waste = next((s["value"] for s in view["settings"] if s["name"] == "bobbin_waste_percent"), None)
     materials = []
     for item in out["needle"]["items"]:
         materials.append({"item": f'Needle thread: {item["name"]} ({item["color"]})', "unit": "lb",
-                          "quantity": item["per_order_lb"], "waste_percent": thread_waste, "source": "derived"})
+                          "quantity": item["per_order_lb"], "waste_percent": item["waste_percent"], "source": "derived"})
         materials.append({"item": f'Needle thread cones: {item["name"]} ({item["color"]})', "unit": "cones",
-                          "quantity": item["cones_up"], "waste_percent": thread_waste, "source": "derived"})
+                          "quantity": item["cones_up"], "waste_percent": item["waste_percent"], "source": "derived"})
     b = out["bobbin"]
     if b["bom_unit"] == "each":
         materials.append({"item": f'Bobbins ({b["name"]})', "unit": "each", "quantity": b["per_order_each_up"],
-                          "waste_percent": thread_waste, "source": "derived"})
+                          "waste_percent": bobbin_waste, "source": "derived"})
     else:
         materials.append({"item": f'Bobbin thread ({b["name"]})', "unit": "lb", "quantity": b["per_order_lb"],
-                          "waste_percent": thread_waste, "source": "derived"})
+                          "waste_percent": bobbin_waste, "source": "derived"})
     for key, label in (("backing", "Backing"), ("topping", "Topping")):
         s = out.get(key)
         if not s:

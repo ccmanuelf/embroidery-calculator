@@ -72,6 +72,9 @@ export interface Shown {
   settings_columns: string[]
   settings: string[][]
   warnings: string[][]
+  head_title: string
+  head_columns: string[]
+  heads: string[][]
 }
 
 export interface ResultView {

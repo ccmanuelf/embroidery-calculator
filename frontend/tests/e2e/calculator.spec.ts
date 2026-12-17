@@ -33,6 +33,9 @@ test('a job runs through the backend and its saved result shows the known answer
   await expect(resultRow(page, 'Cones to buy').locator('[col-id="c3"]')).toHaveText('22')
   await expect(resultRow(page, 'Backing, sheets to buy').locator('[col-id="c3"]')).toHaveText('1575')
   await expect(resultRow(page, 'Pieces per week').locator('[col-id="c2"]')).toHaveText('1,211.7')
+  const heads = page.getByTestId('result-heads')
+  await expect(heads.locator('.ag-row')).toHaveCount(12)
+  await expect(heads.locator('.ag-row[row-index="5"] [col-id="c3"]')).toHaveText('1,211.7')
 })
 
 test('the saved result is listed, and its CSV export is a copy of it', async ({ page, request }) => {
@@ -63,7 +66,8 @@ test('a settings change saves a new version with its note', async ({ page }) => 
   const versions = page.getByTestId('versions')
   await expect(versions).toBeVisible()
   const before = await versions.locator('li').count()
-  await page.getByLabel('Thread waste').first().fill('21')
+  await expect(page.getByRole('columnheader', { name: 'Waste (%)' })).toBeVisible()
+  await page.getByLabel('Bobbin thread waste').fill('21')
   await page.getByLabel('Note for this version (optional)').fill('E2E waste change')
   await page.getByRole('button', { name: 'Save as a new version' }).click()
   await expect(versions.locator('li')).toHaveCount(before + 1)

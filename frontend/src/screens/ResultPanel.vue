@@ -49,6 +49,7 @@ function grid(columns: string[], rows: string[][], numeric: number[] = []) {
 
 const results = computed(() => view.value?.shown ? grid(view.value.shown.columns, view.value.shown.rows, [2, 3]) : null)
 const settingsUsed = computed(() => view.value?.shown ? grid(view.value.shown.settings_columns, view.value.shown.settings) : null)
+const heads = computed(() => view.value?.shown ? grid(view.value.shown.head_columns, view.value.shown.heads, [1, 2, 3, 4, 5]) : null)
 const warnings = computed(() => view.value?.shown?.warnings ?? [])
 const oneRunNames = computed(() => Object.keys(view.value?.one_run_changes ?? {}).map(fieldName).join(', '))
 
@@ -81,6 +82,11 @@ const linkClass = buttonVariants({ variant: 'outline' })
       {{ t('result.tables') }}
     </h4>
     <DataGrid v-if="results" :rows="results.data" :columns="results.defs" data-testid="result-rows" />
+
+    <h4 class="text-heading-compact">
+      {{ view?.shown?.head_title }}
+    </h4>
+    <DataGrid v-if="heads" :rows="heads.data" :columns="heads.defs" data-testid="result-heads" />
 
     <h4 class="text-heading-compact">
       {{ t('result.warnings') }}

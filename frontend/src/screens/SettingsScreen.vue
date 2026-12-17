@@ -26,7 +26,7 @@ function copyLists(): Lists {
 
 const GROUPS = ['thread', 'stabilizer', 'topping', 'machine', 'capacity']
 const LIST_NAMES = ['thread_items', 'hoops', 'machines', 'bobbins'] as const
-const NUMBER_FIELDS = new Set(['tex', 'length_in', 'width_in', 'heads', 'speed_spm', 'length_m'])
+const NUMBER_FIELDS = new Set(['tex', 'waste_percent', 'cone_length_m', 'length_in', 'width_in', 'heads', 'speed_spm', 'length_m'])
 
 // The form keeps what the person typed as text; the backend checks it and names any field it refuses.
 const values = reactive<Record<string, string | boolean>>({})
@@ -75,7 +75,7 @@ function listColumns(name: typeof LIST_NAMES[number]): ColDef[] {
     field,
     headerName: t(`settings.fields.${field}`),
     ...(field === 'name' ? { flex: 1, minWidth: 180 } : {}),
-    ...(NUMBER_FIELDS.has(field) ? numberColumn(field === 'tex' || field === 'heads' || field === 'speed_spm' ? 0 : 1) : {}),
+    ...(NUMBER_FIELDS.has(field) ? numberColumn(['tex', 'heads', 'speed_spm', 'cone_length_m'].includes(field) ? 0 : 1) : {}),
     ...(readOnly.value ? {} : editableColumn),
     ...(NUMBER_FIELDS.has(field) && !readOnly.value ? { valueParser: (p: { newValue: string }) => p.newValue.trim() } : {}),
   }))

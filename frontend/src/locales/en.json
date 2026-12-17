@@ -144,6 +144,8 @@
       "size": "Size",
       "color": "Color",
       "tex": "Tex",
+      "waste_percent": "Waste (%)",
+      "cone_length_m": "Cone length (m)",
       "length_in": "Length (in)",
       "width_in": "Width (in)",
       "heads": "Heads",

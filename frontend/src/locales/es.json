@@ -144,6 +144,8 @@
       "size": "Calibre",
       "color": "Color",
       "tex": "Tex",
+      "waste_percent": "Desperdicio (%)",
+      "cone_length_m": "Longitud del cono (m)",
       "length_in": "Largo (in)",
       "width_in": "Ancho (in)",
       "heads": "Cabezas",

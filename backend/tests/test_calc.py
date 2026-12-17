@@ -51,7 +51,7 @@ def test_cones_0_0144_per_piece_21_6_exact_22_up_at_least_5_per_color():
     assert n["cones_exact"] == pytest.approx(21.6, abs=1e-9)
     assert n["cones_up"] == 22
     assert n["cones_at_least_by_colors"] == 22
-    assert yd(n["cone_length_m"]) == pytest.approx(5468.07, abs=5e-3)
+    assert yd(n["items"][0]["cone_length_m"]) == pytest.approx(5468.07, abs=5e-3)
 
 
 def test_thread_cost_0_144_per_piece_216_exact_220_on_22_cones():
@@ -155,10 +155,20 @@ def test_legal_weekly_hours_follow_the_2026_reform(year, hours):
 
 
 def test_bobbin_cross_check_an_l_bobbin_lasts_33_333_stitches():
-    # 120 / (0.003 x 1.2) = 33,333 stitches against the 30,000-stitch bobbin change
+    # 120 / (0.003 x 1.2) = 33,333 stitches, and bobbin changes are counted at that same interval (owner, D3)
     x = run()["cross_check"]
     assert x["bobbin_lasts_stitches"] == pytest.approx(33333, abs=0.5)
-    assert x["bobbin_change_every_st"] == 30000
+    assert x["bobbin_change_every_st"] == x["bobbin_lasts_stitches"]
+
+
+def test_bobbin_changes_follow_the_bobbin_length_and_its_waste():
+    # M bobbin: 200 / (0.003 x 1.2) = 55,556 stitches; bobbin waste 10%: 120 / (0.003 x 1.1) = 36,364 stitches
+    m = run({"bobbin_id": "M"}, bobbin_change_on=True)
+    assert m["cross_check"]["bobbin_change_every_st"] == pytest.approx(55556, abs=0.5)
+    assert m["machine"]["optional_events"][0]["per_cycle"] == pytest.approx(10000 / (200 / 0.0036), abs=1e-9)
+    w = run(bobbin_change_on=True, bobbin_waste_percent=10)
+    assert w["cross_check"]["bobbin_change_every_st"] == pytest.approx(36364, abs=0.5)
+    assert w["machine"]["optional_events"][0]["per_cycle"] == pytest.approx(10000 / (120 / 0.0033), abs=1e-9)
 
 
 @pytest.mark.parametrize("missing", ["stitches", "colors", "quantity", "hoop_id"])
@@ -194,9 +204,72 @@ def test_per_color_rows_that_do_not_add_up_are_warned_by_row():
     assert all(x["row"] == "stitches_per_color" for x in w if x["code"].startswith("color_"))
 
 
+def lists_with(**item_changes):
+    """The seed lists with each named thread item changed: lists_with(**{"thread-2": {"waste_percent": 10}})."""
+    lists = seed_lists()
+    for item in lists["thread_items"]:
+        item.update(item_changes.get(item["id"], {}))
+    return lists
+
+
+def run_lists(lists, inputs=None, **settings):
+    values = default_values()
+    values.update(settings)
+    return calc.calculate({**EXAMPLE, **(inputs or {})}, values, lists)
+
+
 def test_waste_outside_5_to_30_percent_is_warned():
-    assert any(w["code"] == "waste_outside" for w in run(thread_waste_percent=35)["warnings"])
+    assert any(w["code"] == "waste_outside" for w in run(bobbin_waste_percent=35)["warnings"])
+    w = run_lists(lists_with(**{"thread-1": {"waste_percent": 35}}))["warnings"]
+    assert [x["row"] for x in w if x["code"] == "item_waste_outside"] == ["thread_items.thread-1.waste_percent"]
     assert not run()["warnings"]
+
+
+def test_each_thread_item_uses_its_own_waste_and_cone_length():
+    # Color 1: 6,000 st x 0.006 x 1.20 = 43.2 m; x 1,500 = 64,800 m / 5,000 = 12.96 cones -> 13
+    # Color 2: 4,000 st x 0.006 x 1.10 = 26.4 m; x 1,500 = 39,600 m / 2,000 = 19.8 cones -> 20
+    lists = lists_with(**{"thread-2": {"waste_percent": 10, "cone_length_m": 2000}})
+    rows = [{"stitches": 6000, "thread_item_id": "thread-1"}, {"stitches": 4000, "thread_item_id": "thread-2"}]
+    n = run_lists(lists, {"colors": 2, "stitches_per_color": rows})["needle"]
+    one, two = n["items"]
+    assert one["per_piece_m"] == pytest.approx(43.2) and two["per_piece_m"] == pytest.approx(26.4)
+    assert (one["cones_exact"], one["cones_up"]) == (pytest.approx(12.96), 13)
+    assert (two["cones_exact"], two["cones_up"]) == (pytest.approx(19.8), 20)
+    assert n["cones_exact"] == pytest.approx(32.76) and n["cones_up"] == 33
+    # cones per piece: 43.2 / 5,000 + 26.4 / 2,000 = 0.00864 + 0.0132 = 0.02184
+    assert n["cones_per_piece"] == pytest.approx(0.02184)
+
+
+def test_bobbin_waste_is_its_own_setting_and_item_waste_leaves_the_bobbin_alone():
+    # 10,000 x 0.003 x 1.20 = 36 m whatever the thread items say
+    lists = lists_with(**{"thread-1": {"waste_percent": 10}})
+    assert run_lists(lists)["bobbin"]["per_piece_m"] == pytest.approx(36)
+    assert run(bobbin_waste_percent=10)["bobbin"]["per_piece_m"] == pytest.approx(33)
+    assert run(bobbin_waste_percent=10)["needle"]["per_piece_m"] == pytest.approx(72)
+
+
+def test_thread_cost_follows_each_items_cone_length():
+    # one item, 2,500 m cones: 72 / 2,500 x 10 = 0.288 per piece; 108,000 / 2,500 = 43.2 cones -> 44, x 10
+    c = run_lists(lists_with(**{"thread-1": {"cone_length_m": 2500}}))["cost"]
+    assert c["thread_per_piece"] == pytest.approx(0.288)
+    assert c["thread_per_order_exact"] == pytest.approx(432)
+    assert c["thread_per_order_up"] == pytest.approx(440)
+
+
+def test_heads_compared_from_1_to_12_on_the_same_cycle():
+    out = run()
+    rows = out["head_comparison"]
+    assert [r["heads"] for r in rows] == list(range(1, 13))
+    six = rows[5]
+    # the 6-head row is the picked machine's own result: 26.3 pieces per machine hour (SPEC 4)
+    assert six["pieces_per_machine_hour"] == pytest.approx(out["capacity"]["pieces_per_machine_hour"])
+    assert six["hours_per_order"] == pytest.approx(out["machine"]["hours_per_order"])
+    assert six["weeks_for_order"] == pytest.approx(out["capacity"]["weeks_for_order"])
+    # one head takes six times as long; twelve heads half as long
+    assert rows[0]["min_per_piece"] == pytest.approx(6 * six["min_per_piece"])
+    assert rows[11]["hours_per_order"] == pytest.approx(six["hours_per_order"] / 2)
+    for r in rows:
+        assert r["pieces_per_week"] == pytest.approx(r["pieces_per_machine_hour"] * out["capacity"]["machine_hours_per_week"])
 
 
 def test_two_layer_rule_doubles_backing_above_the_threshold():
@@ -215,9 +288,9 @@ def test_gang_hooping_divides_machine_time_and_backing_per_piece():
 
 def test_optional_events_add_to_the_cycle():
     m = run(bobbin_change_on=True, thread_break_on=True)["machine"]
-    # 10,000 / 30,000 x 60 s = 20 s; 10,000 / 20,000 x 90 s = 45 s; 65 s = 1.0833 min
-    assert m["optional_min"] == pytest.approx(65 / 60, abs=1e-9)
-    assert m["cycle_min"] == pytest.approx(13.6666667 + 65 / 60, abs=1e-6)
+    # a bobbin lasts 33,333.3 stitches: 10,000 / 33,333.3 x 60 s = 18 s; 10,000 / 20,000 x 90 s = 45 s; 63 s
+    assert m["optional_min"] == pytest.approx(63 / 60, abs=1e-9)
+    assert m["cycle_min"] == pytest.approx(13.6666667 + 63 / 60, abs=1e-6)
 
 
 def test_topping_uses_its_own_fields_and_one_layer():

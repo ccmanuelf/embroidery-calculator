@@ -6,6 +6,7 @@ so the same models run on another database later.
 
 from __future__ import annotations
 
+import copy
 import os
 from datetime import UTC, datetime
 from pathlib import Path
@@ -116,6 +117,48 @@ def first_run(db: Session) -> None:
     if db.scalar(select(SettingsVersion).limit(1)) is None:
         db.add(SettingsVersion(version=1, settings=seed_settings(), lists=seed_lists(),
                                saved_by="seed file", note="defaults from the seed file"))
+    db.commit()
+    upgrade_thread_items(db)
+    upgrade_bobbin_change(db)
+
+
+def upgrade_thread_items(db: Session) -> None:
+    """Settings saved before waste and cone length moved onto each thread item get one new version that moves them.
+
+    Each item takes the old shared values, and the bobbin keeps the old shared waste, so no result changes.
+    """
+    current = latest_settings(db)
+    items = current.lists.get("thread_items", [])
+    if "bobbin_waste_percent" in current.settings and all("waste_percent" in i and "cone_length_m" in i for i in items):
+        return
+    settings = copy.deepcopy(current.settings)
+    seed = seed_settings()
+    old_waste = settings.pop("thread_waste_percent", seed["bobbin_waste_percent"])
+    old_cone = settings.pop("cone_length_m", {"value": 5000})
+    if "bobbin_waste_percent" not in settings:
+        settings["bobbin_waste_percent"] = {**seed["bobbin_waste_percent"], "value": old_waste["value"],
+                                            "source": old_waste.get("source", "default")}
+    lists = copy.deepcopy(current.lists)
+    for item in lists.get("thread_items", []):
+        item.setdefault("waste_percent", old_waste["value"])
+        item.setdefault("cone_length_m", old_cone["value"])
+    db.add(SettingsVersion(version=current.version + 1, settings=settings, lists=lists, saved_by="upgrade",
+                           note="thread waste and cone length moved onto each thread item"))
+    db.commit()
+
+
+def upgrade_bobbin_change(db: Session) -> None:
+    """Settings saved with a separate bobbin change interval get one new version without it.
+
+    The machine time now counts a bobbin change each time a bobbin runs out, so the old interval is no longer used.
+    """
+    current = latest_settings(db)
+    if "bobbin_change_every_st" not in current.settings:
+        return
+    settings = copy.deepcopy(current.settings)
+    settings.pop("bobbin_change_every_st")
+    db.add(SettingsVersion(version=current.version + 1, settings=settings, lists=copy.deepcopy(current.lists),
+                           saved_by="upgrade", note="bobbin changes now counted when a bobbin runs out"))
     db.commit()
 
 

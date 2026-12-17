@@ -129,7 +129,10 @@ def test_saving_nothing_new_makes_no_version(solo):
 
 @pytest.mark.parametrize("settings,field", [
     ({"needle_mm_per_stitch": -1}, "needle_mm_per_stitch"),
-    ({"thread_waste_percent": "lots"}, "thread_waste_percent"),
+    ({"bobbin_waste_percent": "lots"}, "bobbin_waste_percent"),
+    ({"thread_waste_percent": 20}, "thread_waste_percent"),
+    ({"cone_length_m": 5000}, "cone_length_m"),
+    ({"bobbin_change_every_st": 30000}, "bobbin_change_every_st"),
     ({"stabilizer_supply": "box"}, "stabilizer_supply"),
     ({"machine_hours_per_week": 47}, "machine_hours_per_week"),
     ({"no_such_setting": 1}, "no_such_setting"),
@@ -168,13 +171,13 @@ def test_a_list_with_a_bad_row_is_refused_by_row(solo):
 
 
 def test_a_one_run_change_is_marked_and_leaves_the_saved_settings_alone(solo):
-    view = solo.post("/api/calculate", json={"inputs": JOB, "one_run": {"thread_waste_percent": 10}}).json()
-    # 10,000 x 0.006 x 1.1 = 66 m
-    assert view["output"]["needle"]["per_piece_m"] == pytest.approx(66)
-    assert view["one_run_changes"] == {"thread_waste_percent": 10}
-    waste = next(s for s in view["settings"] if s["name"] == "thread_waste_percent")
+    view = solo.post("/api/calculate", json={"inputs": JOB, "one_run": {"bobbin_waste_percent": 10}}).json()
+    # 10,000 x 0.003 x 1.1 = 33 m
+    assert view["output"]["bobbin"]["per_piece_m"] == pytest.approx(33)
+    assert view["one_run_changes"] == {"bobbin_waste_percent": 10}
+    waste = next(s for s in view["settings"] if s["name"] == "bobbin_waste_percent")
     assert waste["one_run"] and waste["differs_from_default"]
-    assert solo.get("/api/settings").json()["settings"]["thread_waste_percent"]["value"] == 20
+    assert solo.get("/api/settings").json()["settings"]["bobbin_waste_percent"]["value"] == 20
 
 
 def test_a_saved_result_is_never_edited_or_deleted(app, solo):
@@ -210,12 +213,75 @@ def test_every_export_is_a_copy_of_the_saved_result(solo):
     assert any(r[1] == "Cones to buy" and r[3] == "22" for r in rows if len(r) > 3)
     assert any(r[1] == "Needle thread cost on cones to buy" and r[3] == "220.00" for r in rows if len(r) > 3)
     book = load_workbook(io.BytesIO(solo.get(f"{base}/xlsx").content))
-    assert book.sheetnames == ["Result", "Settings used", "Warnings"]
+    assert book.sheetnames == ["Result", "Heads compared", "Settings used", "Warnings"]
     pdf = solo.get(f"{base}/pdf")
     assert pdf.headers["content-type"] == "application/pdf"
     assert "(Cones to buy) Tj" in pdf_text(pdf.content)
     es = solo.get(f"{base}/csv?lang=es").content.decode("utf-8-sig")
     assert "Conos a comprar" in es
+    # the head comparison: 12 rows, and the 6-head row matches the result's own machine hours
+    heads = rows[rows.index(["Heads compared"]) + 2: rows.index(["Heads compared"]) + 14]
+    assert [r[0] for r in heads] == [str(n) for n in range(1, 13)]
+    hours = next(r for r in rows if len(r) > 3 and r[1] == "Machine hours")[3]
+    assert heads[5][4] == hours
+    assert [c.value for c in book["Heads compared"][1]][0] == "Heads"
+    assert "(Heads compared) Tj" in pdf_text(pdf.content)
+    # each thread item used carries its own waste and cone length into the settings used
+    assert ["Thread item 1 (Color 1): Thread waste", "20", "%", "default", ""] in rows
+    assert ["Thread item 1 (Color 1): Cone length", "5000", "m", "default", ""] in rows
+    shown = solo.get(f"/api/results/{view['id']}").json()["shown"]
+    assert shown["head_columns"][0] == "Heads" and len(shown["heads"]) == 12
+
+
+def test_settings_saved_before_the_per_item_thread_catalog_are_moved_onto_each_item(tmp_path):
+    from sqlalchemy import select
+
+    from app import db as store
+    from app.defaults import seed_lists, seed_settings
+
+    factory = store.make_sessionmaker(f"sqlite:///{tmp_path / 'old.sqlite'}")
+    with factory() as s:
+        settings = seed_settings()
+        bobbin = settings.pop("bobbin_waste_percent")
+        settings["thread_waste_percent"] = {**bobbin, "value": 25, "source": "entered"}
+        settings["cone_length_m"] = {"group": "thread", "value": 4000, "unit": "m", "kind": "number", "min": 1,
+                                     "source": "default", "estimated": False}
+        lists = seed_lists()
+        for item in lists["thread_items"]:
+            del item["waste_percent"], item["cone_length_m"]
+        s.add(store.SettingsVersion(version=2, settings=settings, lists=lists, saved_by="Admin 1", note="old"))
+        s.commit()
+    factory = store.make_sessionmaker(f"sqlite:///{tmp_path / 'old.sqlite'}")
+    with factory() as s:
+        latest = store.latest_settings(s)
+        assert latest.version == 3 and latest.saved_by == "upgrade"
+        assert "thread_waste_percent" not in latest.settings and "cone_length_m" not in latest.settings
+        assert latest.settings["bobbin_waste_percent"]["value"] == 25
+        assert latest.settings["bobbin_waste_percent"]["source"] == "entered"
+        assert {(i["waste_percent"], i["cone_length_m"]) for i in latest.lists["thread_items"]} == {(25, 4000)}
+        assert len(s.scalars(select(store.SettingsVersion)).all()) == 3
+    store.make_sessionmaker(f"sqlite:///{tmp_path / 'old.sqlite'}")
+    with factory() as s:
+        assert store.latest_settings(s).version == 3
+
+
+def test_a_saved_bobbin_change_interval_is_dropped_because_changes_follow_the_bobbin(tmp_path):
+    from app import db as store
+    from app.defaults import seed_lists, seed_settings
+
+    factory = store.make_sessionmaker(f"sqlite:///{tmp_path / 'old.sqlite'}")
+    with factory() as s:
+        settings = seed_settings()
+        settings["bobbin_change_every_st"] = {"group": "machine", "value": 30000, "unit": "stitches", "kind": "number",
+                                              "min": 1, "source": "default", "estimated": False}
+        s.add(store.SettingsVersion(version=2, settings=settings, lists=seed_lists(), saved_by="Admin 1", note="old"))
+        s.commit()
+    factory = store.make_sessionmaker(f"sqlite:///{tmp_path / 'old.sqlite'}")
+    with factory() as s:
+        latest = store.latest_settings(s)
+        assert latest.version == 3 and latest.saved_by == "upgrade"
+        assert "bobbin_change_every_st" not in latest.settings
+        assert latest.settings["bobbin_change_s"]["value"] == 60
 
 
 def test_the_metric_switch_shows_meters(solo):
@@ -308,7 +374,7 @@ def test_creator_and_reader_cannot_change_a_setting(app, role):
 def test_a_creator_runs_with_everyday_inputs_only(app):
     c = team(app)["creator"]
     assert c.post("/api/calculate", json={"inputs": JOB}).status_code == 200
-    assert c.post("/api/calculate", json={"inputs": JOB, "one_run": {"thread_waste_percent": 10}}).status_code == 403
+    assert c.post("/api/calculate", json={"inputs": JOB, "one_run": {"bobbin_waste_percent": 10}}).status_code == 403
 
 
 def test_a_reader_views_results_but_cannot_run(app):
@@ -462,9 +528,17 @@ def test_an_input_too_large_to_calculate_is_refused(solo):
 
 
 def test_a_setting_too_large_to_calculate_is_refused(solo):
-    r = solo.put("/api/settings", json={"settings": {"cone_length_m": 1e200}})
+    r = solo.put("/api/settings", json={"settings": {"stabilizer_sheet_length_in": 1e200}})
     assert r.status_code == 422
     assert r.json()["detail"]["error"] == "at_most"
+
+
+def test_a_list_number_too_large_to_calculate_is_refused(solo):
+    lists = solo.get("/api/settings").json()["lists"]
+    lists["thread_items"][0]["cone_length_m"] = 1e200
+    r = solo.put("/api/settings", json={"lists": lists})
+    assert r.status_code == 422
+    assert r.json()["detail"] == {**r.json()["detail"], "error": "at_most", "field": "thread_items.1.cone_length_m"}
 
 
 def test_a_colour_row_that_is_not_a_row_is_refused(solo):

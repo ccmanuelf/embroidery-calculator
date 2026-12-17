@@ -10,9 +10,9 @@ To count cones per color, add one row per color with its stitches and thread ite
 
 A result has two parts. BOM usage gives needle thread as length, pounds and grams, then cones: the exact figure and the whole cones to buy. Bobbin thread comes the same way, in bobbins. Backing and topping give the cut size, then sheets or roll length, both exact and to buy.
 
-Capacity planning gives the cycle of one hoop: sewing time at the machine's speed plus color changes, trims and the hoop change. Machine minutes per piece divide the cycle by the heads and the pieces per hoop. Pieces per week use the machine hours per week setting; when it is empty, the legal weekly maximum for the plan year applies.
+Capacity planning gives the cycle of one hoop: sewing time at the machine's speed plus color changes, trims and the hoop change. Machine minutes per piece divide the cycle by the heads and the pieces per hoop. Pieces per week use the machine hours per week setting; when it is empty, the legal weekly maximum for the plan year applies. The Heads compared table under the results shows the same order on 1 to 12 heads: minutes per piece, pieces per hour and per week, and the machine hours and weeks the order takes.
 
-The bobbin cross-check shows how many stitches one bobbin lasts beside the bobbin change setting, so you can compare both against your floor. Warnings sit under the tables, each naming its row.
+The bobbin cross-check shows how many stitches one bobbin lasts. When the bobbin change event is on, machine time counts one change each time a bobbin runs out, so both numbers are the same. Warnings sit under the tables, each naming its row.
 
 ```example
 Order quantity (pieces): 1500
@@ -62,13 +62,13 @@ PowerUser and Admin can change settings for one run, under Settings for this run
 
 ## Settings and lists
 
-The Settings and lists tab holds every value a calculation uses: thread per stitch, waste, cone length, backing and topping sizes, machine times and capacity. Each setting shows its default, its source (default, entered, table, measured, mapped, derived or estimated) and whether it is still estimated.
+The Settings and lists tab holds every value a calculation uses: thread per stitch, bobbin waste, backing and topping sizes, machine times and capacity. Each setting shows its default, its source (default, entered, table, measured, mapped, derived or estimated) and whether it is still estimated.
 
 Only PowerUser and Admin change settings and lists. Creator and Reader see the same values, read only. Rates and costs, such as the cone price, are shown only to PowerUser and Admin; everyone else's runs still use them.
 
 Saving writes a new settings version with your name, the time and an optional note. Nothing is overwritten, and the list of versions shows who changed what and when. A value that breaks a rule, such as machine hours per week above the legal maximum for the plan year, is refused with the field named.
 
-The lists hold the embroidery thread items, hoops, machines and bobbins. Embroidery thread has its own list and is never mixed with sewing thread.
+The lists hold the embroidery thread items, hoops, machines and bobbins. Each thread item carries its own tex, waste and cone length. Embroidery thread has its own list and is never mixed with sewing thread.
 
 ## Exports and the hand-off file
 

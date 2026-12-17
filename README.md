@@ -85,7 +85,7 @@ on a throwaway database of their own.
 
 Each saved result exports as CSV, XLSX or PDF, each a copy of the saved result, and as a JSON hand-off file for
 another app. The hand-off file carries quantities and minutes only, never a rate or a cost, whoever exports it. Its
-fields follow the Calculator conventions note v1.1, section 6; an example is
+fields follow the Calculator conventions note v1.1 (`docs/CONVENTIONS.md`), section 6; an example is
 `examples/handoff-example.json`.
 
 ## The shared thread math

@@ -10,9 +10,9 @@ Para contar conos por color, agrega una fila por color con sus puntadas y su hil
 
 Un resultado tiene dos partes. El consumo para la lista de materiales da el hilo de aguja en largo, libras y gramos, y luego los conos: la cifra exacta y los conos enteros a comprar. El hilo de bobina viene igual, en bobinas. La entretela y el cubridor dan el tamaño de corte y luego las hojas o el largo de rollo, exactos y a comprar.
 
-La planeación de capacidad da el ciclo de un bastidor: el tiempo de costura a la velocidad de la máquina más los cambios de color, los cortes de hilo y el cambio de bastidor. Los minutos de máquina por pieza dividen el ciclo entre las cabezas y las piezas por bastidor. Las piezas por semana usan el ajuste de horas de máquina por semana; si está vacío, aplica el máximo legal semanal del año del plan.
+La planeación de capacidad da el ciclo de un bastidor: el tiempo de costura a la velocidad de la máquina más los cambios de color, los cortes de hilo y el cambio de bastidor. Los minutos de máquina por pieza dividen el ciclo entre las cabezas y las piezas por bastidor. Las piezas por semana usan el ajuste de horas de máquina por semana; si está vacío, aplica el máximo legal semanal del año del plan. La tabla Cabezas comparadas, debajo de los resultados, muestra la misma orden con 1 a 12 cabezas: minutos por pieza, piezas por hora y por semana, y las horas de máquina y semanas que toma la orden.
 
-La verificación de la bobina muestra cuántas puntadas dura una bobina junto al ajuste de cambio de bobina, para que compares ambos con tu piso. Los avisos quedan debajo de las tablas, cada uno con su fila.
+La verificación de la bobina muestra cuántas puntadas dura una bobina. Con el evento de cambio de bobina activo, el tiempo de máquina cuenta un cambio cada vez que una bobina se termina, así que ambos números son iguales. Los avisos quedan debajo de las tablas, cada uno con su fila.
 
 ```example
 Cantidad de la orden (piezas): 1500
@@ -62,13 +62,13 @@ PowerUser y Admin pueden cambiar ajustes para un solo cálculo, en Configuració
 
 ## Configuración y listas
 
-La pestaña Configuración y listas guarda cada valor que usa un cálculo: hilo por puntada, desperdicio, largo del cono, tamaños de entretela y cubridor, tiempos de máquina y capacidad. Cada ajuste muestra su valor inicial, su fuente (inicial, capturado, tabla, medido, asignado, derivado o estimado) y si todavía es estimado.
+La pestaña Configuración y listas guarda cada valor que usa un cálculo: hilo por puntada, desperdicio de bobina, tamaños de entretela y cubridor, tiempos de máquina y capacidad. Cada ajuste muestra su valor inicial, su fuente (inicial, capturado, tabla, medido, asignado, derivado o estimado) y si todavía es estimado.
 
 Solo PowerUser y Admin cambian la configuración y las listas. Creador y Lector ven los mismos valores, solo para leer. Las tarifas y costos, como el precio del cono, se muestran solo a PowerUser y Admin; los cálculos de los demás los usan igual.
 
 Guardar escribe una nueva versión de la configuración con tu nombre, la hora y una nota opcional. Nada se sobrescribe, y la lista de versiones muestra quién cambió qué y cuándo. Un valor que rompe una regla, como horas de máquina por semana arriba del máximo legal del año del plan, se rechaza y se nombra el campo.
 
-Las listas guardan los hilos de bordado, los bastidores, las máquinas y las bobinas. El hilo de bordado tiene su propia lista y nunca se mezcla con el hilo de costura.
+Las listas guardan los hilos de bordado, los bastidores, las máquinas y las bobinas. Cada hilo lleva su propio tex, desperdicio y largo del cono. El hilo de bordado tiene su propia lista y nunca se mezcla con el hilo de costura.
 
 ## Exportaciones y archivo de entrega
 

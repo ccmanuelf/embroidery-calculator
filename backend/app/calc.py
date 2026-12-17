@@ -194,14 +194,13 @@ def calculate(inputs: dict, settings: dict, lists: dict) -> dict:
     needle_mm = _setting(settings, "needle_mm_per_stitch")
     bobbin_mm = _setting(settings, "bobbin_mm_per_stitch")
     bobbin_tex = _setting(settings, "bobbin_tex")
-    waste = _setting(settings, "thread_waste_percent")
-    cone_m = _setting(settings, "cone_length_m")
-    if waste < 5 or waste > 30:
-        warnings.append(Warning_("waste_outside", "thread_waste_percent", {"value": waste}))
+    bobbin_waste = _setting(settings, "bobbin_waste_percent")
+    if bobbin_waste < 5 or bobbin_waste > 30:
+        warnings.append(Warning_("waste_outside", "bobbin_waste_percent", {"value": bobbin_waste}))
 
-    # Needle thread (SPEC 3): stitches x logos x mm / 1,000 x (1 + waste)
-    def needle_m(st: float) -> float:
-        return tm.with_waste(st * logos * needle_mm / 1000, waste)
+    # Needle thread (SPEC 3): stitches x logos x mm / 1,000 x (1 + waste of that thread item)
+    def needle_m(st: float, item: dict) -> float:
+        return tm.with_waste(st * logos * needle_mm / 1000, item["waste_percent"])
 
     per_color = inputs.get("stitches_per_color") or []
     rows = []
@@ -232,15 +231,20 @@ def calculate(inputs: dict, settings: dict, lists: dict) -> dict:
     items_out = []
     for entry in by_item.values():
         item = entry["item"]
-        piece_m = needle_m(entry["stitches"])
+        if item["waste_percent"] < 5 or item["waste_percent"] > 30:
+            warnings.append(Warning_("item_waste_outside", f'thread_items.{item["id"]}.waste_percent',
+                                     {"value": item["waste_percent"], "item": item["name"]}))
+        piece_m = needle_m(entry["stitches"], item)
         order_m = piece_m * quantity
-        exact, up = tm.cones(order_m, cone_m)
+        exact, up = tm.cones(order_m, item["cone_length_m"])
         g_piece = tm.grams_from_meters(piece_m, item["tex"])
         items_out.append({
             "thread_item_id": item["id"],
             "name": item["name"],
             "color": item.get("color", ""),
             "tex": item["tex"],
+            "waste_percent": item["waste_percent"],
+            "cone_length_m": item["cone_length_m"],
             "stitches": entry["stitches"],
             "per_piece_m": piece_m,
             "per_order_m": order_m,
@@ -248,6 +252,7 @@ def calculate(inputs: dict, settings: dict, lists: dict) -> dict:
             "per_order_g": g_piece * quantity,
             "per_piece_lb": tm.pounds_from_grams(g_piece),
             "per_order_lb": tm.pounds_from_grams(g_piece * quantity),
+            "cones_per_piece": piece_m / item["cone_length_m"],
             "cones_exact": exact,
             "cones_up": up,
         })
@@ -255,7 +260,8 @@ def calculate(inputs: dict, settings: dict, lists: dict) -> dict:
     needle_piece_m = sum(i["per_piece_m"] for i in items_out)
     needle_order_m = needle_piece_m * quantity
     needle_piece_g = sum(i["per_piece_g"] for i in items_out)
-    cones_exact = needle_order_m / cone_m
+    # Each item has its own cone length, so cones add up per item.
+    cones_exact = sum(i["cones_exact"] for i in items_out)
     if per_color:
         cones_up = sum(i["cones_up"] for i in items_out)
     else:
@@ -267,8 +273,7 @@ def calculate(inputs: dict, settings: dict, lists: dict) -> dict:
         "per_order_g": needle_piece_g * quantity,
         "per_piece_lb": tm.pounds_from_grams(needle_piece_g),
         "per_order_lb": tm.pounds_from_grams(needle_piece_g * quantity),
-        "cone_length_m": cone_m,
-        "cones_per_piece": needle_piece_m / cone_m,
+        "cones_per_piece": sum(i["cones_per_piece"] for i in items_out),
         "cones_exact": cones_exact,
         "cones_up": cones_up,
         "counted_per_color": bool(per_color),
@@ -277,7 +282,7 @@ def calculate(inputs: dict, settings: dict, lists: dict) -> dict:
     }
 
     # Bobbin thread (SPEC 3)
-    bobbin_piece_m = tm.with_waste(stitches * logos * bobbin_mm / 1000, waste)
+    bobbin_piece_m = tm.with_waste(stitches * logos * bobbin_mm / 1000, bobbin_waste)
     bobbin_piece_g = tm.grams_from_meters(bobbin_piece_m, bobbin_tex)
     each_piece = bobbin_piece_m / bobbin["length_m"]
     bobbin_out = {
@@ -327,14 +332,18 @@ def calculate(inputs: dict, settings: dict, lists: dict) -> dict:
     color_changes = colors - 1
     events_s = color_changes * t_cc + trims * t_trim + t_hoop
     optional = []
+    # A bobbin is changed when it runs out: the stitches one bobbin lasts, never a separate setting (owner, D3).
+    bobbin_life = bobbin["length_m"] / tm.with_waste(bobbin_mm / 1000, bobbin_waste)
     if settings.get("bobbin_change_on"):
-        n = stitches / _setting(settings, "bobbin_change_every_st")
+        n = stitches / bobbin_life
         optional.append({"event": "bobbin_change", "per_cycle": n, "seconds": n * _setting(settings, "bobbin_change_s")})
     if settings.get("thread_break_on"):
         n = stitches / _setting(settings, "thread_break_every_st")
         optional.append({"event": "thread_break", "per_cycle": n, "seconds": n * _setting(settings, "thread_break_s")})
     if settings.get("cone_change_on"):
-        n = tm.with_waste(stitches * needle_mm / 1000, waste) / cone_m
+        # One cycle sews one logo; each thread item empties its cones at its own waste and cone length.
+        n = sum(tm.with_waste(e["stitches"] * needle_mm / 1000, e["item"]["waste_percent"]) / e["item"]["cone_length_m"]
+                for e in by_item.values())
         optional.append({"event": "cone_change", "per_cycle": n, "seconds": n * _setting(settings, "cone_change_s")})
     optional_s = sum(e["seconds"] for e in optional)
     sew_min = stitches / speed
@@ -375,18 +384,31 @@ def calculate(inputs: dict, settings: dict, lists: dict) -> dict:
         "weeks_for_order": order_min / 60 / hours_week,
     }
 
+    # Head comparison (SPEC 4): the same cycle, at the picked machine's speed, on 1 to 12 heads
+    head_comparison = []
+    for n_heads in range(1, 13):
+        per_piece = cycle_min * logos / (n_heads * per_hoop)
+        head_comparison.append({
+            "heads": n_heads,
+            "min_per_piece": per_piece,
+            "pieces_per_machine_hour": 60 / per_piece,
+            "pieces_per_week": 60 / per_piece * hours_week,
+            "hours_per_order": per_piece * quantity / 60,
+            "weeks_for_order": per_piece * quantity / 60 / hours_week,
+        })
+
     # Cost: needle thread only (SPEC 4), PowerUser and Admin see it
     price = _setting(settings, "cone_price")
     cost = {
-        "thread_per_piece": needle_piece_m / cone_m * price,
+        "thread_per_piece": needle["cones_per_piece"] * price,
         "thread_per_order_exact": cones_exact * price,
         "thread_per_order_up": cones_up * price,
     }
 
     # Cross-check between settings (SPEC 4)
     cross_check = {
-        "bobbin_lasts_stitches": bobbin["length_m"] / tm.with_waste(bobbin_mm / 1000, waste),
-        "bobbin_change_every_st": settings.get("bobbin_change_every_st"),
+        "bobbin_lasts_stitches": bobbin_life,
+        "bobbin_change_every_st": bobbin_life,
     }
 
     return {
@@ -403,6 +425,7 @@ def calculate(inputs: dict, settings: dict, lists: dict) -> dict:
         "topping": topping,
         "machine": machine_out,
         "capacity": capacity,
+        "head_comparison": head_comparison,
         "cost": cost,
         "cross_check": cross_check,
         "warnings": [w.as_dict() for w in warnings],

@@ -4,8 +4,7 @@
     "needle_mm_per_stitch": {"group": "thread", "value": 6, "unit": "mm", "kind": "number", "min": 0.1, "range": "5 to 6", "source": "default", "estimated": false},
     "bobbin_mm_per_stitch": {"group": "thread", "value": 3, "unit": "mm", "kind": "number", "min": 0.1, "range": "2 to 3", "source": "default", "estimated": false},
     "bobbin_tex": {"group": "thread", "value": 27, "unit": "tex", "kind": "number", "min": 0.1, "source": "default", "estimated": false},
-    "thread_waste_percent": {"group": "thread", "value": 20, "unit": "%", "kind": "number", "min": 0, "range": "20 to 30", "warn_below": 5, "warn_above": 30, "source": "default", "estimated": false},
-    "cone_length_m": {"group": "thread", "value": 5000, "unit": "m", "kind": "number", "min": 1, "source": "default", "estimated": false},
+    "bobbin_waste_percent": {"group": "thread", "value": 20, "unit": "%", "kind": "number", "min": 0, "range": "20 to 30", "warn_below": 5, "warn_above": 30, "source": "default", "estimated": false},
     "cone_price": {"group": "thread", "value": 10.0, "unit": "per cone", "kind": "number", "min": 0, "cost": true, "source": "estimated", "estimated": true, "note": "placeholder"},
     "bobbin_bom_unit": {"group": "thread", "value": "lb", "unit": "", "kind": "choice", "choices": ["lb", "each"], "source": "default", "estimated": false},
     "cut_margin_in": {"group": "stabilizer", "value": 1, "unit": "in", "kind": "number", "min": 0, "range": "0.75 to 2", "source": "estimated", "estimated": true, "note": "no commercial source"},
@@ -30,7 +29,6 @@
     "hoop_change_s": {"group": "machine", "value": 12, "unit": "s", "kind": "number", "min": 0, "source": "default", "estimated": false},
     "bobbin_change_on": {"group": "machine", "value": false, "unit": "", "kind": "bool", "source": "default", "estimated": false},
     "bobbin_change_s": {"group": "machine", "value": 60, "unit": "s", "kind": "number", "min": 0, "source": "default", "estimated": false},
-    "bobbin_change_every_st": {"group": "machine", "value": 30000, "unit": "stitches", "kind": "number", "min": 1, "source": "default", "estimated": false},
     "thread_break_on": {"group": "machine", "value": false, "unit": "", "kind": "bool", "source": "default", "estimated": false},
     "thread_break_s": {"group": "machine", "value": 90, "unit": "s", "kind": "number", "min": 0, "source": "default", "estimated": false},
     "thread_break_every_st": {"group": "machine", "value": 20000, "unit": "stitches", "kind": "number", "min": 1, "source": "default", "estimated": false},
@@ -41,11 +39,11 @@
   },
   "lists": {
     "thread_items": [
-      {"id": "thread-1", "name": "Thread item 1", "type": "Polyester", "size": "40 wt", "color": "Color 1", "tex": 27},
-      {"id": "thread-2", "name": "Thread item 2", "type": "Polyester", "size": "40 wt", "color": "Color 2", "tex": 27},
-      {"id": "thread-3", "name": "Thread item 3", "type": "Polyester", "size": "40 wt", "color": "Color 3", "tex": 27},
-      {"id": "thread-4", "name": "Thread item 4", "type": "Polyester", "size": "40 wt", "color": "Color 4", "tex": 27},
-      {"id": "thread-5", "name": "Thread item 5", "type": "Polyester", "size": "40 wt", "color": "Color 5", "tex": 27}
+      {"id": "thread-1", "name": "Thread item 1", "type": "Polyester", "size": "40 wt", "color": "Color 1", "tex": 27, "waste_percent": 20, "cone_length_m": 5000},
+      {"id": "thread-2", "name": "Thread item 2", "type": "Polyester", "size": "40 wt", "color": "Color 2", "tex": 27, "waste_percent": 20, "cone_length_m": 5000},
+      {"id": "thread-3", "name": "Thread item 3", "type": "Polyester", "size": "40 wt", "color": "Color 3", "tex": 27, "waste_percent": 20, "cone_length_m": 5000},
+      {"id": "thread-4", "name": "Thread item 4", "type": "Polyester", "size": "40 wt", "color": "Color 4", "tex": 27, "waste_percent": 20, "cone_length_m": 5000},
+      {"id": "thread-5", "name": "Thread item 5", "type": "Polyester", "size": "40 wt", "color": "Color 5", "tex": 27, "waste_percent": 20, "cone_length_m": 5000}
     ],
     "hoops": [
       {"id": "hoop-1", "name": "Hoop 1", "length_in": 5.5, "width_in": 5.5}

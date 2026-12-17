@@ -49,7 +49,7 @@ Reader's export carries no rate or cost. The JSON hand-off file carries quantiti
 ### S6 — Errors
 - A missing required input (stitch count, colors, quantity, hoop) stops with a message that names it, never a 0.
 - A backing cut bigger than the pre-cut sheet stops with a message.
-- Waste outside 5 to 30% is warned.
+- Thread waste outside 5 to 30% is warned, for each thread item and for the bobbin.
 - Stitches per color that do not add up to the stitch count are warned, by row.
 
 ## Expectations
@@ -92,11 +92,12 @@ estimated and flagged until verified. Lengths show in yards and inches by defaul
 | Machine (heads, speed from the machine list) | Everyday | first machine | Default machine list (estimate) |
 | Bobbin type | Everyday | L | Default |
 | Needle thread tex (per thread item) | Configurator | 27 | Madeira Polyneon 40 data sheet |
+| Needle thread waste (per thread item) | Configurator | 20% (warn outside 5 to 30%) | 【M】 Dec 14; per item 【M】 Dec 17 |
+| Cone length (per thread item) | Configurator | 5,000 m | Madeira Polyneon 40 data sheet; per item 【M】 Dec 17 |
 | Needle thread per stitch | Configurator | 6 mm (5 to 6) | Estimate; Madeira; Sign Warehouse |
 | Bobbin thread per stitch | Configurator | 3 mm (2 to 3) | Estimate; Madeira; Sign Warehouse |
 | Bobbin thread tex | Configurator | 27, its own field | 【M】 Dec 14 |
-| Thread waste | Configurator | 20% (warn outside 5 to 30%) | 【M】 Dec 14 |
-| Cone length | Configurator | 5,000 m | Madeira Polyneon 40 data sheet |
+| Bobbin thread waste | Configurator | 20% (warn outside 5 to 30%) | 【M】 Dec 14 |
 | Cone price | Configurator (cost) | 10.00 placeholder | Placeholder |
 | Bobbin lengths | Configurator | L 120 m, M 200 m | Estimate; Amann listing cross-check |
 | Bobbin thread unit in the BOM | Configurator | pounds or each | Default |
@@ -110,7 +111,7 @@ estimated and flagged until verified. Lengths show in yards and inches by defaul
 | Stabilizer waste | Configurator | 5% (0 to 20%) | Placeholder |
 | Speed (per machine) | Configurator | 800 spm; 450 for an older machine | Estimate |
 | Color change, trim, hoop change | Configurator | 7 s, 5 s, 12 s | Estimate |
-| Bobbin change, thread break, cone change (optional) | Configurator | 60 s every 30,000 st; 90 s every 20,000 st; 105 s | Estimate |
+| Bobbin change, thread break, cone change (optional) | Configurator | 60 s each time a bobbin runs out; 90 s every 20,000 st; 105 s | Estimate; bobbin interval 【M】 Dec 17 |
 | Machine hours per week (per machine) | Configurator | legal weekly maximum in Mexico for the plan year; a PowerUser can lower it | 【M】 Dec 16, shared with the cutting room and harness calculators |
 
 ### Formulas
@@ -118,9 +119,10 @@ estimated and flagged until verified. Lengths show in yards and inches by defaul
 No rounding inside a chain; only shown values are rounded. Waste is applied once. Lengths are computed in meters and
 shown in yards and inches unless the metric switch is on (1 yd = 0.9144 m, 1 in = 25.4 mm, exact).
 
-- Needle (m) = stitches x logos x mm per stitch / 1,000 x (1 + waste); bobbin the same with bobbin mm per stitch.
+- Needle (m) = stitches x logos x mm per stitch / 1,000 x (1 + the thread item's waste); bobbin the same with bobbin
+  mm per stitch and the bobbin thread waste.
 - Grams = meters x tex / 1,000; pounds = grams / 453.59237.
-- Cones per order = order needle meters / cone length, rounded up, exact shown beside it; counted per color when
+- Cones per order = order needle meters / the thread item's cone length, rounded up, exact shown beside it; counted per color when
   stitches per color are given, each color needing at least one cone.
 - Bobbins per piece = bobbin meters / bobbin length; per order = per piece x quantity, exact and rounded up.
 - Cut size = hoop + 2 x margin each way; backing pieces per garment = layers x logos / pieces per hoop.
@@ -131,13 +133,16 @@ shown in yards and inches unless the metric switch is on (1 yd = 0.9144 m, 1 in 
   events; machine minutes per piece = cycle x logos / (heads x pieces per hoop).
 - Capacity: pieces per machine hour = 60 / machine minutes per piece; pieces per week = that x machine hours per
   week. No blended pool of hours; any reduction would be one named setting, and there is none.
+- Heads compared: for 1 to 12 heads, machine minutes per piece = cycle x logos / (heads x pieces per hoop), with
+  pieces per machine hour, pieces per week, machine hours for the order and weeks for the order, using the picked
+  machine's speed.
 
 ### Outputs
 
 - **BOM usage:** per thread item yards (meters), pounds, grams and cones (exact and rounded up); bobbins as yards,
   pounds and each; backing and topping as pre-cut sheets, or roll length and area in the roll form.
 - **Capacity planning:** pieces per machine hour and per week, with machine minutes per piece and machine hours per
-  order as the working detail.
+  order as the working detail, and a table comparing 1 to 12 heads for the same order (hours and weeks).
 - **Cost:** thread cost per piece and per order, PowerUser and Admin only.
 - Each result is saved add-only with its inputs, the settings version, one-run changes, who and when.
 - **Exports:** CSV, XLSX, PDF and the JSON hand-off file, each a copy of a saved result.
@@ -220,7 +225,7 @@ Nothing leaves the machine, as far as the backend's code paths (`backend/app/`) 
 
 ## Stack and deployment
 
-Follows Calculator conventions note v1.1. Its word-for-word copy, `docs/CONVENTIONS.md`, waits on D4.
+Follows Calculator conventions note v1.1. Its public copy is `docs/CONVENTIONS.md` (D4).
 
 Delivery rung: 1 user space, no admin (Python and Node run as the user).
 Licence: MIT (the owner's choice, 2026-12-17); see LICENSE.
@@ -239,22 +244,16 @@ written from that calculator's spec, run against the same known-answer tests. It
 
 ## Open questions
 
-- [ ] D1 — Thread catalog structure. Spec v0.7 keeps waste and cone length as global settings and tex per thread item;
-  the conventions note says both catalogs share one structure, and the thread calculator keeps waste per item. ·
-  options: A) keep this SPEC's structure (as built) B) move waste and cone length to each thread item, as the thread
-  calculator does · recommended: B, so one structure serves both catalogs · waits on it: the catalog fields, not the
-  worked example (it uses one item).
-- [ ] D2 — "Heads: 1 (1 to 12 compared)". Heads come from the picked machine; there is no side-by-side view of 1 to
-  12 heads. · options: A) as built, heads by machine B) add a table of capacity for 1 to 12 heads · recommended: A,
-  since the single-head vs multi-head suggestion is out of scope · waits on it: nothing else.
-- [ ] D3 — Bobbin cross-check threshold. The result shows how long a bobbin lasts beside the bobbin change setting,
-  with no verdict, because the SPEC names no threshold for "far apart". · options: A) show both, no verdict (as built)
-  B) warn when they differ by more than a set percentage, as a setting · recommended: B with the owner's percentage ·
-  waits on it: the warning only.
-- [ ] D4 — The conventions note's copy in this public repository. The note names where the private check is kept
-  (the service and the account) and an unpublished review the word list came from. · options: A) change the master
-  to "a private place outside every repository" and drop the review's name, then add the copy B) publish the copy as
-  it stands C) keep no copy and name the note only · recommended: A · waits on it: `docs/CONVENTIONS.md` only.
+- [x] D1 — Thread catalog structure. 【M】 Dec 17: "Per thread item". Waste and cone length are fields of each
+  thread item, as in the thread calculator; the bobbin keeps its own waste setting. The worked example is unchanged.
+- [x] D2 — "Heads: 1 (1 to 12 compared)". 【M】 Dec 17: "Add the comparison". The result has a table of 1 to 12 heads
+  for the order: minutes per piece, pieces per hour and per week, machine hours and weeks for the order.
+- [x] D3 — Bobbin cross-check threshold. 【M】 Dec 17: "Still no warning but make those two numbers to match". The
+  bobbin change interval is no longer a setting: machine time counts a change each time a bobbin runs out (bobbin
+  length / bobbin thread per stitch with waste), and the result shows that number for both. No warning.
+- [x] D4 — The conventions note's copy in this public repository. 【M】 Dec 17: "Clean copy". `docs/CONVENTIONS.md`
+  is the note word for word, except that the private check's place reads "a private place outside every repository"
+  and the review the word list came from is not named; its byline matches the README's author line.
 
 ## Approval
 
