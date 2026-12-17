@@ -1,0 +1,138 @@
+"""Checks on settings and lists before they are saved or used for one run."""
+
+from __future__ import annotations
+
+import math
+
+from app.calc import MAX_HEADS, legal_weekly_hours
+from app.defaults import default_values, seed_settings
+
+SOURCE_TAGS = ("default", "entered", "table", "measured", "mapped", "derived", "estimated")
+
+
+class RuleError(ValueError):
+    def __init__(self, code: str, where: str, **params):
+        self.code, self.where, self.params = code, where, params
+        super().__init__(f"{code}: {where}")
+
+
+SETTING_MAX = 1_000_000_000
+
+
+def check_value(name: str, meta: dict, value):
+    kind = meta["kind"]
+    if value is None or value == "":
+        if meta.get("optional"):
+            return None
+        raise RuleError("required", name)
+    if kind == "bool":
+        if not isinstance(value, bool):
+            raise RuleError("not_on_off", name)
+        return value
+    if kind == "choice":
+        if value not in meta["choices"]:
+            raise RuleError("not_a_choice", name, choices=meta["choices"])
+        return value
+    if isinstance(value, bool):
+        raise RuleError("not_a_number", name)
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        raise RuleError("not_a_number", name) from None
+    if not math.isfinite(number):
+        raise RuleError("not_a_number", name)
+    if meta.get("integer") and number != int(number):
+        raise RuleError("whole_number", name)
+    if "min" in meta and number < meta["min"]:
+        raise RuleError("at_least", name, minimum=meta["min"])
+    # No setting needs more; a bigger value only overflows the arithmetic.
+    maximum = meta.get("max", SETTING_MAX)
+    if number > maximum:
+        raise RuleError("at_most", name, maximum=maximum)
+    return int(number) if meta.get("integer") else number
+
+
+def check_settings(values: dict, metas: dict) -> dict:
+    """values: name -> value for every setting. Returns the cleaned values."""
+    unknown = set(values) - set(metas)
+    if unknown:
+        raise RuleError("unknown_setting", sorted(unknown)[0])
+    cleaned = {name: check_value(name, metas[name], values.get(name, metas[name]["value"])) for name in metas}
+    hours = cleaned.get("machine_hours_per_week")
+    legal = legal_weekly_hours(cleaned["plan_year"])
+    if hours is not None and hours > legal:
+        raise RuleError("hours_above_legal", "machine_hours_per_week", legal=legal, year=cleaned["plan_year"])
+    return cleaned
+
+
+def _text(item: dict, key: str, where: str, max_len: int = 80) -> str:
+    value = item.get(key)
+    if not isinstance(value, str) or not value.strip():
+        raise RuleError("required", where)
+    if len(value) > max_len:
+        raise RuleError("too_long", where, maximum=max_len)
+    return value.strip()
+
+
+def _number(item: dict, key: str, where: str, minimum: float, integer=False, maximum=None) -> float:
+    value = item.get(key)
+    if value is None or isinstance(value, bool):
+        raise RuleError("required", where)
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        raise RuleError("not_a_number", where) from None
+    if not math.isfinite(number):
+        raise RuleError("not_a_number", where)
+    if integer and number != int(number):
+        raise RuleError("whole_number", where)
+    if number < minimum:
+        raise RuleError("at_least", where, minimum=minimum)
+    maximum = SETTING_MAX if maximum is None else maximum
+    if number > maximum:
+        raise RuleError("at_most", where, maximum=maximum)
+    return int(number) if integer else number
+
+
+LIST_FIELDS = {
+    "thread_items": {"text": ("id", "name", "type", "size", "color"), "number": (("tex", 0.1, False, None), ("waste_percent", 0, False, None),
+                                                                          ("cone_length_m", 1, False, None))},
+    "hoops": {"text": ("id", "name"), "number": (("length_in", 0.1, False, None), ("width_in", 0.1, False, None))},
+    "machines": {"text": ("id", "name"), "number": (("heads", 1, True, MAX_HEADS), ("speed_spm", 1, False, None))},
+    "bobbins": {"text": ("id", "name"), "number": (("length_m", 0.1, False, None),)},
+}
+
+
+def check_lists(lists: dict) -> dict:
+    if set(lists) != set(LIST_FIELDS):
+        raise RuleError("lists_incomplete", ",".join(sorted(set(LIST_FIELDS) ^ set(lists))))
+    cleaned = {}
+    for name, fields in LIST_FIELDS.items():
+        items = lists[name]
+        if not isinstance(items, list) or not items:
+            raise RuleError("list_empty", name)
+        if len(items) > 200:
+            raise RuleError("too_many", name, maximum=200)
+        seen = set()
+        out = []
+        for i, item in enumerate(items, start=1):
+            if not isinstance(item, dict):
+                raise RuleError("required", f"{name}.{i}")
+            row = {k: _text(item, k, f"{name}.{i}.{k}") for k in fields["text"]}
+            for key, minimum, integer, maximum in fields["number"]:
+                row[key] = _number(item, key, f"{name}.{i}.{key}", minimum, integer, maximum)
+            if row["id"] in seen:
+                raise RuleError("duplicate_id", f"{name}.{i}.id")
+            seen.add(row["id"])
+            out.append(row)
+        cleaned[name] = out
+    return cleaned
+
+
+def differs_from_default(values: dict) -> list[str]:
+    defaults = default_values()
+    return sorted(n for n, v in values.items() if n in defaults and defaults[n] != v)
+
+
+def default_metas() -> dict:
+    return seed_settings()

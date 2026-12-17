@@ -1,0 +1,427 @@
+"""The HTTP API. Every route here has a caller in the page (no orphans)."""
+
+from __future__ import annotations
+
+import math
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from pydantic import BaseModel, Field
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app import auth, calc, exports
+from app.labels import screen_labels
+from app.auth import Caller, current_caller, get_db, require
+from app.db import AppState, LastInputs, Result, SettingsVersion, User, latest_settings
+from app.defaults import cost_settings, default_values
+from app.rules import SOURCE_TAGS, RuleError, check_lists, check_settings, check_value, differs_from_default
+
+router = APIRouter(prefix="/api")
+
+INPUT_KEYS = ("stitches", "stitches_per_color", "colors", "trims", "logos", "pieces_per_hoop", "quantity",
+              "thread_item_id", "bobbin_id", "hoop_id", "layers", "topping", "machine_id",
+              "compare_heads")
+
+
+def _bad(code: str, where: str, **params):
+    raise HTTPException(422, detail={"error": code, "field": where, "params": params})
+
+
+def _visible_settings(metas: dict, caller: Caller) -> dict:
+    hidden = set() if caller.sees_costs else cost_settings()
+    return {n: m for n, m in metas.items() if n not in hidden}
+
+
+def _all_finite(value) -> bool:
+    if isinstance(value, float):
+        return math.isfinite(value)
+    if isinstance(value, dict):
+        return all(_all_finite(v) for v in value.values())
+    if isinstance(value, (list, tuple)):
+        return all(_all_finite(v) for v in value)
+    return True
+
+
+def _redact_output(output: dict, caller: Caller) -> dict:
+    if caller.sees_costs:
+        return output
+    return {k: v for k, v in output.items() if k not in calc.COST_KEYS}
+
+
+def result_view(r: Result, caller: Caller) -> dict:
+    hidden = set() if caller.sees_costs else cost_settings()
+    differs = set(differs_from_default(r.settings_used["values"]))
+    settings_rows = []
+    for name, meta in r.settings_used["metas"].items():
+        if name in hidden:
+            continue
+        settings_rows.append({
+            "name": name, "value": r.settings_used["values"][name], "unit": meta["unit"],
+            "group": meta["group"], "source": meta["source"], "estimated": meta.get("estimated", False),
+            "note": meta.get("note", ""), "differs_from_default": name in differs,
+            "one_run": name in r.one_run_changes,
+        })
+    return {
+        "id": r.id, "name": r.name, "run_by": r.run_by, "run_at": r.run_at.isoformat(),
+        "settings_version": r.settings_version, "inputs": r.inputs,
+        "output": _redact_output(r.output, caller), "settings": settings_rows,
+        "lists": r.settings_used["lists"],
+        "one_run_changes": {k: v for k, v in r.one_run_changes.items() if k not in hidden},
+        "shows_costs": caller.sees_costs,
+    }
+
+
+# ---------------------------------------------------------------- who and mode
+
+@router.get("/health")
+def health() -> dict:
+    return {"status": "ok"}
+
+
+@router.get("/me")
+def me(request: Request, db: Session = Depends(get_db)) -> dict:
+    current_mode = auth.mode(db)
+    try:
+        caller = current_caller(request, db)
+    except HTTPException:
+        return {"mode": current_mode, "signed_in": False}
+    return {"mode": current_mode, "signed_in": True, "username": caller.username, "role": caller.role}
+
+
+class SignIn(BaseModel):
+    username: str = Field(min_length=1, max_length=64)
+    password: str = Field(min_length=1, max_length=256)
+
+
+def _set_cookie(response: Response, request: Request, token: str) -> None:
+    secure = request.app.state.cookie_secure or request.url.scheme == "https"
+    response.set_cookie(auth.COOKIE, token, httponly=True, samesite="strict",
+                        secure=secure, max_age=auth.SESSION_HOURS * 3600, path="/")
+
+
+@router.post("/session")
+def sign_in(body: SignIn, request: Request, response: Response, db: Session = Depends(get_db)) -> dict:
+    if auth.mode(db) != "team":
+        _bad("solo_mode", "mode")
+    limiter: auth.SignInLimiter = request.app.state.limiter
+    name, address = body.username.lower(), request.client.host if request.client else ""
+    if not limiter.reserve(name, address):
+        raise HTTPException(429, detail={"error": "too_many_tries"})
+    user = db.scalar(select(User).where(func.lower(User.username) == name))
+    stored = user.password_hash if user is not None and user.active else auth._DUMMY_HASH
+    if not auth.check_password(body.password, stored) or user is None or not user.active:
+        raise HTTPException(401, detail={"error": "wrong_sign_in"})
+    limiter.cleared(name, address)
+    token = auth.start_session(db, user)
+    _set_cookie(response, request, token)
+    return {"username": user.username, "role": user.role}
+
+
+@router.delete("/session")
+def sign_out(request: Request, response: Response, db: Session = Depends(get_db)) -> dict:
+    auth.end_session(db, request.cookies.get(auth.COOKIE))
+    response.delete_cookie(auth.COOKIE, path="/")
+    return {"signed_in": False}
+
+
+class ModeChange(BaseModel):
+    mode: str
+    username: str | None = Field(default=None, max_length=64)
+    password: str | None = Field(default=None, max_length=256)
+
+
+@router.post("/mode")
+def change_mode(body: ModeChange, response: Response, request: Request, db: Session = Depends(get_db),
+                caller: Caller = Depends(require("admin"))) -> dict:
+    state = db.get(AppState, 1)
+    if body.mode not in ("solo", "team"):
+        _bad("not_a_choice", "mode", choices=["solo", "team"])
+    if body.mode == state.mode:
+        return {"mode": state.mode}
+    if body.mode == "team":
+        created = None
+        admins = db.scalars(select(User).where(User.role == "admin", User.active.is_(True))).all()
+        if not admins:
+            username = (body.username or "").strip()
+            if not username:
+                _bad("required", "username")
+            if len(body.password or "") < auth.MIN_PASSWORD:
+                _bad("password_short", "password", minimum=auth.MIN_PASSWORD)
+            if db.scalar(select(User).where(func.lower(User.username) == username.lower())):
+                _bad("name_taken", "username")
+            admin = User(username=username, password_hash=auth.hash_password(body.password), role="admin")
+            db.add(admin)
+            db.flush()
+            created = admin
+        state.mode = "team"
+        db.commit()
+        # Only the account just made here is signed in; an existing account signs in with its password.
+        if created is not None:
+            token = auth.start_session(db, created)
+            _set_cookie(response, request, token)
+        return {"mode": "team"}
+    state.mode = "solo"
+    db.commit()
+    auth.end_all_sessions(db)
+    response.delete_cookie(auth.COOKIE, path="/")
+    return {"mode": "solo"}
+
+
+# ---------------------------------------------------------------- settings
+
+@router.get("/settings")
+def get_settings(db: Session = Depends(get_db), caller: Caller = Depends(current_caller)) -> dict:
+    current = latest_settings(db)
+    metas = _visible_settings(current.settings, caller)
+    defaults = default_values()
+    for name, meta in metas.items():
+        meta["default"] = defaults.get(name)
+        meta["differs_from_default"] = defaults.get(name) != meta["value"]
+    return {
+        "version": current.version, "saved_by": current.saved_by, "saved_at": current.saved_at.isoformat(),
+        "settings": metas, "lists": current.lists, "read_only": not caller.at_least("poweruser"),
+        "shows_costs": caller.sees_costs, "source_tags": list(SOURCE_TAGS),
+        "legal_max_hours": calc.legal_weekly_hours(current.settings["plan_year"]["value"]),
+        "labels": screen_labels(caller.sees_costs, set() if caller.sees_costs else cost_settings()),
+    }
+
+
+class SettingsSave(BaseModel):
+    settings: dict = Field(default_factory=dict)
+    sources: dict = Field(default_factory=dict)
+    notes: dict = Field(default_factory=dict)
+    lists: dict | None = None
+    note: str = Field(default="", max_length=200)
+
+
+@router.put("/settings")
+def save_settings(body: SettingsSave, db: Session = Depends(get_db),
+                  caller: Caller = Depends(require("poweruser"))) -> dict:
+    current = latest_settings(db)
+    metas = {n: dict(m) for n, m in current.settings.items()}
+    values = {n: m["value"] for n, m in metas.items()}
+    for name in body.settings:
+        if name not in metas:
+            _bad("unknown_setting", name)
+        values[name] = body.settings[name]
+    try:
+        cleaned = check_settings(values, metas)
+        lists = check_lists(body.lists) if body.lists is not None else current.lists
+    except RuleError as err:
+        _bad(err.code, err.where, **err.params)
+    changed = False
+    for name, value in cleaned.items():
+        meta = metas[name]
+        tag = body.sources.get(name)
+        if tag is not None and tag not in SOURCE_TAGS:
+            _bad("not_a_choice", f"sources.{name}", choices=list(SOURCE_TAGS))
+        if value != meta["value"]:
+            meta["value"] = value
+            meta["source"] = tag or "entered"
+            meta["estimated"] = (tag or "entered") == "estimated"
+            changed = True
+        elif tag and tag != meta["source"]:
+            meta["source"] = tag
+            meta["estimated"] = tag == "estimated"
+            changed = True
+        if name in body.notes:
+            note = str(body.notes[name])[:200]
+            if note != meta.get("note", ""):
+                meta["note"] = note
+                changed = True
+    if lists != current.lists:
+        changed = True
+    if not changed:
+        return {"version": current.version, "changed": False}
+    version = SettingsVersion(version=current.version + 1, settings=metas, lists=lists,
+                              saved_by=caller.username, note=body.note)
+    db.add(version)
+    db.commit()
+    return {"version": version.version, "changed": True}
+
+
+@router.get("/settings/versions")
+def settings_versions(db: Session = Depends(get_db), caller: Caller = Depends(current_caller)) -> list[dict]:
+    rows = db.scalars(select(SettingsVersion).order_by(SettingsVersion.version.desc()).limit(100))
+    # A note is free text and may name a rate, so only the roles that see costs read it.
+    return [{"version": v.version, "saved_by": v.saved_by, "saved_at": v.saved_at.isoformat(),
+             "note": v.note if caller.sees_costs else ""} for v in rows]
+
+
+# ---------------------------------------------------------------- runs
+
+class Run(BaseModel):
+    name: str = Field(default="", max_length=120)
+    inputs: dict
+    one_run: dict = Field(default_factory=dict)
+
+
+@router.post("/calculate")
+def run_calculation(body: Run, db: Session = Depends(get_db),
+                    caller: Caller = Depends(require("creator"))) -> dict:
+    unknown = set(body.inputs) - set(INPUT_KEYS)
+    if unknown:
+        _bad("unknown_input", sorted(unknown)[0])
+    if body.one_run and not caller.at_least("poweruser"):
+        raise HTTPException(403, detail={"error": "role_needed", "role": "poweruser"})
+    per_color = body.inputs.get("stitches_per_color")
+    if per_color is not None and (not isinstance(per_color, list) or len(per_color) > 100
+                                  or not all(isinstance(row, dict) for row in per_color)):
+        _bad("not_a_list", "stitches_per_color")
+    if "topping" in body.inputs and not isinstance(body.inputs["topping"], bool):
+        _bad("not_a_choice", "topping", choices=[True, False])
+    current = latest_settings(db)
+    metas = current.settings
+    values = {n: m["value"] for n, m in metas.items()}
+    one_run = {}
+    for name, value in body.one_run.items():
+        if name not in metas:
+            _bad("unknown_setting", name)
+        try:
+            one_run[name] = check_value(name, metas[name], value)
+        except RuleError as err:
+            _bad(err.code, err.where, **err.params)
+    values.update(one_run)
+    try:
+        check_settings(values, metas)
+        output = calc.calculate(body.inputs, values, current.lists)
+    except RuleError as err:
+        _bad(err.code, err.where, **err.params)
+    except calc.InputError as err:
+        _bad(err.code, err.field, **err.params)
+    if not _all_finite(output):
+        # Settings at the edge of what the rules allow can still overflow; nothing unreadable is saved.
+        _bad("too_large", "inputs")
+    count = db.scalar(select(func.count()).select_from(Result)) or 0
+    result = Result(
+        name=body.name.strip() or f"Order {count + 1}",
+        inputs=output["inputs_used"], output=output, settings_version=current.version,
+        settings_used={"values": values, "metas": metas, "lists": current.lists},
+        one_run_changes=one_run, run_by=caller.username)
+    db.add(result)
+    last = db.get(LastInputs, caller.username)
+    if last is None:
+        db.add(LastInputs(username=caller.username, inputs=body.inputs))
+    else:
+        last.inputs = body.inputs
+    db.commit()
+    return result_view(result, caller)
+
+
+@router.get("/last-inputs")
+def last_inputs(db: Session = Depends(get_db), caller: Caller = Depends(current_caller)) -> dict:
+    last = db.get(LastInputs, caller.username)
+    return {"inputs": last.inputs if last else None}
+
+
+@router.get("/results")
+def list_results(db: Session = Depends(get_db), caller: Caller = Depends(current_caller)) -> list[dict]:
+    rows = db.scalars(select(Result).order_by(Result.id.desc()).limit(500))
+    return [{"id": r.id, "name": r.name, "run_by": r.run_by, "run_at": r.run_at.isoformat(),
+             "settings_version": r.settings_version, "quantity": r.inputs["quantity"],
+             "stitches": r.inputs["stitches"], "one_run": bool(r.one_run_changes)} for r in rows]
+
+
+def _get_result(db: Session, result_id: int) -> Result:
+    r = db.get(Result, result_id)
+    if r is None:
+        raise HTTPException(404, detail={"error": "no_such_result"})
+    return r
+
+
+@router.get("/results/{result_id}")
+def get_result(result_id: int, lang: str = Query("en", pattern="^(en|es)$"),
+               units: str = Query("us", pattern="^(us|metric)$"),
+               db: Session = Depends(get_db), caller: Caller = Depends(current_caller)) -> dict:
+    view = result_view(_get_result(db, result_id), caller)
+    view["shown"] = exports.screen_tables(view, lang, units)
+    return view
+
+
+@router.get("/results/{result_id}/export/{fmt}")
+def export_result(result_id: int, fmt: str, lang: str = Query("en", pattern="^(en|es)$"),
+                  units: str = Query("us", pattern="^(us|metric)$"),
+                  purpose: str = Query("bom", pattern="^(bom|crp)$"),
+                  db: Session = Depends(get_db), caller: Caller = Depends(current_caller)) -> Response:
+    view = result_view(_get_result(db, result_id), caller)
+    if fmt == "json":
+        body = exports.handoff(view, purpose)
+        return Response(exports.json_bytes(body), media_type="application/json",
+                        headers={"Content-Disposition": f'attachment; filename="result-{result_id}-handoff.json"'})
+    makers = {"csv": (exports.to_csv, "text/csv; charset=utf-8"),
+              "xlsx": (exports.to_xlsx, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
+              "pdf": (exports.to_pdf, "application/pdf")}
+    if fmt not in makers:
+        raise HTTPException(404, detail={"error": "no_such_format"})
+    maker, media = makers[fmt]
+    return Response(maker(view, lang, units), media_type=media,
+                    headers={"Content-Disposition": f'attachment; filename="result-{result_id}.{fmt}"'})
+
+
+# ---------------------------------------------------------------- accounts
+
+class NewUser(BaseModel):
+    username: str = Field(min_length=1, max_length=64)
+    password: str = Field(max_length=256)
+    role: str
+
+
+class UserChange(BaseModel):
+    role: str | None = None
+    active: bool | None = None
+    password: str | None = Field(default=None, max_length=256)
+
+
+def _user_row(u: User) -> dict:
+    return {"id": u.id, "username": u.username, "role": u.role, "active": u.active}
+
+
+@router.get("/users")
+def list_users(db: Session = Depends(get_db), caller: Caller = Depends(require("admin"))) -> list[dict]:
+    return [_user_row(u) for u in db.scalars(select(User).order_by(User.username))]
+
+
+@router.post("/users")
+def add_user(body: NewUser, db: Session = Depends(get_db), caller: Caller = Depends(require("admin"))) -> dict:
+    if body.role not in auth.ROLES:
+        _bad("not_a_choice", "role", choices=list(auth.ROLES))
+    if len(body.password) < auth.MIN_PASSWORD:
+        _bad("password_short", "password", minimum=auth.MIN_PASSWORD)
+    name = body.username.strip()
+    if not name:
+        _bad("required", "username")
+    if db.scalar(select(User).where(func.lower(User.username) == name.lower())):
+        _bad("name_taken", "username")
+    user = User(username=name, password_hash=auth.hash_password(body.password), role=body.role)
+    db.add(user)
+    db.commit()
+    return _user_row(user)
+
+
+@router.patch("/users/{user_id}")
+def change_user(user_id: int, body: UserChange, db: Session = Depends(get_db),
+                caller: Caller = Depends(require("admin"))) -> dict:
+    user = db.get(User, user_id)
+    if user is None:
+        raise HTTPException(404, detail={"error": "no_such_user"})
+    if body.role is not None and body.role not in auth.ROLES:
+        _bad("not_a_choice", "role", choices=list(auth.ROLES))
+    losing_admin = user.role == "admin" and user.active and (
+        (body.role is not None and body.role != "admin") or body.active is False)
+    if losing_admin:
+        others = db.scalar(select(func.count()).select_from(User).where(
+            User.role == "admin", User.active.is_(True), User.id != user.id))
+        if not others:
+            _bad("last_admin", "role")
+    if body.password is not None:
+        if len(body.password) < auth.MIN_PASSWORD:
+            _bad("password_short", "password", minimum=auth.MIN_PASSWORD)
+        user.password_hash = auth.hash_password(body.password)
+    if body.role is not None:
+        user.role = body.role
+    if body.active is not None:
+        user.active = body.active
+    db.commit()
+    if body.password is not None or body.active is False or body.role is not None:
+        auth.end_all_sessions(db, user.id)
+    return _user_row(user)

@@ -1,0 +1,444 @@
+"""The embroidery calculation engine (SPEC.md sections 3 and 5).
+
+A pure function of the job inputs, the settings values and the lists: no
+database, no web. Everything is computed in meters, grams and minutes with no
+rounding inside a chain; only the screens and exports round what they show.
+The shared thread math (unit conversions, weight from tex, waste once, cone
+rounding) comes from app.threadmath, the marked copy.
+"""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass, field
+
+from app import threadmath as tm
+
+OZ_PER_SQ_YD_IN_G_PER_SQ_M = 33.906  # unit definition, SPEC 2.3
+SQ_M_PER_SQ_IN = (tm.MM_PER_INCH / 1000) ** 2
+
+# Mexico's legal weekly maximum hours by plan year: Ley Federal del Trabajo,
+# art. 59 and the second transitional article of the reform published
+# 2026-05-01 (https://www.diputados.gob.mx/LeyesBiblio/ref/lft/LFT_ref52_01may26.pdf,
+# retrieved 2026-12-16). Each step starts on 1 January of its year.
+LEGAL_WEEKLY_HOURS = {2026: 48, 2027: 46, 2028: 44, 2029: 42, 2030: 40}
+
+
+def legal_weekly_hours(plan_year: int) -> float:
+    if plan_year <= 2026:
+        return 48
+    if plan_year >= 2030:
+        return 40
+    return LEGAL_WEEKLY_HOURS[plan_year]
+
+
+class InputError(ValueError):
+    """A run that cannot go on. Names the field, never answers 0."""
+
+    def __init__(self, code: str, field_name: str, **params):
+        self.code = code
+        self.field = field_name
+        self.params = params
+        super().__init__(f"{code}: {field_name}")
+
+
+@dataclass
+class Warning_:
+    code: str
+    row: str
+    params: dict = field(default_factory=dict)
+
+    def as_dict(self) -> dict:
+        return {"code": self.code, "row": self.row, "params": self.params}
+
+
+INPUT_MAX = 100_000_000
+# Heads on one machine of the machine list, and the most rows the heads table can show (owner, Dec 17).
+MAX_HEADS = 24
+
+
+def _require_int(inputs: dict, name: str, minimum: int, default=None) -> int:
+    value = inputs.get(name, default)
+    if value is None or value == "":
+        raise InputError("required", name)
+    if isinstance(value, bool):
+        raise InputError("not_a_number", name)
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        raise InputError("not_a_number", name) from None
+    if not math.isfinite(number) or number != int(number):
+        raise InputError("whole_number", name)
+    if number < minimum:
+        raise InputError("at_least", name, minimum=minimum)
+    if number > INPUT_MAX:
+        raise InputError("at_most", name, maximum=INPUT_MAX)
+    return int(number)
+
+
+def _setting(settings: dict, name: str) -> float:
+    value = settings.get(name)
+    if value is None or isinstance(value, bool):
+        raise InputError("setting_missing", name)
+    return value
+
+
+def _find(items: list, item_id, field_name: str) -> dict:
+    for item in items:
+        if item["id"] == item_id:
+            return item
+    raise InputError("not_on_list", field_name, value=str(item_id))
+
+
+def _fits(cut_l: float, cut_w: float, l: float, w: float) -> bool:
+    eps = 1e-9
+    return (cut_l <= l + eps and cut_w <= w + eps) or (cut_l <= w + eps and cut_w <= l + eps)
+
+
+def _material(kind: str, cut_l_in: float, cut_w_in: float, pieces_per_garment: float,
+              quantity: int, settings: dict, prefix: str) -> dict:
+    """Backing or topping: SPEC 3, stabilizer. All lengths in meters inside."""
+    supply = settings[f"{prefix}_supply"]
+    waste = _setting(settings, f"{prefix}_waste_percent")
+    basis = settings.get(f"{prefix}_basis_weight")
+    gsm = basis * OZ_PER_SQ_YD_IN_G_PER_SQ_M if basis else None
+    cut_area_m2 = cut_l_in * cut_w_in * SQ_M_PER_SQ_IN
+    pieces_order = pieces_per_garment * quantity
+    out = {
+        "kind": kind,
+        "supply": supply,
+        "cut_length_m": tm.meters_from_yards(cut_l_in / 36),
+        "cut_width_m": tm.meters_from_yards(cut_w_in / 36),
+        "cut_area_m2": cut_area_m2,
+        "pieces_per_garment": pieces_per_garment,
+        "waste_percent": waste,
+    }
+    if supply == "sheet":
+        sl = _setting(settings, f"{prefix}_sheet_length_in")
+        sw = _setting(settings, f"{prefix}_sheet_width_in")
+        if not _fits(cut_l_in, cut_w_in, sl, sw):
+            raise InputError("cut_bigger_than_sheet", f"{prefix}_sheet_length_in",
+                             cut=f"{cut_l_in:g} x {cut_w_in:g}", sheet=f"{sl:g} x {sw:g}")
+        sheets_exact = pieces_order * (1 + waste / 100)
+        sheet_area = sl * sw * SQ_M_PER_SQ_IN
+        out.update({
+            "sheet_length_m": tm.meters_from_yards(sl / 36),
+            "sheet_width_m": tm.meters_from_yards(sw / 36),
+            "sheet_area_m2": sheet_area,
+            "sheets_per_order_exact": sheets_exact,
+            "sheets_per_order_up": tm.whole_up(sheets_exact),
+            "area_used_per_order_m2": sheets_exact * sheet_area,
+        })
+        if gsm:
+            out["grams_per_order"] = sheets_exact * sheet_area * gsm
+    else:
+        rw = _setting(settings, f"{prefix}_roll_width_in")
+        rl_yd = _setting(settings, f"{prefix}_roll_length_yd")
+        options = []
+        for across_dim, along_dim in ((cut_w_in, cut_l_in), (cut_l_in, cut_w_in)):
+            across = math.floor(rw / across_dim + 1e-9)
+            if across >= 1:
+                options.append((along_dim / across, across))
+        if not options:
+            raise InputError("cut_wider_than_roll", f"{prefix}_roll_width_in",
+                             cut=f"{cut_l_in:g} x {cut_w_in:g}", roll=f"{rw:g}")
+        length_in, across = min(options)
+        length_per_piece_m = tm.meters_from_yards(length_in / 36)
+        order_m = length_per_piece_m * pieces_order * (1 + waste / 100)
+        roll_m = tm.meters_from_yards(rl_yd)
+        rolls_exact = order_m / roll_m
+        roll_area_piece = rw * length_in * SQ_M_PER_SQ_IN
+        out.update({
+            "roll_width_m": tm.meters_from_yards(rw / 36),
+            "roll_length_m": roll_m,
+            "across": across,
+            "roll_length_per_piece_m": length_per_piece_m,
+            "roll_area_per_piece_m2": roll_area_piece,
+            "offcut_percent": (1 - cut_area_m2 / roll_area_piece) * 100,
+            "roll_length_per_order_m": order_m,
+            "rolls_exact": rolls_exact,
+            "rolls_up": tm.whole_up(rolls_exact),
+            "area_used_per_order_m2": order_m * tm.meters_from_yards(rw / 36),
+        })
+        if gsm:
+            out["grams_per_order"] = out["area_used_per_order_m2"] * gsm
+    return out
+
+
+def calculate(inputs: dict, settings: dict, lists: dict) -> dict:
+    """Run one job. inputs: everyday values; settings: name -> value; lists: the four lists."""
+    stitches = _require_int(inputs, "stitches", 1)
+    colors = _require_int(inputs, "colors", 1)
+    quantity = _require_int(inputs, "quantity", 1)
+    trims = _require_int(inputs, "trims", 0, default=0)
+    logos = _require_int(inputs, "logos", 1, default=1)
+    per_hoop = _require_int(inputs, "pieces_per_hoop", 1, default=1)
+    layers = _require_int(inputs, "layers", 1, default=1)
+    if not inputs.get("hoop_id"):
+        raise InputError("required", "hoop_id")
+    hoop = _find(lists["hoops"], inputs["hoop_id"], "hoop_id")
+    threads = lists["thread_items"]
+    if not threads:
+        raise InputError("list_empty", "thread_item_id")
+    thread_item = _find(threads, inputs.get("thread_item_id") or threads[0]["id"], "thread_item_id")
+    machines = lists["machines"]
+    if not machines:
+        raise InputError("list_empty", "machine_id")
+    machine = _find(machines, inputs.get("machine_id") or machines[0]["id"], "machine_id")
+    bobbins = lists["bobbins"]
+    if not bobbins:
+        raise InputError("list_empty", "bobbin_id")
+    bobbin = _find(bobbins, inputs.get("bobbin_id") or bobbins[0]["id"], "bobbin_id")
+    topping_on = bool(inputs.get("topping", False))
+    # How far the heads table goes is the person's pick; left empty, it stops at the picked machine's own heads.
+    if inputs.get("compare_heads") in (None, ""):
+        compare_heads = machine["heads"]
+    else:
+        compare_heads = _require_int(inputs, "compare_heads", 1)
+        if compare_heads > MAX_HEADS:
+            raise InputError("at_most", "compare_heads", maximum=MAX_HEADS)
+
+    warnings: list[Warning_] = []
+
+    needle_mm = _setting(settings, "needle_mm_per_stitch")
+    bobbin_mm = _setting(settings, "bobbin_mm_per_stitch")
+    bobbin_tex = _setting(settings, "bobbin_tex")
+    bobbin_waste = _setting(settings, "bobbin_waste_percent")
+    if bobbin_waste < 5 or bobbin_waste > 30:
+        warnings.append(Warning_("waste_outside", "bobbin_waste_percent", {"value": bobbin_waste}))
+
+    # Needle thread (SPEC 3): stitches x logos x mm / 1,000 x (1 + waste of that thread item)
+    def needle_m(st: float, item: dict) -> float:
+        return tm.with_waste(st * logos * needle_mm / 1000, item["waste_percent"])
+
+    per_color = inputs.get("stitches_per_color") or []
+    rows = []
+    if per_color:
+        total = 0
+        for i, row in enumerate(per_color, start=1):
+            row_stitches = _require_int(row, "stitches", 1)
+            item = _find(threads, row.get("thread_item_id") or threads[0]["id"], f"stitches_per_color.{i}.thread_item_id")
+            total += row_stitches
+            rows.append((item, row_stitches))
+        if len(per_color) != colors:
+            warnings.append(Warning_("color_rows_differ", "stitches_per_color",
+                                     {"rows": len(per_color), "colors": colors}))
+        if total != stitches:
+            warnings.append(Warning_("color_stitches_differ", "stitches_per_color",
+                                     {"total": total, "stitches": stitches}))
+    else:
+        rows.append((thread_item, stitches))
+
+    by_item: dict[str, dict] = {}
+    for item, row_stitches in rows:
+        entry = by_item.setdefault(item["id"], {"item": item, "stitches": 0, "rows": 0})
+        entry["stitches"] += row_stitches
+        entry["rows"] += 1
+    if per_color and any(e["rows"] > 1 for e in by_item.values()):
+        warnings.append(Warning_("color_item_repeated", "stitches_per_color"))
+
+    items_out = []
+    for entry in by_item.values():
+        item = entry["item"]
+        if item["waste_percent"] < 5 or item["waste_percent"] > 30:
+            warnings.append(Warning_("item_waste_outside", f'thread_items.{item["id"]}.waste_percent',
+                                     {"value": item["waste_percent"], "item": item["name"]}))
+        piece_m = needle_m(entry["stitches"], item)
+        order_m = piece_m * quantity
+        exact, up = tm.cones(order_m, item["cone_length_m"])
+        g_piece = tm.grams_from_meters(piece_m, item["tex"])
+        items_out.append({
+            "thread_item_id": item["id"],
+            "name": item["name"],
+            "color": item.get("color", ""),
+            "tex": item["tex"],
+            "waste_percent": item["waste_percent"],
+            "cone_length_m": item["cone_length_m"],
+            "stitches": entry["stitches"],
+            "per_piece_m": piece_m,
+            "per_order_m": order_m,
+            "per_piece_g": g_piece,
+            "per_order_g": g_piece * quantity,
+            "per_piece_lb": tm.pounds_from_grams(g_piece),
+            "per_order_lb": tm.pounds_from_grams(g_piece * quantity),
+            "cones_per_piece": piece_m / item["cone_length_m"],
+            "cones_exact": exact,
+            "cones_up": up,
+        })
+
+    needle_piece_m = sum(i["per_piece_m"] for i in items_out)
+    needle_order_m = needle_piece_m * quantity
+    needle_piece_g = sum(i["per_piece_g"] for i in items_out)
+    # Each item has its own cone length, so cones add up per item.
+    cones_exact = sum(i["cones_exact"] for i in items_out)
+    if per_color:
+        cones_up = sum(i["cones_up"] for i in items_out)
+    else:
+        cones_up = tm.whole_up(cones_exact)
+    needle = {
+        "per_piece_m": needle_piece_m,
+        "per_order_m": needle_order_m,
+        "per_piece_g": needle_piece_g,
+        "per_order_g": needle_piece_g * quantity,
+        "per_piece_lb": tm.pounds_from_grams(needle_piece_g),
+        "per_order_lb": tm.pounds_from_grams(needle_piece_g * quantity),
+        "cones_per_piece": sum(i["cones_per_piece"] for i in items_out),
+        "cones_exact": cones_exact,
+        "cones_up": cones_up,
+        "counted_per_color": bool(per_color),
+        "cones_at_least_by_colors": max(cones_up, colors),
+        "items": items_out,
+    }
+
+    # Bobbin thread (SPEC 3)
+    bobbin_piece_m = tm.with_waste(stitches * logos * bobbin_mm / 1000, bobbin_waste)
+    bobbin_piece_g = tm.grams_from_meters(bobbin_piece_m, bobbin_tex)
+    each_piece = bobbin_piece_m / bobbin["length_m"]
+    bobbin_out = {
+        "bobbin_id": bobbin["id"],
+        "name": bobbin["name"],
+        "length_m": bobbin["length_m"],
+        "tex": bobbin_tex,
+        "bom_unit": settings.get("bobbin_bom_unit", "lb"),
+        "per_piece_m": bobbin_piece_m,
+        "per_order_m": bobbin_piece_m * quantity,
+        "per_piece_g": bobbin_piece_g,
+        "per_order_g": bobbin_piece_g * quantity,
+        "per_piece_lb": tm.pounds_from_grams(bobbin_piece_g),
+        "per_order_lb": tm.pounds_from_grams(bobbin_piece_g * quantity),
+        "per_piece_each": each_piece,
+        "per_order_each_exact": each_piece * quantity,
+        "per_order_each_up": tm.whole_up(each_piece * quantity),
+    }
+
+    # Stabilizer and topping (SPEC 3)
+    margin = _setting(settings, "cut_margin_in")
+    cut_l = hoop["length_in"] + 2 * margin
+    cut_w = hoop["width_in"] + 2 * margin
+    layers_used = layers
+    two_layer_applied = False
+    if settings.get("two_layer_rule") and stitches > _setting(settings, "two_layer_threshold") and layers < 2:
+        layers_used = 2
+        two_layer_applied = True
+        warnings.append(Warning_("two_layer_rule_applied", "layers",
+                                 {"threshold": settings["two_layer_threshold"]}))
+    if layers > 3:
+        warnings.append(Warning_("layers_outside", "layers", {"value": layers}))
+    backing = _material("backing", cut_l, cut_w, layers_used * logos / per_hoop, quantity, settings, "stabilizer")
+    backing["layers"] = layers_used
+    backing["two_layer_rule_applied"] = two_layer_applied
+    topping = None
+    if topping_on:
+        topping = _material("topping", cut_l, cut_w, logos / per_hoop, quantity, settings, "topping")
+        topping["layers"] = 1
+
+    # Machine run time (SPEC 3), seconds inside the cycle, minutes out
+    speed = machine["speed_spm"]
+    heads = machine["heads"]
+    t_cc = _setting(settings, "color_change_s")
+    t_trim = _setting(settings, "trim_s")
+    t_hoop = _setting(settings, "hoop_change_s")
+    color_changes = colors - 1
+    events_s = color_changes * t_cc + trims * t_trim + t_hoop
+    optional = []
+    # A bobbin is changed when it runs out: the stitches one bobbin lasts, never a separate setting (owner, D3).
+    bobbin_life = bobbin["length_m"] / tm.with_waste(bobbin_mm / 1000, bobbin_waste)
+    if settings.get("bobbin_change_on"):
+        n = stitches / bobbin_life
+        optional.append({"event": "bobbin_change", "per_cycle": n, "seconds": n * _setting(settings, "bobbin_change_s")})
+    if settings.get("thread_break_on"):
+        n = stitches / _setting(settings, "thread_break_every_st")
+        optional.append({"event": "thread_break", "per_cycle": n, "seconds": n * _setting(settings, "thread_break_s")})
+    if settings.get("cone_change_on"):
+        # One cycle sews one logo; each thread item empties its cones at its own waste and cone length.
+        n = sum(tm.with_waste(e["stitches"] * needle_mm / 1000, e["item"]["waste_percent"]) / e["item"]["cone_length_m"]
+                for e in by_item.values())
+        optional.append({"event": "cone_change", "per_cycle": n, "seconds": n * _setting(settings, "cone_change_s")})
+    optional_s = sum(e["seconds"] for e in optional)
+    sew_min = stitches / speed
+    cycle_min = sew_min + (events_s + optional_s) / 60
+    min_per_piece = cycle_min * logos / (heads * per_hoop)
+    order_min = min_per_piece * quantity
+    machine_out = {
+        "machine_id": machine["id"],
+        "name": machine["name"],
+        "heads": heads,
+        "speed_spm": speed,
+        "color_changes": color_changes,
+        "sew_min": sew_min,
+        "events_min": events_s / 60,
+        "optional_events": optional,
+        "optional_min": optional_s / 60,
+        "cycle_min": cycle_min,
+        "cycles_per_order": quantity * logos / (heads * per_hoop),
+        "min_per_piece": min_per_piece,
+        "min_per_order": order_min,
+        "hours_per_order": order_min / 60,
+    }
+
+    plan_year = int(_setting(settings, "plan_year"))
+    legal = legal_weekly_hours(plan_year)
+    entered = settings.get("machine_hours_per_week")
+    if entered is not None and entered > legal:
+        raise InputError("hours_above_legal", "machine_hours_per_week", legal=legal, year=plan_year)
+    hours_week = entered if entered is not None else legal
+    per_hour = 60 / min_per_piece
+    capacity = {
+        "pieces_per_machine_hour": per_hour,
+        "machine_hours_per_week": hours_week,
+        "hours_source": "entered" if entered is not None else "legal_max",
+        "legal_max_hours": legal,
+        "plan_year": plan_year,
+        "pieces_per_week": per_hour * hours_week,
+        "weeks_for_order": order_min / 60 / hours_week,
+    }
+
+    # Head comparison (SPEC 4): the same cycle, at the picked machine's speed, on 1 to compare_heads heads
+    head_comparison = []
+    for n_heads in range(1, compare_heads + 1):
+        per_piece = cycle_min * logos / (n_heads * per_hoop)
+        head_comparison.append({
+            "heads": n_heads,
+            "min_per_piece": per_piece,
+            "pieces_per_machine_hour": 60 / per_piece,
+            "pieces_per_week": 60 / per_piece * hours_week,
+            "hours_per_order": per_piece * quantity / 60,
+            "weeks_for_order": per_piece * quantity / 60 / hours_week,
+        })
+
+    # Cost: needle thread only (SPEC 4), PowerUser and Admin see it
+    price = _setting(settings, "cone_price")
+    cost = {
+        "thread_per_piece": needle["cones_per_piece"] * price,
+        "thread_per_order_exact": cones_exact * price,
+        "thread_per_order_up": cones_up * price,
+    }
+
+    # Cross-check between settings (SPEC 4)
+    cross_check = {
+        "bobbin_lasts_stitches": bobbin_life,
+        "bobbin_change_every_st": bobbin_life,
+    }
+
+    return {
+        "inputs_used": {
+            "stitches": stitches, "colors": colors, "trims": trims, "logos": logos,
+            "pieces_per_hoop": per_hoop, "quantity": quantity, "layers": layers,
+            "hoop_id": hoop["id"], "thread_item_id": thread_item["id"], "machine_id": machine["id"],
+            "bobbin_id": bobbin["id"], "topping": topping_on, "compare_heads": compare_heads,
+            "stitches_per_color": [{"stitches": s, "thread_item_id": it["id"]} for it, s in rows] if per_color else [],
+        },
+        "needle": needle,
+        "bobbin": bobbin_out,
+        "backing": backing,
+        "topping": topping,
+        "machine": machine_out,
+        "capacity": capacity,
+        "head_comparison": head_comparison,
+        "cost": cost,
+        "cross_check": cross_check,
+        "warnings": [w.as_dict() for w in warnings],
+    }
+
+
+COST_KEYS = ("cost",)

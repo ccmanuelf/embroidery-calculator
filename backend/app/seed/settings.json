@@ -1,0 +1,61 @@
+{
+  "_about": "Defaults for a first run. They load into the app's own settings store on first start; that store is never committed. Every rate and cost here is a flat round placeholder. Sources are in SPEC.md, under Goals and Sources.",
+  "settings": {
+    "needle_mm_per_stitch": {"group": "thread", "value": 6, "unit": "mm", "kind": "number", "min": 0.1, "range": "5 to 6", "source": "default", "estimated": false},
+    "bobbin_mm_per_stitch": {"group": "thread", "value": 3, "unit": "mm", "kind": "number", "min": 0.1, "range": "2 to 3", "source": "default", "estimated": false},
+    "bobbin_tex": {"group": "thread", "value": 27, "unit": "tex", "kind": "number", "min": 0.1, "source": "default", "estimated": false},
+    "bobbin_waste_percent": {"group": "thread", "value": 20, "unit": "%", "kind": "number", "min": 0, "range": "20 to 30", "warn_below": 5, "warn_above": 30, "source": "default", "estimated": false},
+    "cone_price": {"group": "thread", "value": 10.0, "unit": "per cone", "kind": "number", "min": 0, "cost": true, "source": "estimated", "estimated": true, "note": "placeholder"},
+    "bobbin_bom_unit": {"group": "thread", "value": "lb", "unit": "", "kind": "choice", "choices": ["lb", "each"], "source": "default", "estimated": false},
+    "cut_margin_in": {"group": "stabilizer", "value": 1, "unit": "in", "kind": "number", "min": 0, "range": "0.75 to 2", "source": "estimated", "estimated": true, "note": "no commercial source"},
+    "two_layer_rule": {"group": "stabilizer", "value": false, "unit": "", "kind": "bool", "source": "default", "estimated": false},
+    "two_layer_threshold": {"group": "stabilizer", "value": 7000, "unit": "stitches", "kind": "number", "min": 1, "source": "default", "estimated": false},
+    "stabilizer_supply": {"group": "stabilizer", "value": "sheet", "unit": "", "kind": "choice", "choices": ["sheet", "roll"], "source": "default", "estimated": false},
+    "stabilizer_sheet_length_in": {"group": "stabilizer", "value": 10, "unit": "in", "kind": "number", "min": 0.1, "source": "estimated", "estimated": true, "note": "placeholder"},
+    "stabilizer_sheet_width_in": {"group": "stabilizer", "value": 12, "unit": "in", "kind": "number", "min": 0.1, "source": "estimated", "estimated": true, "note": "placeholder"},
+    "stabilizer_roll_width_in": {"group": "stabilizer", "value": 20, "unit": "in", "kind": "number", "min": 0.1, "source": "estimated", "estimated": true, "note": "placeholder"},
+    "stabilizer_roll_length_yd": {"group": "stabilizer", "value": 100, "unit": "yd", "kind": "number", "min": 0.1, "source": "estimated", "estimated": true, "note": "placeholder"},
+    "stabilizer_basis_weight": {"group": "stabilizer", "value": null, "unit": "oz/yd²", "kind": "number", "min": 0, "optional": true, "source": "default", "estimated": false},
+    "stabilizer_waste_percent": {"group": "stabilizer", "value": 5, "unit": "%", "kind": "number", "min": 0, "range": "0 to 20", "source": "estimated", "estimated": true, "note": "no free source"},
+    "topping_supply": {"group": "topping", "value": "sheet", "unit": "", "kind": "choice", "choices": ["sheet", "roll"], "source": "default", "estimated": false},
+    "topping_sheet_length_in": {"group": "topping", "value": 10, "unit": "in", "kind": "number", "min": 0.1, "source": "estimated", "estimated": true, "note": "placeholder"},
+    "topping_sheet_width_in": {"group": "topping", "value": 12, "unit": "in", "kind": "number", "min": 0.1, "source": "estimated", "estimated": true, "note": "placeholder"},
+    "topping_roll_width_in": {"group": "topping", "value": 20, "unit": "in", "kind": "number", "min": 0.1, "source": "estimated", "estimated": true, "note": "placeholder"},
+    "topping_roll_length_yd": {"group": "topping", "value": 100, "unit": "yd", "kind": "number", "min": 0.1, "source": "estimated", "estimated": true, "note": "placeholder"},
+    "topping_basis_weight": {"group": "topping", "value": null, "unit": "oz/yd²", "kind": "number", "min": 0, "optional": true, "source": "default", "estimated": false},
+    "topping_waste_percent": {"group": "topping", "value": 5, "unit": "%", "kind": "number", "min": 0, "range": "0 to 20", "source": "estimated", "estimated": true, "note": "no free source"},
+    "color_change_s": {"group": "machine", "value": 7, "unit": "s", "kind": "number", "min": 0, "source": "default", "estimated": false},
+    "trim_s": {"group": "machine", "value": 5, "unit": "s", "kind": "number", "min": 0, "source": "default", "estimated": false},
+    "hoop_change_s": {"group": "machine", "value": 12, "unit": "s", "kind": "number", "min": 0, "source": "default", "estimated": false},
+    "bobbin_change_on": {"group": "machine", "value": false, "unit": "", "kind": "bool", "source": "default", "estimated": false},
+    "bobbin_change_s": {"group": "machine", "value": 60, "unit": "s", "kind": "number", "min": 0, "source": "default", "estimated": false},
+    "thread_break_on": {"group": "machine", "value": false, "unit": "", "kind": "bool", "source": "default", "estimated": false},
+    "thread_break_s": {"group": "machine", "value": 90, "unit": "s", "kind": "number", "min": 0, "source": "default", "estimated": false},
+    "thread_break_every_st": {"group": "machine", "value": 20000, "unit": "stitches", "kind": "number", "min": 1, "source": "default", "estimated": false},
+    "cone_change_on": {"group": "machine", "value": false, "unit": "", "kind": "bool", "source": "default", "estimated": false},
+    "cone_change_s": {"group": "machine", "value": 105, "unit": "s", "kind": "number", "min": 0, "source": "default", "estimated": false},
+    "plan_year": {"group": "capacity", "value": 2027, "unit": "", "kind": "number", "min": 2026, "integer": true, "source": "default", "estimated": false},
+    "machine_hours_per_week": {"group": "capacity", "value": null, "unit": "h", "kind": "number", "min": 0.1, "optional": true, "source": "table", "estimated": false, "note": "blank: the legal weekly maximum for the plan year"}
+  },
+  "lists": {
+    "thread_items": [
+      {"id": "thread-1", "name": "Thread item 1", "type": "Polyester", "size": "40 wt", "color": "Color 1", "tex": 27, "waste_percent": 20, "cone_length_m": 5000},
+      {"id": "thread-2", "name": "Thread item 2", "type": "Polyester", "size": "40 wt", "color": "Color 2", "tex": 27, "waste_percent": 20, "cone_length_m": 5000},
+      {"id": "thread-3", "name": "Thread item 3", "type": "Polyester", "size": "40 wt", "color": "Color 3", "tex": 27, "waste_percent": 20, "cone_length_m": 5000},
+      {"id": "thread-4", "name": "Thread item 4", "type": "Polyester", "size": "40 wt", "color": "Color 4", "tex": 27, "waste_percent": 20, "cone_length_m": 5000},
+      {"id": "thread-5", "name": "Thread item 5", "type": "Polyester", "size": "40 wt", "color": "Color 5", "tex": 27, "waste_percent": 20, "cone_length_m": 5000}
+    ],
+    "hoops": [
+      {"id": "hoop-1", "name": "Hoop 1", "length_in": 5.5, "width_in": 5.5}
+    ],
+    "machines": [
+      {"id": "machine-1", "name": "Machine 1", "heads": 1, "speed_spm": 800},
+      {"id": "machine-2", "name": "Machine 2", "heads": 6, "speed_spm": 800},
+      {"id": "machine-3", "name": "Machine 3 (older)", "heads": 1, "speed_spm": 450}
+    ],
+    "bobbins": [
+      {"id": "L", "name": "Type L", "length_m": 120},
+      {"id": "M", "name": "Type M", "length_m": 200}
+    ]
+  }
+}

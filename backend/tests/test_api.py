@@ -1,0 +1,662 @@
+"""The API through the real app: database, roles, saved results and exports.
+
+Each test gets a fresh database file, so tests never share settings or results.
+"""
+
+import csv
+import io
+import json
+import re
+import zlib
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+from openpyxl import load_workbook
+from sqlalchemy import select
+
+from app.db import Result
+from app.main import create_app
+
+JOB = {"stitches": 10000, "colors": 5, "trims": 6, "logos": 1, "pieces_per_hoop": 1, "quantity": 1500,
+       "hoop_id": "hoop-1", "layers": 1, "machine_id": "machine-2", "bobbin_id": "L"}
+PASSWORD = "a-long-test-password"
+
+
+def local(app, **kwargs) -> TestClient:
+    """A browser on the computer the app runs on, as solo mode requires."""
+    return TestClient(app, base_url="http://127.0.0.1:8712", client=("127.0.0.1", 50000), **kwargs)
+
+
+@pytest.fixture
+def solo(app):
+    return local(app)
+
+
+def team(app, roles=("reader", "creator", "poweruser")) -> dict:
+    """Switch to team mode with one Admin and one account per role; return a signed-in client each."""
+    admin = local(app)
+    r = admin.post("/api/mode", json={"mode": "team", "username": "Admin 1", "password": PASSWORD})
+    assert r.status_code == 200, r.text
+    clients = {"admin": admin}
+    for role in roles:
+        assert admin.post("/api/users", json={"username": f"{role} 1", "password": PASSWORD, "role": role}).status_code == 200
+        c = local(app)
+        assert c.post("/api/session", json={"username": f"{role} 1", "password": PASSWORD}).status_code == 200
+        clients[role] = c
+    return clients
+
+
+def pdf_text(data: bytes) -> str:
+    """The text a PDF draws: fpdf2 compresses each page stream, so read the streams, not the raw bytes."""
+    assert data.startswith(b"%PDF")
+    text = []
+    # Slice each stream by its /Length: compressed bytes can end in a carriage return, which a
+    # pattern that stops at "endstream" would drop, and then that page's text goes missing.
+    for m in re.finditer(rb"/Length (\d+)\s*>>\s*stream\r?\n", data):
+        body = data[m.end(): m.end() + int(m.group(1))]
+        try:
+            text.append(zlib.decompress(body).decode("latin-1"))
+        except zlib.error:
+            continue
+    joined = "".join(text)
+    assert "Tj" in joined, "no drawn text found"
+    return joined
+
+
+def has_cost_words(text: str) -> bool:
+    """A cost setting, a cost row or a cost word, in English or Spanish ("shows_costs" is a flag, not a cost)."""
+    return re.search(r"cone_price|cone price|precio del cono|\bcost(o|os|s)?\b", text, re.IGNORECASE) is not None
+
+
+# ------------------------------------------------------------------ solo mode
+
+def test_solo_mode_needs_no_sign_in_and_the_one_person_is_admin(solo):
+    assert solo.get("/api/me").json() == {"mode": "solo", "signed_in": True, "username": "solo", "role": "admin"}
+
+
+def test_a_run_reproduces_the_worked_example_and_is_saved_with_its_settings(solo):
+    r = solo.post("/api/calculate", json={"name": "Example order 1", "inputs": JOB})
+    assert r.status_code == 200, r.text
+    view = r.json()
+    assert view["output"]["needle"]["cones_up"] == 22
+    assert view["output"]["cost"]["thread_per_order_up"] == pytest.approx(220.0)
+    assert view["settings_version"] == 1
+    names = {s["name"] for s in view["settings"]}
+    assert {"needle_mm_per_stitch", "cone_price", "machine_hours_per_week"} <= names
+    assert not any(s["differs_from_default"] for s in view["settings"])
+    saved = solo.get(f"/api/results/{view['id']}").json()
+    assert saved["output"] == view["output"]
+
+
+def test_a_missing_required_input_stops_with_its_name(solo):
+    job = dict(JOB)
+    del job["quantity"]
+    r = solo.post("/api/calculate", json={"inputs": job})
+    assert r.status_code == 422
+    assert r.json()["detail"] == {"error": "required", "field": "quantity", "params": {}}
+    assert solo.get("/api/results").json() == []
+
+
+def test_the_last_inputs_are_kept_for_the_next_run(solo):
+    assert solo.get("/api/last-inputs").json() == {"inputs": None}
+    solo.post("/api/calculate", json={"inputs": JOB})
+    assert solo.get("/api/last-inputs").json()["inputs"] == JOB
+
+
+def test_a_saved_change_makes_a_new_settings_version_with_who_and_when(solo):
+    r = solo.put("/api/settings", json={"settings": {"needle_mm_per_stitch": 5}, "note": "try 5 mm"})
+    assert r.json() == {"version": 2, "changed": True}
+    s = solo.get("/api/settings").json()
+    assert s["version"] == 2
+    assert s["settings"]["needle_mm_per_stitch"]["value"] == 5
+    assert s["settings"]["needle_mm_per_stitch"]["source"] == "entered"
+    assert s["settings"]["needle_mm_per_stitch"]["differs_from_default"] is True
+    versions = solo.get("/api/settings/versions").json()
+    assert [v["version"] for v in versions] == [2, 1]
+    assert versions[0]["saved_by"] == "solo" and versions[0]["note"] == "try 5 mm"
+    view = solo.post("/api/calculate", json={"inputs": JOB}).json()
+    assert view["settings_version"] == 2
+    # 10,000 x 0.005 x 1.2 = 60 m
+    assert view["output"]["needle"]["per_piece_m"] == pytest.approx(60)
+    assert [s["name"] for s in view["settings"] if s["differs_from_default"]] == ["needle_mm_per_stitch"]
+
+
+def test_saving_nothing_new_makes_no_version(solo):
+    assert solo.put("/api/settings", json={"settings": {"needle_mm_per_stitch": 6}}).json() == {
+        "version": 1, "changed": False}
+
+
+@pytest.mark.parametrize("settings,field", [
+    ({"needle_mm_per_stitch": -1}, "needle_mm_per_stitch"),
+    ({"bobbin_waste_percent": "lots"}, "bobbin_waste_percent"),
+    ({"thread_waste_percent": 20}, "thread_waste_percent"),
+    ({"cone_length_m": 5000}, "cone_length_m"),
+    ({"bobbin_change_every_st": 30000}, "bobbin_change_every_st"),
+    ({"stabilizer_supply": "box"}, "stabilizer_supply"),
+    ({"machine_hours_per_week": 47}, "machine_hours_per_week"),
+    ({"no_such_setting": 1}, "no_such_setting"),
+])
+def test_a_bad_setting_is_refused_by_name(solo, settings, field):
+    r = solo.put("/api/settings", json={"settings": settings})
+    assert r.status_code == 422
+    assert r.json()["detail"]["field"] == field
+    assert solo.get("/api/settings").json()["version"] == 1
+
+
+def test_machine_hours_follow_the_plan_year(solo):
+    assert solo.get("/api/settings").json()["legal_max_hours"] == 46
+    assert solo.put("/api/settings", json={"settings": {"plan_year": 2028}}).status_code == 200
+    view = solo.post("/api/calculate", json={"inputs": JOB}).json()
+    assert view["output"]["capacity"]["machine_hours_per_week"] == 44
+
+
+def test_lists_can_be_changed_and_a_job_picks_from_them(solo):
+    lists = solo.get("/api/settings").json()["lists"]
+    lists["hoops"].append({"id": "hoop-2", "name": "Hoop 2", "length_in": 8, "width_in": 8})
+    assert solo.put("/api/settings", json={"lists": lists}).status_code == 200
+    r = solo.post("/api/calculate", json={"inputs": {**JOB, "hoop_id": "hoop-2"}})
+    # 8 + 2 = 10 x 10 in cut does not fit a 10 x 12 sheet? It does: 10 <= 10 and 10 <= 12
+    assert r.status_code == 200
+    r = solo.post("/api/calculate", json={"inputs": {**JOB, "hoop_id": "hoop-9"}})
+    assert r.json()["detail"]["error"] == "not_on_list"
+
+
+def test_a_list_with_a_bad_row_is_refused_by_row(solo):
+    lists = solo.get("/api/settings").json()["lists"]
+    lists["machines"][0]["heads"] = 25
+    r = solo.put("/api/settings", json={"lists": lists})
+    assert r.status_code == 422
+    assert r.json()["detail"]["field"] == "machines.1.heads"
+    assert r.json()["detail"]["params"] == {"maximum": 24}
+
+
+def test_a_machine_of_up_to_24_heads_is_accepted_and_divides_the_cycle(solo):
+    # Owner, Dec 17: a machine may have up to 24 heads; a 21-head machine runs like any other
+    lists = solo.get("/api/settings").json()["lists"]
+    lists["machines"].append({"id": "machine-21", "name": "Machine 21", "heads": 21, "speed_spm": 800})
+    lists["machines"].append({"id": "machine-24", "name": "Machine 24", "heads": 24, "speed_spm": 800})
+    assert solo.put("/api/settings", json={"lists": lists}).status_code == 200
+    six = solo.post("/api/calculate", json={"inputs": JOB}).json()["output"]["machine"]
+    big = solo.post("/api/calculate", json={"inputs": {**JOB, "machine_id": "machine-21"}}).json()["output"]["machine"]
+    assert big["heads"] == 21 and big["cycle_min"] == pytest.approx(six["cycle_min"])
+    # 13.667 min per cycle / 21 heads = 0.6508 min per piece
+    assert big["min_per_piece"] == pytest.approx(six["cycle_min"] / 21)
+    assert solo.post("/api/calculate", json={"inputs": {**JOB, "machine_id": "machine-24"}}).status_code == 200
+
+
+def test_the_heads_table_follows_the_machine_or_the_persons_pick_and_is_saved_with_the_run(solo):
+    lists = solo.get("/api/settings").json()["lists"]
+    lists["machines"].append({"id": "machine-21", "name": "Machine 21", "heads": 21, "speed_spm": 800})
+    assert solo.put("/api/settings", json={"lists": lists}).status_code == 200
+    # left empty, the table goes to the picked machine's 21 heads, and its last row is the machine's own result
+    view = solo.post("/api/calculate", json={"inputs": {**JOB, "machine_id": "machine-21", "compare_heads": ""}}).json()
+    rows = view["output"]["head_comparison"]
+    assert [r["heads"] for r in rows] == list(range(1, 22))
+    assert rows[-1]["min_per_piece"] == pytest.approx(view["output"]["machine"]["min_per_piece"])
+    assert view["inputs"]["compare_heads"] == 21
+    # a person who thinks in 1 to 4 heads picks 4; the saved run, its screen and its exports all show 4 rows
+    view = solo.post("/api/calculate", json={"inputs": {**JOB, "machine_id": "machine-21", "compare_heads": "4"}}).json()
+    assert view["inputs"]["compare_heads"] == 4
+    again = solo.get(f"/api/results/{view['id']}").json()
+    assert [r[0] for r in again["shown"]["heads"]] == ["1", "2", "3", "4"]
+    text = solo.get(f"/api/results/{view['id']}/export/csv").content.decode("utf-8-sig")
+    out = list(csv.reader(io.StringIO(text)))
+    start = out.index(["Heads compared"]) + 2
+    assert [r[0] for r in out[start:start + 4]] == ["1", "2", "3", "4"]
+    assert out[start + 4] == []
+    sheet = load_workbook(io.BytesIO(solo.get(f"/api/results/{view['id']}/export/xlsx").content))["Heads compared"]
+    assert [c.value for c in sheet["A"]] == ["Heads", "1", "2", "3", "4"]
+    # the pick comes back for the next job as typed
+    assert solo.get("/api/last-inputs").json()["inputs"]["compare_heads"] == "4"
+    # 25 is refused
+    r = solo.post("/api/calculate", json={"inputs": {**JOB, "compare_heads": 25}})
+    assert r.status_code == 422
+    assert r.json()["detail"]["field"] == "compare_heads"
+    assert r.json()["detail"]["params"] == {"maximum": 24}
+
+
+def test_a_one_run_change_is_marked_and_leaves_the_saved_settings_alone(solo):
+    view = solo.post("/api/calculate", json={"inputs": JOB, "one_run": {"bobbin_waste_percent": 10}}).json()
+    # 10,000 x 0.003 x 1.1 = 33 m
+    assert view["output"]["bobbin"]["per_piece_m"] == pytest.approx(33)
+    assert view["one_run_changes"] == {"bobbin_waste_percent": 10}
+    waste = next(s for s in view["settings"] if s["name"] == "bobbin_waste_percent")
+    assert waste["one_run"] and waste["differs_from_default"]
+    assert solo.get("/api/settings").json()["settings"]["bobbin_waste_percent"]["value"] == 20
+
+
+def test_a_saved_result_is_never_edited_or_deleted(app, solo):
+    view = solo.post("/api/calculate", json={"inputs": JOB}).json()
+    with app.state.sessionmaker() as db:
+        row = db.scalar(select(Result).where(Result.id == view["id"]))
+        row.name = "changed"
+        with pytest.raises(Exception, match="never edited"):
+            db.commit()
+        db.rollback()
+        row = db.get(Result, view["id"])
+        db.delete(row)
+        with pytest.raises(Exception, match="never deleted"):
+            db.commit()
+    assert solo.get(f"/api/results/{view['id']}").json()["name"] == view["name"]
+
+
+def test_a_rerun_makes_a_new_result(solo):
+    first = solo.post("/api/calculate", json={"inputs": JOB}).json()
+    second = solo.post("/api/calculate", json={"inputs": JOB}).json()
+    assert second["id"] != first["id"]
+    assert [r["id"] for r in solo.get("/api/results").json()] == [second["id"], first["id"]]
+
+
+# ------------------------------------------------------------------ exports
+
+def test_every_export_is_a_copy_of_the_saved_result(solo):
+    view = solo.post("/api/calculate", json={"name": "Example order 1", "inputs": JOB}).json()
+    base = f"/api/results/{view['id']}/export"
+    text = solo.get(f"{base}/csv").content.decode("utf-8-sig")
+    rows = list(csv.reader(io.StringIO(text)))
+    assert ["Result", "Example order 1"] in rows
+    assert any(r[1] == "Cones to buy" and r[3] == "22" for r in rows if len(r) > 3)
+    assert any(r[1] == "Needle thread cost on cones to buy" and r[3] == "220.00" for r in rows if len(r) > 3)
+    book = load_workbook(io.BytesIO(solo.get(f"{base}/xlsx").content))
+    assert book.sheetnames == ["Result", "Heads compared", "Settings used", "Warnings"]
+    pdf = solo.get(f"{base}/pdf")
+    assert pdf.headers["content-type"] == "application/pdf"
+    assert "(Cones to buy) Tj" in pdf_text(pdf.content)
+    es = solo.get(f"{base}/csv?lang=es").content.decode("utf-8-sig")
+    assert "Conos a comprar" in es
+    # the head comparison stops at the machine's own 6 heads, and that last row matches the result's machine hours
+    heads = rows[rows.index(["Heads compared"]) + 2: rows.index(["Heads compared"]) + 8]
+    assert [r[0] for r in heads] == [str(n) for n in range(1, 7)]
+    assert rows[rows.index(["Heads compared"]) + 8] == []
+    hours = next(r for r in rows if len(r) > 3 and r[1] == "Machine hours")[3]
+    assert heads[5][4] == hours
+    assert [c.value for c in book["Heads compared"][1]][0] == "Heads"
+    assert "(Heads compared) Tj" in pdf_text(pdf.content)
+    # each thread item used carries its own waste and cone length into the settings used
+    assert ["Thread item 1 (Color 1): Thread waste", "20", "%", "default", ""] in rows
+    assert ["Thread item 1 (Color 1): Cone length", "5000", "m", "default", ""] in rows
+    shown = solo.get(f"/api/results/{view['id']}").json()["shown"]
+    assert shown["head_columns"][0] == "Heads" and len(shown["heads"]) == 6
+
+
+def test_settings_saved_before_the_per_item_thread_catalog_are_moved_onto_each_item(tmp_path):
+    from sqlalchemy import select
+
+    from app import db as store
+    from app.defaults import seed_lists, seed_settings
+
+    factory = store.make_sessionmaker(f"sqlite:///{tmp_path / 'old.sqlite'}")
+    with factory() as s:
+        settings = seed_settings()
+        bobbin = settings.pop("bobbin_waste_percent")
+        settings["thread_waste_percent"] = {**bobbin, "value": 25, "source": "entered"}
+        settings["cone_length_m"] = {"group": "thread", "value": 4000, "unit": "m", "kind": "number", "min": 1,
+                                     "source": "default", "estimated": False}
+        lists = seed_lists()
+        for item in lists["thread_items"]:
+            del item["waste_percent"], item["cone_length_m"]
+        s.add(store.SettingsVersion(version=2, settings=settings, lists=lists, saved_by="Admin 1", note="old"))
+        s.commit()
+    factory = store.make_sessionmaker(f"sqlite:///{tmp_path / 'old.sqlite'}")
+    with factory() as s:
+        latest = store.latest_settings(s)
+        assert latest.version == 3 and latest.saved_by == "upgrade"
+        assert "thread_waste_percent" not in latest.settings and "cone_length_m" not in latest.settings
+        assert latest.settings["bobbin_waste_percent"]["value"] == 25
+        assert latest.settings["bobbin_waste_percent"]["source"] == "entered"
+        assert {(i["waste_percent"], i["cone_length_m"]) for i in latest.lists["thread_items"]} == {(25, 4000)}
+        assert len(s.scalars(select(store.SettingsVersion)).all()) == 3
+    store.make_sessionmaker(f"sqlite:///{tmp_path / 'old.sqlite'}")
+    with factory() as s:
+        assert store.latest_settings(s).version == 3
+
+
+def test_a_saved_bobbin_change_interval_is_dropped_because_changes_follow_the_bobbin(tmp_path):
+    from app import db as store
+    from app.defaults import seed_lists, seed_settings
+
+    factory = store.make_sessionmaker(f"sqlite:///{tmp_path / 'old.sqlite'}")
+    with factory() as s:
+        settings = seed_settings()
+        settings["bobbin_change_every_st"] = {"group": "machine", "value": 30000, "unit": "stitches", "kind": "number",
+                                              "min": 1, "source": "default", "estimated": False}
+        s.add(store.SettingsVersion(version=2, settings=settings, lists=seed_lists(), saved_by="Admin 1", note="old"))
+        s.commit()
+    factory = store.make_sessionmaker(f"sqlite:///{tmp_path / 'old.sqlite'}")
+    with factory() as s:
+        latest = store.latest_settings(s)
+        assert latest.version == 3 and latest.saved_by == "upgrade"
+        assert "bobbin_change_every_st" not in latest.settings
+        assert latest.settings["bobbin_change_s"]["value"] == 60
+
+
+def test_the_metric_switch_shows_meters(solo):
+    view = solo.post("/api/calculate", json={"inputs": JOB}).json()
+    rows = list(csv.reader(io.StringIO(
+        solo.get(f"/api/results/{view['id']}/export/csv?units=metric").content.decode("utf-8-sig"))))
+    needle = next(r for r in rows if len(r) > 4 and r[1].endswith("length") and r[1].startswith("Needle"))
+    assert needle[2:] == ["72.00", "108,000.00", "m"]
+    rows = list(csv.reader(io.StringIO(
+        solo.get(f"/api/results/{view['id']}/export/csv").content.decode("utf-8-sig"))))
+    needle = next(r for r in rows if len(r) > 4 and r[1].endswith("length") and r[1].startswith("Needle"))
+    assert needle[2:] == ["78.74", "118,110.24", "yd"]
+
+
+def test_the_hand_off_file_carries_quantities_and_minutes_never_a_rate_or_cost(solo):
+    view = solo.post("/api/calculate", json={"name": "Example order 1", "inputs": JOB}).json()
+    for purpose in ("bom", "crp"):
+        r = solo.get(f"/api/results/{view['id']}/export/json?purpose={purpose}")
+        body = r.json()
+        assert body["format_version"] == 1
+        assert body["conventions_version"] == "1.1"
+        assert body["calculator"] == "embroidery-calculator"
+        assert body["purpose"] == purpose
+        assert body["order"] == {"name": "Example order 1", "quantity": 1500, "unit": "pieces"}
+        work = body["work_lines"][0]
+        assert work["minutes"] == pytest.approx(3416.67, abs=0.01)
+        assert {m["unit"] for m in body["material_lines"]} >= {"lb", "cones", "each"}
+        assert not has_cost_words(r.text)
+        assert "10.0" not in r.text.replace("10.00", "")  # the cone price placeholder appears nowhere
+
+
+def test_the_example_hand_off_file_in_the_readme_folder_matches_what_the_app_writes(solo):
+    example = json.loads((Path(__file__).resolve().parents[2] / "examples" / "handoff-example.json").read_text())
+    view = solo.post("/api/calculate", json={"name": "Example order 1", "inputs": JOB}).json()
+    body = solo.get(f"/api/results/{view['id']}/export/json?purpose=bom").json()
+    for key in ("created_at",):
+        body.pop(key)
+        example.pop(key)
+    assert body == example
+
+
+# ------------------------------------------------------------------ team mode and roles
+
+def test_team_mode_needs_a_sign_in(app):
+    clients = team(app, roles=())
+    stranger = local(app)
+    assert stranger.get("/api/me").json() == {"mode": "team", "signed_in": False}
+    for path in ("/api/settings", "/api/results", "/api/last-inputs"):
+        assert stranger.get(path).status_code == 401
+    assert stranger.post("/api/calculate", json={"inputs": JOB}).status_code == 401
+    assert clients["admin"].get("/api/me").json()["role"] == "admin"
+
+
+@pytest.mark.parametrize("role", ["reader", "creator"])
+def test_creator_and_reader_never_see_a_rate_or_a_cost(app, role):
+    clients = team(app)
+    view = clients["admin"].post("/api/calculate", json={"inputs": JOB}).json()
+    c = clients[role]
+    s = c.get("/api/settings").json()
+    assert s["read_only"] is True and s["shows_costs"] is False
+    assert "cone_price" not in s["settings"]
+    assert "needle_mm_per_stitch" in s["settings"]
+    assert not has_cost_words(c.get("/api/settings").text)
+    assert set(s["labels"]["es"]["settings"]) == set(s["settings"])
+    seen = c.get(f"/api/results/{view['id']}")
+    assert "cost" not in seen.json()["output"]
+    assert not has_cost_words(seen.text)
+    for fmt in ("csv", "json"):
+        assert not has_cost_words(c.get(f"/api/results/{view['id']}/export/{fmt}").content.decode("utf-8-sig"))
+    assert not has_cost_words(c.get(f"/api/results/{view['id']}/export/csv?lang=es").content.decode("utf-8-sig"))
+    sheet_text = " ".join(str(cell.value) for ws in load_workbook(io.BytesIO(
+        c.get(f"/api/results/{view['id']}/export/xlsx").content)).worksheets for row in ws.iter_rows() for cell in row)
+    assert not has_cost_words(sheet_text)
+    assert not has_cost_words(pdf_text(c.get(f"/api/results/{view['id']}/export/pdf").content))
+    # The same checks find costs where the Admin sees them, so they are not passing by accident.
+    admin = clients["admin"]
+    assert has_cost_words(admin.get("/api/settings").text)
+    assert has_cost_words(admin.get(f"/api/results/{view['id']}").text)
+    assert has_cost_words(admin.get(f"/api/results/{view['id']}/export/csv?lang=es").content.decode("utf-8-sig"))
+    assert has_cost_words(pdf_text(admin.get(f"/api/results/{view['id']}/export/pdf").content))
+
+
+@pytest.mark.parametrize("role", ["reader", "creator"])
+def test_creator_and_reader_cannot_change_a_setting(app, role):
+    c = team(app)[role]
+    assert c.put("/api/settings", json={"settings": {"needle_mm_per_stitch": 5}}).status_code == 403
+    assert c.put("/api/settings", json={"settings": {"cone_price": 1}}).status_code == 403
+
+
+def test_a_creator_runs_with_everyday_inputs_only(app):
+    c = team(app)["creator"]
+    assert c.post("/api/calculate", json={"inputs": JOB}).status_code == 200
+    # how far the heads table goes only changes what is shown, so a Creator picks it like any input
+    picked = c.post("/api/calculate", json={"inputs": {**JOB, "compare_heads": 3}}).json()
+    assert len(picked["output"]["head_comparison"]) == 3
+    assert c.post("/api/calculate", json={"inputs": JOB, "one_run": {"bobbin_waste_percent": 10}}).status_code == 403
+
+
+def test_a_reader_views_results_but_cannot_run(app):
+    clients = team(app)
+    view = clients["admin"].post("/api/calculate", json={"inputs": JOB}).json()
+    r = clients["reader"]
+    assert r.post("/api/calculate", json={"inputs": JOB}).status_code == 403
+    assert r.get(f"/api/results/{view['id']}").status_code == 200
+
+
+@pytest.mark.parametrize("role", ["poweruser", "admin"])
+def test_power_user_and_admin_see_and_change_costs(app, role):
+    c = team(app)[role]
+    s = c.get("/api/settings").json()
+    assert s["read_only"] is False and s["settings"]["cone_price"]["value"] == 10.0
+    assert c.put("/api/settings", json={"settings": {"cone_price": 12}}).status_code == 200
+    view = c.post("/api/calculate", json={"inputs": JOB}).json()
+    assert view["output"]["cost"]["thread_per_order_up"] == pytest.approx(264.0)
+
+
+def test_only_admin_manages_accounts(app):
+    clients = team(app)
+    assert clients["poweruser"].get("/api/users").status_code == 403
+    assert clients["poweruser"].post("/api/users", json={"username": "x", "password": PASSWORD, "role": "admin"}).status_code == 403
+    names = [u["username"] for u in clients["admin"].get("/api/users").json()]
+    assert names == ["Admin 1", "creator 1", "poweruser 1", "reader 1"]
+
+
+def test_the_last_admin_cannot_be_removed(app):
+    admin = team(app, roles=())["admin"]
+    me = admin.get("/api/users").json()[0]
+    r = admin.patch(f"/api/users/{me['id']}", json={"role": "creator"})
+    assert r.json()["detail"]["error"] == "last_admin"
+
+
+def test_a_role_change_ends_that_persons_sign_ins(app):
+    clients = team(app)
+    users = {u["username"]: u for u in clients["admin"].get("/api/users").json()}
+    clients["admin"].patch(f"/api/users/{users['creator 1']['id']}", json={"role": "reader"})
+    assert clients["creator"].get("/api/settings").status_code == 401
+
+
+def test_a_wrong_password_is_refused_and_tries_are_limited(app):
+    team(app, roles=())
+    c = local(app)
+    for _ in range(5):
+        assert c.post("/api/session", json={"username": "Admin 1", "password": "wrong-password"}).status_code == 401
+    assert c.post("/api/session", json={"username": "Admin 1", "password": PASSWORD}).status_code == 429
+
+
+def test_passwords_shorter_than_ten_characters_are_refused(app):
+    admin = team(app, roles=())["admin"]
+    r = admin.post("/api/users", json={"username": "u", "password": "short", "role": "creator"})
+    assert r.json()["detail"]["error"] == "password_short"
+
+
+def test_switching_to_team_with_an_admin_already_there_signs_no_one_in(app):
+    clients = team(app, roles=())
+    clients["admin"].post("/api/mode", json={"mode": "solo"})
+    c = local(app)
+    c.post("/api/mode", json={"mode": "team", "username": "Admin 1", "password": "anything-at-all"})
+    assert c.get("/api/me").json() == {"mode": "team", "signed_in": False}
+
+
+def test_sign_out_ends_the_session(app):
+    c = team(app, roles=())["admin"]
+    assert c.delete("/api/session").status_code == 200
+    assert c.get("/api/settings").status_code == 401
+
+
+def test_a_change_from_another_site_is_refused(solo):
+    r = solo.put("/api/settings", json={"settings": {"needle_mm_per_stitch": 5}},
+                 headers={"Origin": "https://elsewhere.example"})
+    assert r.status_code == 403
+    assert solo.get("/api/settings").json()["version"] == 1
+
+
+def test_the_page_shows_the_same_rows_the_exports_write(solo):
+    view = solo.post("/api/calculate", json={"inputs": JOB}).json()
+    for lang in ("en", "es"):
+        for units in ("us", "metric"):
+            shown = solo.get(f"/api/results/{view['id']}?lang={lang}&units={units}").json()["shown"]
+            text = solo.get(f"/api/results/{view['id']}/export/csv?lang={lang}&units={units}").content.decode("utf-8-sig")
+            rows = list(csv.reader(io.StringIO(text)))
+            for row in shown["rows"] + shown["settings"]:
+                assert row in rows
+    es = solo.get(f"/api/results/{view['id']}?lang=es").json()["shown"]
+    assert ["Planeación de capacidad", "Ciclo (Machine 2, 6 cabezas)", "13.667", "", "min"] in es["rows"]
+    assert any(r[4] == "conos" for r in es["rows"])
+
+
+def test_a_reader_sees_the_result_rows_without_cost(app):
+    clients = team(app)
+    view = clients["admin"].post("/api/calculate", json={"inputs": JOB}).json()
+    shown = clients["reader"].get(f"/api/results/{view['id']}").text
+    assert not has_cost_words(shown)
+    assert has_cost_words(clients["admin"].get(f"/api/results/{view['id']}").text)
+
+
+# ---------------------------------------------------------------- security audit fixes
+
+def test_a_host_name_the_app_does_not_know_is_refused(app):
+    # A site that points its own name at this computer (DNS rebinding) gets nothing, not even the page.
+    c = TestClient(app, base_url="http://evil.example:8712", client=("127.0.0.1", 50000))
+    assert c.get("/api/settings").status_code == 400
+    assert c.put("/api/settings", json={"settings": {}}, headers={"Origin": "http://evil.example:8712"}).status_code == 400
+
+
+def test_a_host_name_added_for_a_team_is_accepted(app, monkeypatch, tmp_path):
+    from app.main import create_app
+    monkeypatch.setenv("EMBROIDERY_ALLOWED_HOSTS", "calc.example")
+    dist = tmp_path / "d"
+    dist.mkdir()
+    (dist / "index.html").write_text("<!doctype html>")
+    named = create_app(dist, db_url=f"sqlite:///{tmp_path / 'named.sqlite'}")
+    c = TestClient(named, base_url="http://calc.example", client=("127.0.0.1", 50000))
+    # The name is known, but solo mode still answers only the computer it runs on.
+    assert c.get("/api/settings").json()["detail"]["error"] == "solo_this_computer"
+
+
+def test_solo_mode_answers_only_this_computer(app):
+    other = TestClient(app, base_url="http://127.0.0.1:8712", client=("192.0.2.10", 50000))
+    r = other.post("/api/mode", json={"mode": "team", "username": "Intruder", "password": PASSWORD})
+    assert r.status_code == 403
+    assert r.json()["detail"]["error"] == "solo_this_computer"
+    assert local(app).get("/api/me").json()["mode"] == "solo"
+
+
+def test_team_mode_still_serves_other_computers(app):
+    team(app, roles=())
+    other = TestClient(app, base_url="http://127.0.0.1:8712", client=("192.0.2.10", 50000))
+    assert other.post("/api/session", json={"username": "Admin 1", "password": PASSWORD}).status_code == 200
+
+
+def test_a_name_that_looks_like_a_formula_is_written_as_text(solo):
+    view = solo.post("/api/calculate", json={"name": '=HYPERLINK("http://x.example","open")', "inputs": JOB}).json()
+    text = solo.get(f"/api/results/{view['id']}/export/csv").content.decode("utf-8-sig")
+    first = next(csv.reader(io.StringIO(text)))
+    assert first[1] == "'=HYPERLINK(\"http://x.example\",\"open\")"
+    data = solo.get(f"/api/results/{view['id']}/export/xlsx").content
+    cell = load_workbook(io.BytesIO(data)).active["B1"]
+    assert cell.data_type == "s"
+    assert cell.value.startswith("'=")
+
+
+def test_an_input_too_large_to_calculate_is_refused(solo):
+    r = solo.post("/api/calculate", json={"inputs": {**JOB, "stitches": 10**20}})
+    assert r.status_code == 422
+    assert r.json()["detail"]["error"] == "at_most"
+    assert solo.get("/api/results").json() == []
+
+
+def test_a_setting_too_large_to_calculate_is_refused(solo):
+    r = solo.put("/api/settings", json={"settings": {"stabilizer_sheet_length_in": 1e200}})
+    assert r.status_code == 422
+    assert r.json()["detail"]["error"] == "at_most"
+
+
+def test_a_list_number_too_large_to_calculate_is_refused(solo):
+    lists = solo.get("/api/settings").json()["lists"]
+    lists["thread_items"][0]["cone_length_m"] = 1e200
+    r = solo.put("/api/settings", json={"lists": lists})
+    assert r.status_code == 422
+    assert r.json()["detail"] == {**r.json()["detail"], "error": "at_most", "field": "thread_items.1.cone_length_m"}
+
+
+def test_a_colour_row_that_is_not_a_row_is_refused(solo):
+    r = solo.post("/api/calculate", json={"inputs": {**JOB, "stitches_per_color": [5]}})
+    assert r.status_code == 422
+    assert r.json()["detail"]["field"] == "stitches_per_color"
+
+
+def test_topping_must_be_yes_or_no(solo):
+    r = solo.post("/api/calculate", json={"inputs": {**JOB, "topping": {"big": "x" * 1000}}})
+    assert r.status_code == 422
+    assert r.json()["detail"]["field"] == "topping"
+
+
+def test_a_body_over_the_size_limit_is_refused(solo):
+    r = solo.post("/api/calculate", content=b"{" + b" " * 1_000_001 + b"}",
+                  headers={"Content-Type": "application/json"})
+    assert r.status_code == 413
+
+
+def test_only_the_cost_roles_read_version_notes(app):
+    clients = team(app)
+    clients["poweruser"].put("/api/settings", json={"settings": {"needle_mm_per_stitch": 5}, "note": "a private note"})
+    assert clients["poweruser"].get("/api/settings/versions").json()[0]["note"] == "a private note"
+    for role in ("reader", "creator"):
+        assert clients[role].get("/api/settings/versions").json()[0]["note"] == ""
+
+
+def test_tries_from_one_address_are_limited_across_names(app):
+    team(app, roles=())
+    c = local(app)
+    codes = [c.post("/api/session", json={"username": f"name {i}", "password": "wrong-password"}).status_code
+             for i in range(31)]
+    assert codes[:30] == [401] * 30
+    assert codes[30] == 429
+
+
+def test_a_right_password_gives_its_try_back(app):
+    team(app, roles=())
+    c = local(app)
+    for _ in range(4):
+        c.post("/api/session", json={"username": "Admin 1", "password": "wrong-password"})
+    assert c.post("/api/session", json={"username": "Admin 1", "password": PASSWORD}).status_code == 200
+    for _ in range(4):
+        assert c.post("/api/session", json={"username": "Admin 1", "password": "wrong-password"}).status_code == 401
+
+
+def test_the_secure_cookie_setting_marks_the_cookie_and_sends_hsts(monkeypatch, tmp_path):
+    from app.main import create_app
+    monkeypatch.setenv("EMBROIDERY_COOKIE_SECURE", "1")
+    dist = tmp_path / "d"
+    dist.mkdir()
+    (dist / "index.html").write_text("<!doctype html>")
+    secure = create_app(dist, db_url=f"sqlite:///{tmp_path / 's.sqlite'}")
+    c = local(secure)
+    r = c.post("/api/mode", json={"mode": "team", "username": "Admin 1", "password": PASSWORD})
+    assert "secure" in r.headers["set-cookie"].lower()
+    assert r.headers["strict-transport-security"].startswith("max-age=")
+
+
+def test_expired_sign_ins_are_cleared_on_the_next_sign_in(app):
+    from datetime import timedelta
+    from app.db import SessionToken, now
+    team(app, roles=())
+    with app.state.sessionmaker() as db:
+        for row in db.scalars(select(SessionToken)):
+            row.expires_at = now() - timedelta(hours=1)
+        db.commit()
+    local(app).post("/api/session", json={"username": "Admin 1", "password": PASSWORD})
+    with app.state.sessionmaker() as db:
+        assert len(db.scalars(select(SessionToken)).all()) == 1
