@@ -55,6 +55,9 @@ class Warning_:
 INPUT_MAX = 100_000_000
 # Heads on one machine of the machine list, and the most rows the heads table can show (owner, Dec 17).
 MAX_HEADS = 24
+# Inputs that take a default when left empty (SPEC 2): everything but stitches, colors and quantity.
+DEFAULTED_INPUTS = ("trims", "logos", "pieces_per_hoop", "layers", "hoop_id", "topping", "thread_item_id",
+                    "machine_id", "bobbin_id", "compare_heads")
 
 
 def _require_int(inputs: dict, name: str, minimum: int, default=None) -> int:
@@ -174,9 +177,10 @@ def calculate(inputs: dict, settings: dict, lists: dict) -> dict:
     logos = _require_int(inputs, "logos", 1, default=1)
     per_hoop = _require_int(inputs, "pieces_per_hoop", 1, default=1)
     layers = _require_int(inputs, "layers", 1, default=1)
-    if not inputs.get("hoop_id"):
-        raise InputError("required", "hoop_id")
-    hoop = _find(lists["hoops"], inputs["hoop_id"], "hoop_id")
+    hoops = lists["hoops"]
+    if not hoops:
+        raise InputError("list_empty", "hoop_id")
+    hoop = _find(hoops, inputs.get("hoop_id") or hoops[0]["id"], "hoop_id")
     threads = lists["thread_items"]
     if not threads:
         raise InputError("list_empty", "thread_item_id")
@@ -197,6 +201,10 @@ def calculate(inputs: dict, settings: dict, lists: dict) -> dict:
         compare_heads = _require_int(inputs, "compare_heads", 1)
         if compare_heads > MAX_HEADS:
             raise InputError("at_most", "compare_heads", maximum=MAX_HEADS)
+
+    # The few values only the person knows are required; every other input falls back to a default, and the result
+    # names the ones that did, so a default is never mistaken for a typed value.
+    defaults_used = [name for name in DEFAULTED_INPUTS if inputs.get(name) in (None, "")]
 
     warnings: list[Warning_] = []
 
@@ -428,6 +436,7 @@ def calculate(inputs: dict, settings: dict, lists: dict) -> dict:
             "bobbin_id": bobbin["id"], "topping": topping_on, "compare_heads": compare_heads,
             "stitches_per_color": [{"stitches": s, "thread_item_id": it["id"]} for it, s in rows] if per_color else [],
         },
+        "defaults_used": defaults_used,
         "needle": needle,
         "bobbin": bobbin_out,
         "backing": backing,

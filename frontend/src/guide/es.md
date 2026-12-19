@@ -1,18 +1,34 @@
-## Calcular un trabajo
+## Para quién es esta guía
 
-La pestaña Calcular convierte una orden de bordado en hilo, bobina, entretela y tiempo de máquina. Escribe las puntadas de un logo, sus colores y cortes de hilo, cuántos logos lleva una pieza, cuántas piezas caben en un bastidor y la cantidad de la orden. Elige de las listas el bastidor, las capas de entretela, el hilo de aguja, la máquina y la bobina. Marca Cubridor cuando el diseño necesita una película encima.
+Esta guía es para el PowerUser y el Admin, quienes preparan la calculadora para los demás. Todo valor que usa un cálculo se puede cambiar: las listas de hilos, bastidores, máquinas y bobinas, y cada ajuste en Configuración y listas. Creator y Reader ven los mismos valores, solo para leer, y el precio del cono queda oculto para ellos.
 
-Calcular y guardar guarda el resultado con tu nombre, la hora y la versión de la configuración que usó, y la página lo muestra a la derecha. La pestaña recuerda el último trabajo que calculaste, así que una orden repetida empieza desde ahí. Si falta un valor o está fuera de rango, la página nombra el campo y no se guarda nada.
+Los métodos siguen la práctica publicada del bordado y se revisaron contra estudios publicados. Cada valor predeterminado es un punto de partida: cámbialo para que coincida con tus máquinas, tus hilos y tu taller.
 
-Para contar conos por color, agrega una fila por color con sus puntadas y su hilo. Cada fila se redondea a conos enteros por su cuenta. La página avisa cuando las filas no suman las puntadas o no coinciden con el número de colores.
+## Empieza con la orden de ejemplo
 
-## Leer un resultado
+La primera visita abre una orden de ejemplo, basada en un estudio textil publicado sobre bordado en una máquina de 21 cabezas, con la guía paso a paso encendida. La nota bajo la respuesta dice de dónde viene el ejemplo. Cambia cualquier valor, o presiona Empezar mi propia orden, y la orden es tuya: la nota dice entonces que el sistema se adapta a tus requisitos y a las condiciones de tu taller. Cargar la orden de ejemplo la trae de vuelta, y Deshacer sigue a cada borrado durante cinco segundos.
 
-Un resultado tiene dos partes. El consumo para la lista de materiales da el hilo de aguja en largo, libras y gramos, y luego los conos: la cifra exacta y los conos enteros a comprar. El hilo de bobina viene igual, en bobinas. La entretela y el cubridor dan el tamaño de corte y luego las hojas o el largo de rollo, exactos y a comprar.
+La línea de guía sobre los campos nombra el siguiente campo por llenar. Apágala con el interruptor de la guía paso a paso; la página guarda tu elección en esta computadora.
 
-La planeación de capacidad da el ciclo de un bastidor: el tiempo de costura a la velocidad de la máquina más los cambios de color, los cortes de hilo y el cambio de bastidor. Los minutos de máquina por pieza dividen el ciclo entre las cabezas y las piezas por bastidor. Las piezas por semana usan el ajuste de horas de máquina por semana; si está vacío, aplica el máximo legal semanal del año del plan. La tabla Cabezas comparadas, debajo de los resultados, muestra la misma orden desde 1 cabeza: minutos por pieza, piezas por hora y por semana, y las horas de máquina y semanas que toma la orden. Llega hasta las cabezas de la máquina elegida, así que su última fila es el resultado de arriba; para ver más o menos filas, escribe un número de 1 a 24 en Cabezas comparadas, hasta.
+## Escribe una orden
 
-La verificación de la bobina muestra cuántas puntadas dura una bobina. Con el evento de cambio de bobina activo, el tiempo de máquina cuenta un cambio cada vez que una bobina se termina, así que ambos números son iguales. Los avisos quedan debajo de las tablas, cada uno con su fila.
+Solo se necesitan tres campos: las puntadas de un logo, los colores y la cantidad de la orden. Los demás campos son opcionales. Déjalos vacíos y el cálculo usa su valor predeterminado: sin cortes de hilo, un logo por pieza, una pieza por bastidor, una capa de entretela, y el primer bastidor, hilo, máquina y bobina de las listas. El resultado nombra cada campo que tomó un valor predeterminado en Llenado con valores predeterminados, con el valor que tomó, para que nunca se confunda con un valor escrito.
+
+La respuesta se actualiza mientras escribes, y nada se guarda hasta que presionas Guardar resultado. Un resultado guardado conserva tu nombre, la hora y la versión de ajustes que usó. La pestaña recuerda la última orden que guardaste, así una orden repetida empieza desde ahí.
+
+Para contar conos por color, agrega una fila por color con sus puntadas y su hilo. Puedes pegar filas copiadas de una hoja de cálculo: pon el cursor en el primer campo de una fila y pega, y las filas se llenan desde ahí. Enter en la última fila agrega una nueva. Cada color se redondea hacia arriba a conos enteros por su cuenta, y la página avisa cuando las filas no suman las puntadas o no coinciden con el número de colores.
+
+## Lee la respuesta
+
+La respuesta empieza con las piezas por semana: cuántas piezas borda la máquina elegida en una semana de horas de máquina. Debajo, las semanas y las horas de máquina de la orden son el detalle de trabajo, y la barra se llena con la parte de una semana que toma la orden. La capacidad se expresa en piezas; cada reducción es un ajuste con nombre, aplicado una sola vez, nunca una pila de porcentajes.
+
+Materiales a comprar está junto a la respuesta: conos de hilo de aguja, bobinas, y entretela y cubridor en hojas o rollos. Cada uno muestra primero el número entero a comprar y debajo la cifra exacta. PowerUser y Admin también ven el costo del hilo.
+
+Ver el cálculo abre el cálculo detrás de cada número. Cada resultado es una fórmula con nombre y cada grupo entre paréntesis, y luego la misma fórmula con los números de esta corrida, para que cualquiera la rehaga a mano. Cada fórmula usa los números de la línea anterior tal como se muestran.
+
+La tabla Cabezas comparadas muestra la misma orden desde 1 cabeza: minutos por pieza, piezas por hora y por semana, y las horas de máquina y semanas que toma la orden. Llega hasta las cabezas de la máquina elegida, así que su última fila es el resultado de arriba; escribe un número de 1 a 24 en Cabezas comparadas, hasta, para ver más o menos filas.
+
+La verificación de la bobina muestra cuántas puntadas dura una bobina. Cuando el cambio de bobina está activado, el tiempo de máquina cuenta un cambio cada vez que una bobina se acaba, así que los dos números son iguales. Las advertencias van debajo de las cuentas, cada una nombra su fila.
 
 ```example
 Cantidad de la orden (piezas): 1500
@@ -52,40 +68,46 @@ Bobina: Type L
 => Piezas por hora de máquina, Por pieza: 4.39 piezas
 ```
 
+## Todo valor que puedes cambiar
+
+Los ajustes de hilo son el hilo de aguja por puntada, el hilo de bobina por puntada, el tex del hilo de bobina y su desperdicio, la unidad que usa la lista de materiales para las bobinas y el precio del cono. Cada hilo de la lista lleva su propio tex, desperdicio y largo del cono.
+
+Los ajustes de entretela son la forma de suministro, hoja o rollo, con el tamaño de la hoja o el ancho y largo del rollo, el margen de corte alrededor del bastidor, el desperdicio, el gramaje cuando quieres gramos, y la regla de dos capas con su límite de puntadas. El cubridor tiene los mismos ajustes propios.
+
+Los ajustes de tiempo de máquina son los segundos de un cambio de color, un corte de hilo y un cambio de bastidor, y tres eventos que puedes activar: un cambio de bobina cada vez que una bobina se acaba, una rotura de hilo cada cierto número de puntadas, y un cambio de cono. Cada máquina de la lista tiene sus cabezas, de 1 a 24, y su velocidad en puntadas por minuto.
+
+La capacidad usa las horas de máquina por semana. Vacío, es el máximo legal semanal del año del plan; un PowerUser puede poner un número menor, como 40. El año del plan también es un ajuste.
+
+PowerUser y Admin también pueden cambiar cualquier ajuste para una sola corrida, en Configuración solo para este cálculo. Los ajustes guardados quedan como están, y el resultado dice qué ajustes cambió esa corrida.
+
+## Versiones de ajustes y notas de cambio
+
+Guardar ajustes o listas escribe una versión nueva con tu nombre, la hora y una nota de cambio opcional. Nada se sobrescribe. La lista de versiones en Configuración y listas muestra quién cambió qué y cuándo, con cada nota de cambio; las notas quedan en ese historial y no se muestran en la pantalla de la orden.
+
+Un valor que rompe una regla, como horas de máquina por semana arriba del máximo legal del año del plan, se rechaza nombrando el campo. Cada ajuste muestra su valor predeterminado, su fuente y si todavía es una estimación.
+
 ## Resultados guardados
 
-Cada cálculo se guarda, y un resultado guardado nunca se edita ni se borra. La pestaña Resultados guardados los lista con quién calculó cada uno, cuándo, la versión de la configuración, la cantidad y las puntadas. Elige una fila para abrirla en la pestaña Calcular.
+Cada resultado guardado queda como estaba: nunca se edita ni se borra. La pestaña Resultados guardados los lista con quién corrió cada uno, cuándo, la versión de ajustes, la cantidad y las puntadas. Elige una fila para abrirlo, con su respuesta, sus cuentas y sus archivos.
 
-Un resultado conserva la configuración y las listas con que se calculó. Cambiar un ajuste después no cambia un resultado viejo; vuelve a calcular el trabajo para tener uno nuevo con la configuración de hoy. La tabla Configuración usada de cada resultado marca cada valor distinto del inicial, cada valor estimado hasta que alguien lo verifique y cada valor cambiado solo para ese cálculo.
+Un resultado conserva los ajustes y las listas con que se corrió. Cambiar un ajuste después no cambia un resultado viejo; corre la orden otra vez para tener uno nuevo con los ajustes de hoy.
 
-PowerUser y Admin pueden cambiar ajustes para un solo cálculo, en Configuración solo para este cálculo. La configuración guardada no cambia, y el resultado dice qué ajustes cambió ese cálculo. Creador y Lector no pueden.
+## Exportaciones y el archivo de entrega
 
-## Configuración y listas
+Cada resultado guardado se exporta como PDF, XLSX o CSV, en inglés o español, en las unidades que muestra la página. El PDF es un reporte: la respuesta, lo que hay que comprar, las cuentas detrás de cada número, las cabezas comparadas, los valores predeterminados que usó y los ajustes usados. El XLSX tiene el mismo reporte, y su hoja de cuentas lleva fórmulas vivas sobre celdas con nombre, así que cambiar una entrada ahí recalcula lo demás. Las filas de costo aparecen solo para PowerUser y Admin.
 
-La pestaña Configuración y listas guarda cada valor que usa un cálculo: hilo por puntada, desperdicio de bobina, tamaños de entretela y cubridor, tiempos de máquina y capacidad. Cada ajuste muestra su valor inicial, su fuente (inicial, capturado, tabla, medido, asignado, derivado o estimado) y si todavía es estimado.
+El archivo de entrega es un archivo JSON para otra aplicación, como una de planeación o de costos. Elige Consumo para BOM o Planeación de capacidad como su propósito. Lleva la orden, las cantidades en unidades fijas (libras, conos, bobinas, hojas y minutos de máquina) y la versión de ajustes, y nunca una tarifa ni un costo. El formato del archivo está en el README del repositorio.
 
-Solo PowerUser y Admin cambian la configuración y las listas. Creador y Lector ven los mismos valores, solo para leer. Las tarifas y costos, como el precio del cono, se muestran solo a PowerUser y Admin; los cálculos de los demás los usan igual.
+## Unidades, idioma y pantalla
 
-Guardar escribe una nueva versión de la configuración con tu nombre, la hora y una nota opcional. Nada se sobrescribe, y la lista de versiones muestra quién cambió qué y cuándo. Un valor que rompe una regla, como horas de máquina por semana arriba del máximo legal del año del plan, se rechaza y se nombra el campo.
+El interruptor de unidades muestra los largos en yardas y pulgadas o en metros y centímetros. Solo cambia cómo se muestran los números; el cálculo es el mismo. EN y ES cambian el idioma de la página, y el idioma de exportación lo sigue salvo que elijas otro.
 
-Las listas guardan los hilos de bordado, los bastidores, las máquinas y las bobinas. Una máquina tiene de 1 a 24 cabezas. Cada hilo lleva su propio tex, desperdicio y largo del cono. El hilo de bordado tiene su propia lista y nunca se mezcla con el hilo de costura.
-
-## Exportaciones y archivo de entrega
-
-Cada resultado se exporta en CSV, XLSX o PDF, en inglés o español, en las unidades que muestra la página. La exportación trae las mismas filas que la página, la configuración usada y los avisos. Las filas de costo aparecen solo para PowerUser y Admin.
-
-El archivo de entrega es un archivo JSON para otra aplicación, como una de planeación o de costos. Elige Consumo para BOM o Planeación de capacidad como su propósito. Lleva la orden, las cantidades en unidades fijas (libras, conos, bobinas, hojas y minutos de máquina) y la versión de la configuración, y nunca una tarifa ni un costo. El formato del archivo está en el README del repositorio.
-
-## Unidades e idioma
-
-El selector Unidades muestra los largos en yardas y pulgadas o en metros y centímetros. Solo cambia cómo se muestran los números; el cálculo es el mismo. El selector EN y ES cambia el idioma de la página, y el idioma de la exportación lo sigue salvo que elijas otro.
-
-El botón de tema cambia entre claro y oscuro.
+Oscuro cambia entre claro y oscuro, y Animación apaga o enciende los pequeños movimientos de la página.
 
 ## Cuentas y roles
 
 El uso individual no pide iniciar sesión: quien abre la aplicación es Admin. En uso individual la aplicación solo escucha en esta computadora.
 
-Un Admin puede cambiar a uso en equipo en la pestaña Cuentas. Entonces cada quien inicia sesión y tiene un rol. Lector abre resultados. Creador además hace cálculos. PowerUser además cambia la configuración y las listas y ve tarifas y costos. Admin además administra personas y el modo.
+Un Admin puede cambiar a uso en equipo en la pestaña Cuentas. Entonces cada persona inicia sesión y tiene un rol. Reader abre resultados. Creator además corre cálculos. PowerUser además cambia ajustes y listas y ve tarifas y costos. Admin además administra personas y el modo.
 
-Cambiar a uso en equipo crea la primera cuenta Admin cuando no hay ninguna. Las contraseñas necesitan al menos 10 caracteres. Después de cinco contraseñas equivocadas, el inicio de sesión espera 15 minutos. Cambiar el rol de una persona o desactivarla cierra su sesión. No se puede quitar al último Admin activo.
+Cambiar a uso en equipo crea la primera cuenta Admin cuando no hay ninguna. Las contraseñas necesitan al menos 10 caracteres. Después de cinco contraseñas equivocadas, el inicio de sesión espera 15 minutos. Cambiar el rol de una persona o desactivarla cierra su sesión. El último Admin activo no se puede quitar.

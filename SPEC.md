@@ -25,6 +25,13 @@ how the numbers are built.
 
 ## Scenarios
 
+### S0 — A first visit
+Given no saved inputs, when the page opens, then it shows a sample order already answered: 7,340 stitches, 1 color,
+2,100 pieces on a 21-head machine, the design from a published textile study of embroidery on a 21-head machine,
+with a made-up quantity. A note says so while the sample is untouched; after any change it says "The system is
+configurable to be adapted to your custom requirements and shop conditions". The page names no study, author or
+institution.
+
 ### S1 — A Creator estimates a job
 Given the default settings, when a Creator enters one logo of 10,000 stitches, 5 colors, 6 trims, 1,500 pieces,
 hoop 5.5 x 5.5 in, Machine 2 (6 heads) and bobbin L, then the result shows the BOM and capacity rows of the worked
@@ -47,7 +54,7 @@ Given a saved result, when it is exported as CSV, XLSX or PDF, then each is a co
 Reader's export carries no rate or cost. The JSON hand-off file carries quantities and minutes only, for anyone.
 
 ### S6 — Errors
-- A missing required input (stitch count, colors, quantity, hoop) stops with a message that names it, never a 0.
+- A missing required input (stitch count, colors, quantity) stops with a message that names it, never a 0.
 - A backing cut bigger than the pre-cut sheet stops with a message.
 - Thread waste outside 5 to 30% is warned, for each thread item and for the bobbin.
 - Stitches per color that do not add up to the stitch count are warned, by row.
@@ -86,10 +93,10 @@ estimated and flagged until verified. Lengths show in yards and inches by defaul
 | Pieces per hoop | Everyday | 1 | Default: gang hooping divides machine time |
 | Order quantity | Everyday | required | |
 | Thread item (from the thread list) | Everyday | first item | |
-| Hoop (from the hoop list) | Everyday | required | The user's own hoop list |
+| Hoop (from the hoop list) | Everyday | first hoop | The user's own hoop list |
 | Backing layers | Everyday | 1 (1 to 3) | Madeira backing guide; Brother guidance |
 | Topping | Everyday | off | Brother guidance (via EduTech Wiki) |
-| Machine (heads, speed from the machine list) | Everyday | first machine | Default machine list (estimate); 1 to 24 heads per machine 【M】 Dec 17 |
+| Machine (heads, speed from the machine list) | Everyday | first machine | Default machine list (estimate), now with a 21-head Machine 4 for the sample; 1 to 24 heads per machine 【M】 Dec 17 |
 | Heads compared, up to | Everyday, optional | the picked machine's heads | 1 to 24; only changes how far the heads table goes 【M】 Dec 17 |
 | Bobbin type | Everyday | L | Default |
 | Needle thread tex (per thread item) | Configurator | 27 | Madeira Polyneon 40 data sheet |
@@ -139,7 +146,17 @@ shown in yards and inches unless the metric switch is on (1 yd = 0.9144 m, 1 in 
   pieces per machine hour, pieces per week, machine hours for the order and weeks for the order, using the picked
   machine's speed.
 
+Only stitch count, colors and quantity are needed. Every other everyday input falls back to its default, and each
+result names the inputs that used one (*Filled with defaults*), on screen and in every export.
+
 ### Outputs
+
+- **The answer leads:** pieces per week, with the order's weeks and machine hours under it; the materials to buy sit
+  beside it.
+- **The math:** every result is a named formula in plain words, every group in parentheses, followed by the same
+  formula with this run's numbers. Each formula uses the shown numbers of the one before it, so it can be redone by
+  hand. The backend builds it once (`backend/app/mathview.py`) for the screen, the PDF and the XLSX;
+  `backend/tests/test_mathview.py` checks that every formula evaluates to the number shown.
 
 - **BOM usage:** per thread item yards (meters), pounds, grams and cones (exact and rounded up); bobbins as yards,
   pounds and each; backing and topping as pre-cut sheets, or roll length and area in the roll form.
@@ -148,7 +165,9 @@ shown in yards and inches unless the metric switch is on (1 yd = 0.9144 m, 1 in 
   (hours and weeks); the number is saved with the result, so the screen and every export show the same rows.
 - **Cost:** thread cost per piece and per order, PowerUser and Admin only.
 - Each result is saved add-only with its inputs, the settings version, one-run changes, who and when.
-- **Exports:** CSV, XLSX, PDF and the JSON hand-off file, each a copy of a saved result.
+- **Exports:** CSV, XLSX, PDF and the JSON hand-off file, each a copy of a saved result. The PDF is a report: the
+  answer, the materials, the defaults used, the math, then every table. The XLSX opens on a Summary and a Math sheet
+  whose cells are live formulas on named cells (code-style names such as `pieces_week`), then the result tables.
 
 ## Approaches considered
 
@@ -173,6 +192,7 @@ shown in yards and inches unless the metric switch is on (1 yd = 0.9144 m, 1 in 
 | AC8 | The hand-off file carries no rate or cost, whoever exports it | `test_api.py`, `examples/handoff-example.json` |
 | AC9 | Every page call reaches a backend route, and every route has a caller | `backend/tests/test_no_orphans.py` |
 | AC10 | The User Guide's worked examples run through the API and match | `backend/tests/test_guide.py` |
+| AC12 | Every formula in the math view evaluates to the number shown, and the XLSX formulas recalculate to it | `backend/tests/test_mathview.py`, `backend/tests/test_report.py` |
 | AC11 | Solo mode binds to 127.0.0.1 only, and answers only this computer | README, `frontend/scripts/backend.js`, `backend/app/auth.py`, `test_solo_mode_answers_only_this_computer` |
 
 ## Known-answer checks

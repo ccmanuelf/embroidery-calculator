@@ -1,15 +1,58 @@
 {
   "app": {
-    "title": "Calculadora de bordado"
+    "title": "Calculadora de bordado",
+    "subtitle": "Materiales y capacidad para bordado a máquina",
+    "footer": "Por Manuel Campos · tipografías: Archivo y Source Sans 3, SIL Open Font License · iconos: Tabler Icons, licencia MIT"
   },
   "shell": {
     "language": "Idioma de la interfaz",
     "english": "Inglés",
     "spanish": "Español",
-    "toDark": "Cambiar a modo oscuro",
-    "toLight": "Cambiar a modo claro",
     "apiConnected": "API conectada",
-    "apiUnreachable": "API no disponible"
+    "apiUnreachable": "API no disponible",
+    "dark": "Oscuro",
+    "motion": "Animación"
+  },
+  "calc": {
+    "atLeast": "Al menos",
+    "undo": "Deshacer",
+    "seeTheMath": "Ver el cálculo",
+    "mathTitle": "El cálculo detrás de cada número",
+    "mathLead": "cada fórmula y, debajo, los números de este cálculo, para revisarla con una calculadora",
+    "mathRead": "Los nombres entre paréntesis son datos o resultados anteriores. Resuelva primero los paréntesis de adentro. \"Redondeo hacia arriba de\" es el siguiente número entero.",
+    "words": {
+      "roundUp": "redondeo hacia arriba de",
+      "larger": "el mayor de",
+      "smaller": "el menor de"
+    },
+    "guide": {
+      "name": "Guía paso a paso",
+      "short": "Guía",
+      "on": "Encendida",
+      "off": "Apagada"
+    },
+    "sample": {
+      "label": "Orden de muestra.",
+      "own": "El sistema se puede configurar para adaptarse a sus requisitos y a las condiciones de su taller."
+    },
+    "role": {
+      "group": "Rol de la cuenta",
+      "reader": "Lector",
+      "creator": "Creador",
+      "poweruser": "PowerUser",
+      "admin": "Admin",
+      "short": {
+        "reader": "Lector",
+        "creator": "Creador",
+        "poweruser": "Power",
+        "admin": "Admin"
+      }
+    },
+    "paste": {
+      "notInList": "Lo pegado, \"{raw}\", no está en la lista",
+      "notNumber": "Lo pegado, \"{raw}\", no es un número",
+      "ambiguous": "Lo pegado, \"{raw}\", puede ser miles o un decimal; escríbalo con punto"
+    }
   },
   "grid": {
     "noRows": "No hay filas que mostrar"
@@ -41,7 +84,9 @@
   "units": {
     "label": "Unidades",
     "us": "Yardas y pulgadas",
-    "metric": "Métrico"
+    "metric": "Métrico",
+    "usShort": "yd, in",
+    "metricShort": "m, cm"
   },
   "job": {
     "title": "Trabajo",
@@ -74,8 +119,29 @@
     "oneRunValue": "Valor para este cálculo",
     "oneRunAdd": "Agregar",
     "oneRunRemove": "Quitar {name}",
-    "run": "Calcular y guardar",
-    "saved": "Guardado como {name}"
+    "run": "Guardar resultado",
+    "saved": "Guardado como {name}",
+    "legend": "Los campos con * son necesarios. Deja el resto vacío para usar los valores predeterminados; el resultado los nombra.",
+    "optional": "Opcional",
+    "optionalLead": "Los campos vacíos usan su valor predeterminado.",
+    "defaultIs": "Predeterminado: {value}",
+    "useDefault": "Predeterminado: {name}",
+    "startOwn": "Empezar mi propia orden",
+    "loadSample": "Cargar la orden de ejemplo",
+    "clear": "Borrar la orden",
+    "clearQuestion": "¿Borrar todos los campos de esta orden?",
+    "keepEditing": "Seguir editando",
+    "sampleLoaded": "La orden de ejemplo está de vuelta.",
+    "undoSample": "Deshacer la carga del ejemplo",
+    "cleared": "La orden quedó en blanco.",
+    "undoClear": "Deshacer el borrado de la orden",
+    "colorRemoved": "Se quitó la fila de color {n}.",
+    "undoColor": "Deshacer quitar la fila de color {n}",
+    "pasted": "Se pegó {rows} fila de color. | Se pegaron {rows} filas de color.",
+    "pastedFlagged": "{count} valor necesita revisión. | {count} valores necesitan revisión.",
+    "undoPaste": "Deshacer lo pegado",
+    "readerNote": "Un Reader abre y revisa los resultados guardados en Resultados guardados. Para correr una orden se necesita una cuenta Creator o superior.",
+    "sampleSource": "Basada en un estudio textil publicado sobre bordado en una máquina de 21 cabezas; la cantidad de la orden es inventada."
   },
   "result": {
     "title": "Resultado",
@@ -91,7 +157,8 @@
     "bom": "Consumo para BOM",
     "crp": "Planeación de capacidad",
     "handoff": "Archivo de entrega (JSON)",
-    "empty": "Haz un cálculo para ver su resultado aquí."
+    "empty": "Haz un cálculo para ver su resultado aquí.",
+    "settingsLead": "aquí solo se leen; PowerUser y Admin los cambian en Ajustes y listas"
   },
   "results": {
     "title": "Resultados guardados",
@@ -216,5 +283,46 @@
   },
   "guide": {
     "title": "Guía"
+  },
+  "answer": {
+    "label": "Piezas por semana",
+    "unit": "piezas a la semana",
+    "empty": "Escribe puntadas, colores y cantidad para ver las piezas por semana",
+    "second": "{quantity} piezas toman {weeks} semanas · {hours} horas de máquina",
+    "week": "Una semana son {hours} horas de máquina en {machine}, {heads} cabeza | Una semana son {hours} horas de máquina en {machine}, {heads} cabezas"
+  },
+  "materials": {
+    "title": "Materiales a comprar",
+    "empty": "Lo que hay que comprar aparece aquí cuando la orden tiene respuesta.",
+    "cones": "Conos a comprar",
+    "conesDetail": "exacto {exact} · {lb} lb · {length}",
+    "bobbins": "Bobinas a comprar",
+    "bobbinsDetail": "exacto {exact} · {lb} lb",
+    "backingSheets": "Hojas de entretela",
+    "toppingSheets": "Hojas de cubridor",
+    "backingRolls": "Rollos de entretela",
+    "toppingRolls": "Rollos de cubridor",
+    "exact": "exacto {exact}",
+    "rollsDetail": "exacto {exact} · {length}",
+    "cost": "Costo de hilo, conos a comprar",
+    "costDetail": "exacto {exact} · {piece} por pieza",
+    "locked": "Las tarifas y los costos los ven PowerUser y Admin."
+  },
+  "defaults": {
+    "title": "Llenado con valores predeterminados",
+    "lead": "los campos vacíos tomaron estos valores; escribe un valor para usar el tuyo",
+    "yes": "sí",
+    "no": "no"
+  },
+  "heads": {
+    "lead": "la misma orden desde 1 cabeza; cambia hasta dónde llega en Cabezas comparadas, hasta"
+  },
+  "guideHint": {
+    "sample": "Esta es una orden de ejemplo. Presiona Empezar mi propia orden para escribir la tuya, o cambia cualquier valor.",
+    "stitches": "Sigue: las puntadas de un logo, del archivo del diseño.",
+    "colors": "Sigue: cuántos colores tiene el diseño.",
+    "quantity": "Sigue: cuántas piezas tiene la orden.",
+    "fix": "Corrige el valor que indica el mensaje y la respuesta regresa.",
+    "done": "La respuesta está lista. Cambia cualquier campo opcional, o presiona Guardar resultado para conservarla."
   }
 }

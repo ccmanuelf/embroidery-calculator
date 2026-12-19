@@ -1,15 +1,58 @@
 {
   "app": {
-    "title": "Embroidery calculator"
+    "title": "Embroidery calculator",
+    "subtitle": "BOM and capacity for machine embroidery",
+    "footer": "By Manuel Campos · fonts: Archivo and Source Sans 3, SIL Open Font License · icons: Tabler Icons, MIT License"
   },
   "shell": {
     "language": "Interface language",
     "english": "English",
     "spanish": "Spanish",
-    "toDark": "Switch to dark mode",
-    "toLight": "Switch to light mode",
     "apiConnected": "API connected",
-    "apiUnreachable": "API not reachable"
+    "apiUnreachable": "API not reachable",
+    "dark": "Dark",
+    "motion": "Motion"
+  },
+  "calc": {
+    "atLeast": "At least",
+    "undo": "Undo",
+    "seeTheMath": "See the math",
+    "mathTitle": "The math behind every number",
+    "mathLead": "each formula, then this run's numbers in it, so you can check it with a calculator",
+    "mathRead": "Names in parentheses are inputs or earlier results. Work the innermost parentheses first. \"Round up of\" means the next whole number.",
+    "words": {
+      "roundUp": "round up of",
+      "larger": "larger of",
+      "smaller": "smaller of"
+    },
+    "guide": {
+      "name": "Step-by-step guide",
+      "short": "Guide",
+      "on": "On",
+      "off": "Off"
+    },
+    "sample": {
+      "label": "Sample order.",
+      "own": "The system is configurable to be adapted to your custom requirements and shop conditions."
+    },
+    "role": {
+      "group": "Account role",
+      "reader": "Reader",
+      "creator": "Creator",
+      "poweruser": "PowerUser",
+      "admin": "Admin",
+      "short": {
+        "reader": "Reader",
+        "creator": "Creator",
+        "poweruser": "Power",
+        "admin": "Admin"
+      }
+    },
+    "paste": {
+      "notInList": "Pasted \"{raw}\" is not in the list",
+      "notNumber": "Pasted \"{raw}\" is not a number",
+      "ambiguous": "Pasted \"{raw}\" could be thousands or a decimal; type it with a point"
+    }
   },
   "grid": {
     "noRows": "No rows to show"
@@ -41,7 +84,9 @@
   "units": {
     "label": "Units",
     "us": "Yards and inches",
-    "metric": "Metric"
+    "metric": "Metric",
+    "usShort": "yd, in",
+    "metricShort": "m, cm"
   },
   "job": {
     "title": "Job",
@@ -74,8 +119,29 @@
     "oneRunValue": "Value for this run",
     "oneRunAdd": "Add",
     "oneRunRemove": "Remove {name}",
-    "run": "Calculate and save",
-    "saved": "Saved as {name}"
+    "run": "Save result",
+    "saved": "Saved as {name}",
+    "legend": "Fields with * are needed. Leave the rest empty to use the defaults; the result names them.",
+    "optional": "Optional",
+    "optionalLead": "Empty fields use their default.",
+    "defaultIs": "Default: {value}",
+    "useDefault": "Default: {name}",
+    "startOwn": "Start my own order",
+    "loadSample": "Load the sample order",
+    "clear": "Clear the order",
+    "clearQuestion": "Clear every field of this order?",
+    "keepEditing": "Keep editing",
+    "sampleLoaded": "The sample order is back.",
+    "undoSample": "Undo loading the sample",
+    "cleared": "The order is cleared.",
+    "undoClear": "Undo clearing the order",
+    "colorRemoved": "Color row {n} removed.",
+    "undoColor": "Undo removing color row {n}",
+    "pasted": "Pasted {rows} color row. | Pasted {rows} color rows.",
+    "pastedFlagged": "{count} value needs a look. | {count} values need a look.",
+    "undoPaste": "Undo the paste",
+    "readerNote": "A Reader opens and reviews saved results in Saved results. Running a job takes a Creator account or above.",
+    "sampleSource": "Based on a published textile study of embroidery on a 21-head machine; the order quantity is made up."
   },
   "result": {
     "title": "Result",
@@ -91,7 +157,8 @@
     "bom": "BOM usage",
     "crp": "Capacity planning",
     "handoff": "Hand-off file (JSON)",
-    "empty": "Run a calculation to see its result here."
+    "empty": "Run a calculation to see its result here.",
+    "settingsLead": "read-only here; PowerUser and Admin change them in Settings and lists"
   },
   "results": {
     "title": "Saved results",
@@ -216,5 +283,46 @@
   },
   "guide": {
     "title": "Guide"
+  },
+  "answer": {
+    "label": "Pieces per week",
+    "unit": "pieces a week",
+    "empty": "Enter stitches, colors and quantity to see pieces per week",
+    "second": "{quantity} pieces take {weeks} weeks · {hours} machine hours",
+    "week": "One week is {hours} machine hours on {machine}, {heads} head | One week is {hours} machine hours on {machine}, {heads} heads"
+  },
+  "materials": {
+    "title": "Materials to buy",
+    "empty": "What to buy shows here once the order has an answer.",
+    "cones": "Cones to buy",
+    "conesDetail": "exact {exact} · {lb} lb · {length}",
+    "bobbins": "Bobbins to buy",
+    "bobbinsDetail": "exact {exact} · {lb} lb",
+    "backingSheets": "Backing sheets",
+    "toppingSheets": "Topping sheets",
+    "backingRolls": "Backing rolls",
+    "toppingRolls": "Topping rolls",
+    "exact": "exact {exact}",
+    "rollsDetail": "exact {exact} · {length}",
+    "cost": "Thread cost, cones to buy",
+    "costDetail": "exact {exact} · {piece} per piece",
+    "locked": "Rates and costs are seen by PowerUser and Admin."
+  },
+  "defaults": {
+    "title": "Filled with defaults",
+    "lead": "fields left empty took these values; type a value to use your own",
+    "yes": "yes",
+    "no": "no"
+  },
+  "heads": {
+    "lead": "the same order on 1 head and up; change how far it goes in Heads compared, up to"
+  },
+  "guideHint": {
+    "sample": "This is a sample order. Press Start my own order to enter yours, or change any value.",
+    "stitches": "Next: the stitch count of one logo, from the design file.",
+    "colors": "Next: how many colors the design has.",
+    "quantity": "Next: how many pieces the order has.",
+    "fix": "Fix the value the message names, and the answer comes back.",
+    "done": "The answer is ready. Change any optional field, or press Save result to keep it."
   }
 }

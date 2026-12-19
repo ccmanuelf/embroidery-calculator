@@ -2,72 +2,106 @@ import type { Page } from '@playwright/test'
 import { expect, test } from '@playwright/test'
 
 // The whole path through the real wiring: the form, the backend, the database file and back to the screen.
-// The worked job is the guide's first example (10,000 stitches, 5 colors, 6 trims, 1,500 pieces on Machine 2).
+// Each test opens as a first visit (no last inputs), so it meets the sample order whatever ran before it.
 
-async function runWorkedJob(page: Page, name: string, compareHeads = '') {
+async function firstVisit(page: Page) {
+  await page.route('**/api/last-inputs', route => route.fulfill({ json: { inputs: null } }))
   await page.goto('/')
+  await expect(page.getByTestId('job-form')).toBeVisible()
+}
+
+// The guide's first worked example: 10,000 stitches, 5 colors, 6 trims, 1,500 pieces on Machine 2.
+async function workedJob(page: Page, compareHeads = '') {
+  await firstVisit(page)
+  await page.getByTestId('start-own').click()
   const form = page.getByTestId('job-form')
-  await expect(form).toBeVisible()
-  await form.getByLabel('Result name (optional)').fill(name)
   await form.getByLabel('Stitch count per logo').fill('10000')
   await form.getByLabel('Colors').fill('5')
   await form.getByLabel('Trims').fill('6')
-  await form.getByLabel('Logos per piece').fill('1')
-  await form.getByLabel('Pieces per hoop').fill('1')
   await form.getByLabel('Order quantity (pieces)').fill('1500')
-  await form.getByLabel('Backing layers').fill('1')
-  await form.getByLabel('Hoop', { exact: true }).selectOption('hoop-1')
   await form.getByLabel('Machine', { exact: true }).selectOption('machine-2')
-  await form.getByLabel('Bobbin', { exact: true }).selectOption('L')
   await form.getByLabel('Heads compared, up to (1 to 24)').fill(compareHeads)
-  await form.getByRole('button', { name: 'Calculate and save' }).click()
-  await expect(page.getByTestId('result-name')).toHaveText(name)
 }
 
-function resultRow(page: Page, item: string) {
-  const exact = new RegExp(`^${item.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`)
-  return page.getByTestId('result').locator('.ag-row', { has: page.locator('[col-id="c1"]', { hasText: exact }) })
-}
+test('a first visit opens the sample order from a published study, with its answer and its note', async ({ page }) => {
+  await firstVisit(page)
+  await expect(page.getByTestId('sample-note')).toContainText('published textile study')
+  await expect(page.getByTestId('answer-value')).toHaveText('6,182.4')
+  await expect(page.getByTestId('guide-hint')).toContainText('sample order')
+  // Any change makes the order the person's own, and the note says the system adapts to them
+  await page.getByLabel('Order quantity (pieces)').fill('2000')
+  await expect(page.getByTestId('sample-note')).toContainText('configurable to be adapted')
+})
 
-test('a job runs through the backend and its saved result shows the known answers', async ({ page }) => {
-  await runWorkedJob(page, 'E2E order')
-  await expect(resultRow(page, 'Cones to buy').locator('[col-id="c3"]')).toHaveText('22')
-  await expect(resultRow(page, 'Backing, sheets to buy').locator('[col-id="c3"]')).toHaveText('1575')
-  await expect(resultRow(page, 'Pieces per week').locator('[col-id="c2"]')).toHaveText('1,211.7')
-  // Left empty, the heads table stops at Machine 2's own 6 heads, and its last row is the result above
-  await expect(page.getByTestId('compare-heads-hint')).toHaveText("Leave empty for the machine's own 6 heads.")
+test('a job answers while it is typed, names its defaults, and its saved result keeps the known answers', async ({ page }) => {
+  await workedJob(page)
+  await expect(page.getByTestId('answer-value')).toHaveText('1,211.7')
+  await expect(page.getByTestId('tile-cones')).toContainText('22')
+  await expect(page.getByTestId('tile-backing')).toContainText('1,575')
+  await expect(page.getByTestId('defaults-used')).toContainText('Hoop 1')
   const heads = page.getByTestId('result-heads')
+  // Left empty, the heads table stops at Machine 2's own 6 heads, and its last row is the answer
   await expect(heads.locator('.ag-row')).toHaveCount(6)
   await expect(heads.locator('.ag-row[row-index="5"] [col-id="c3"]')).toHaveText('1,211.7')
-})
 
-test('the heads table goes as far as the person picks', async ({ page }) => {
-  await runWorkedJob(page, 'E2E four heads', '4')
-  await expect(page.getByTestId('result-heads').locator('.ag-row')).toHaveCount(4)
-  await runWorkedJob(page, 'E2E twelve heads', '12')
-  await expect(page.getByTestId('result-heads').locator('.ag-row')).toHaveCount(12)
-})
-
-test('the saved result is listed, and its CSV export is a copy of it', async ({ page, request }) => {
-  await runWorkedJob(page, 'E2E export')
-  const href = await page.getByRole('link', { name: 'CSV' }).getAttribute('href')
-  expect(href).toMatch(/^\/api\/results\/\d+\/export\/csv\?/)
-  const csv = await (await request.get(href!)).text()
-  expect(csv).toContain('Cones to buy')
+  await page.getByLabel('Result name (optional)').fill('E2E order')
+  await page.getByTestId('save').click()
+  await expect(page.getByTestId('exports')).toBeVisible()
+  const href = await page.getByTestId('exports').getByRole('link', { name: 'CSV' }).getAttribute('href')
+  const csv = await (await page.request.get(href!)).text()
   expect(csv).toMatch(/Cones to buy,[^\n]*,22,/)
 
   await page.getByRole('tab', { name: 'Saved results' }).click()
-  await expect(page.getByRole('tabpanel').locator('.ag-row', { hasText: 'E2E export' })).toBeVisible()
+  await page.getByRole('tabpanel').locator('.ag-row', { hasText: 'E2E order' }).click()
+  await expect(page.getByTestId('result-name')).toHaveText('E2E order')
+  await expect(page.getByTestId('result').getByTestId('answer-value')).toHaveText('1,211.7')
 })
 
-test('a refused job names the field in words', async ({ page }) => {
-  await page.goto('/')
-  const form = page.getByTestId('job-form')
-  await form.getByLabel('Stitch count per logo').fill('')
-  await form.getByLabel('Order quantity (pieces)').fill('')
-  await form.getByRole('button', { name: 'Calculate and save' }).click()
-  await expect(page.getByTestId('job-problem')).toBeVisible()
-  await expect(page.getByTestId('job-problem')).toContainText('Stitch count per logo')
+test('the math behind every number shows each formula with this run\'s numbers', async ({ page }) => {
+  await workedJob(page)
+  await page.getByRole('button', { name: 'See the math' }).click()
+  const math = page.getByTestId('math')
+  await expect(math.getByTestId('math-step')).toHaveCount(7)
+  await expect(math).toContainText('= ((((10000) × (1) × (6)) ÷ (1000)) × ((1) + ((20) ÷ (100)))) = 72')
+  await expect(math).toContainText('Pieces per week = ((Pieces per machine hour) × (Machine hours per week))')
+})
+
+test('the heads table goes as far as the person picks', async ({ page }) => {
+  await workedJob(page, '4')
+  await expect(page.getByTestId('result-heads').locator('.ag-row')).toHaveCount(4)
+  await page.getByLabel('Heads compared, up to (1 to 24)').fill('12')
+  await expect(page.getByTestId('result-heads').locator('.ag-row')).toHaveCount(12)
+})
+
+test('a value out of range is refused with the field named in words', async ({ page }) => {
+  await workedJob(page, '25')
+  await expect(page.getByTestId('job-problem')).toContainText('Heads compared, up to')
+  await expect(page.getByTestId('answer-empty')).toBeVisible()
+})
+
+test('clearing the order asks first, and Undo brings it back', async ({ page }) => {
+  await workedJob(page)
+  await page.getByTestId('clear-order').click()
+  await expect(page.getByTestId('clear-question')).toBeVisible()
+  await expect(page.getByTestId('clear-keep')).toBeFocused()
+  await page.getByTestId('clear-yes').click()
+  await expect(page.getByLabel('Stitch count per logo')).toHaveValue('')
+  await page.getByTestId('undo-note').getByRole('button').click()
+  await expect(page.getByLabel('Stitch count per logo')).toHaveValue('10000')
+})
+
+test('color rows paste from a spreadsheet', async ({ page }) => {
+  await workedJob(page)
+  await page.getByTestId('add-color').click()
+  const first = page.getByTestId('per-color').getByLabel('Color 1: Stitches')
+  await first.focus()
+  await page.evaluate(() => {
+    const data = new DataTransfer()
+    data.setData('text/plain', '4000\tThread item 1\n6000\tThread item 2\n')
+    document.activeElement!.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
+  })
+  await expect(page.getByTestId('per-color').getByLabel('Color 2: Stitches')).toHaveValue('6000')
+  await expect(page.getByTestId('undo-note')).toContainText('Pasted 2 color rows')
 })
 
 test('a settings change saves a new version with its note', async ({ page }) => {

@@ -9,10 +9,10 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app import auth, calc, exports
+from app import auth, calc, exports, mathview
 from app.labels import screen_labels
 from app.auth import Caller, current_caller, get_db, require
-from app.db import AppState, LastInputs, Result, SettingsVersion, User, latest_settings
+from app.db import AppState, LastInputs, Result, SettingsVersion, User, latest_settings, now
 from app.defaults import cost_settings, default_values
 from app.rules import SOURCE_TAGS, RuleError, check_lists, check_settings, check_value, differs_from_default
 
@@ -66,6 +66,7 @@ def result_view(r: Result, caller: Caller) -> dict:
         "settings_version": r.settings_version, "inputs": r.inputs,
         "output": _redact_output(r.output, caller), "settings": settings_rows,
         "lists": r.settings_used["lists"],
+        "settings_values": {k: v for k, v in r.settings_used["values"].items() if k not in hidden},
         "one_run_changes": {k: v for k, v in r.one_run_changes.items() if k not in hidden},
         "shows_costs": caller.sees_costs,
     }
@@ -256,9 +257,8 @@ class Run(BaseModel):
     one_run: dict = Field(default_factory=dict)
 
 
-@router.post("/calculate")
-def run_calculation(body: Run, db: Session = Depends(get_db),
-                    caller: Caller = Depends(require("creator"))) -> dict:
+def _run(body: Run, db: Session, caller: Caller) -> Result:
+    """Checks the job and works it out. The result is not saved here; /calculate saves it, /preview does not."""
     unknown = set(body.inputs) - set(INPUT_KEYS)
     if unknown:
         _bad("unknown_input", sorted(unknown)[0])
@@ -292,12 +292,36 @@ def run_calculation(body: Run, db: Session = Depends(get_db),
     if not _all_finite(output):
         # Settings at the edge of what the rules allow can still overflow; nothing unreadable is saved.
         _bad("too_large", "inputs")
-    count = db.scalar(select(func.count()).select_from(Result)) or 0
-    result = Result(
-        name=body.name.strip() or f"Order {count + 1}",
+    return Result(
+        name=body.name.strip(),
         inputs=output["inputs_used"], output=output, settings_version=current.version,
         settings_used={"values": values, "metas": metas, "lists": current.lists},
-        one_run_changes=one_run, run_by=caller.username)
+        one_run_changes=one_run, run_by=caller.username, run_at=now())
+
+
+def _shown(view: dict, lang: str, units: str) -> dict:
+    """The tables and the math the page shows, built from the same view the exports use."""
+    view["shown"] = exports.screen_tables(view, lang, units)
+    view["math"] = mathview.steps(view, lang, units)
+    return view
+
+
+@router.post("/preview")
+def preview(body: Run, lang: str = Query("en", pattern="^(en|es)$"),
+            units: str = Query("us", pattern="^(us|metric)$"),
+            db: Session = Depends(get_db), caller: Caller = Depends(require("creator"))) -> dict:
+    """The answer while the person types: the same calculation as /calculate, nothing saved."""
+    return _shown(result_view(_run(body, db, caller), caller), lang, units)
+
+
+@router.post("/calculate")
+def run_calculation(body: Run, lang: str = Query("en", pattern="^(en|es)$"),
+                    units: str = Query("us", pattern="^(us|metric)$"),
+                    db: Session = Depends(get_db), caller: Caller = Depends(require("creator"))) -> dict:
+    result = _run(body, db, caller)
+    if not result.name:
+        count = db.scalar(select(func.count()).select_from(Result)) or 0
+        result.name = f"Order {count + 1}"
     db.add(result)
     last = db.get(LastInputs, caller.username)
     if last is None:
@@ -305,7 +329,7 @@ def run_calculation(body: Run, db: Session = Depends(get_db),
     else:
         last.inputs = body.inputs
     db.commit()
-    return result_view(result, caller)
+    return _shown(result_view(result, caller), lang, units)
 
 
 @router.get("/last-inputs")
@@ -333,9 +357,7 @@ def _get_result(db: Session, result_id: int) -> Result:
 def get_result(result_id: int, lang: str = Query("en", pattern="^(en|es)$"),
                units: str = Query("us", pattern="^(us|metric)$"),
                db: Session = Depends(get_db), caller: Caller = Depends(current_caller)) -> dict:
-    view = result_view(_get_result(db, result_id), caller)
-    view["shown"] = exports.screen_tables(view, lang, units)
-    return view
+    return _shown(result_view(_get_result(db, result_id), caller), lang, units)
 
 
 @router.get("/results/{result_id}/export/{fmt}")

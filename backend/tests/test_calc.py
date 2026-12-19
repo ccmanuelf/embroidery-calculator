@@ -171,12 +171,21 @@ def test_bobbin_changes_follow_the_bobbin_length_and_its_waste():
     assert w["machine"]["optional_events"][0]["per_cycle"] == pytest.approx(10000 / (120 / 0.0033), abs=1e-9)
 
 
-@pytest.mark.parametrize("missing", ["stitches", "colors", "quantity", "hoop_id"])
+@pytest.mark.parametrize("missing", ["stitches", "colors", "quantity"])
 def test_a_missing_required_input_stops_with_its_name_never_0(missing):
     with pytest.raises(calc.InputError) as err:
         run({missing: None})
     assert err.value.field == missing
     assert err.value.code == "required"
+
+
+def test_only_stitches_colors_and_quantity_are_needed_and_the_result_names_every_default():
+    # Minimal inputs (owner, Dec 17): the rest fall back to defaults, and the result says which ones did
+    out = calc.calculate({"stitches": 10000, "colors": 5, "quantity": 1500}, default_values(), seed_lists())
+    assert out["inputs_used"]["hoop_id"] == "hoop-1" and out["inputs_used"]["machine_id"] == "machine-1"
+    assert out["defaults_used"] == list(calc.DEFAULTED_INPUTS)
+    typed = run()
+    assert set(typed["defaults_used"]) == {"topping", "thread_item_id", "compare_heads"}
 
 
 def test_a_cut_bigger_than_the_sheet_stops_with_a_message():

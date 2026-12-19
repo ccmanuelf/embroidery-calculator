@@ -187,3 +187,55 @@ def screen_labels(shows_costs: bool, hidden_settings: set[str]) -> dict:
         "warnings": WARNINGS[lang],
         "sources": SOURCES[lang],
     } for lang in ("en", "es")}
+
+
+# The report's own words: the PDF and the XLSX open with the answer, then what to buy, then the math.
+REPORT = {
+    "en": {
+        "app": "Embroidery calculator", "summary": "Summary", "math_sheet": "Math",
+        "answer_label": "Pieces per week", "answer_unit": "pieces a week",
+        "answer_second": "{quantity} pieces take {weeks} weeks · {hours} machine hours",
+        "answer_week": "One week is {hours} machine hours on {machine}, {heads} {head_word}",
+        "materials": "Materials to buy", "to_buy": "To buy", "exact": "Exact", "detail": "Detail",
+        "cones": "Cones of needle thread", "bobbins": "Bobbins", "backing_sheets": "Backing sheets",
+        "topping_sheets": "Topping sheets", "backing_rolls": "Backing rolls", "topping_rolls": "Topping rolls",
+        "thread_cost": "Thread cost on cones to buy",
+        "defaults": "Filled with defaults", "defaults_lead": "Fields left empty took these values.",
+        "no_defaults": "Every input was typed.", "field": "Field",
+        "math": "The math behind every number",
+        "math_lead": "Each result is a named formula with every group in parentheses, then the same formula with this "
+                     "run's numbers in it. Work the innermost parentheses first; \"round up of\" means the next whole "
+                     "number. Each formula uses the numbers of the line before it as they are shown.",
+        "math_xlsx_lead": "Every value in column D is a live formula on the named cells above it, rounded the way the "
+                          "page shows it. Change an input in column D and the rest recalculates.",
+        "inputs_settings": "Inputs, settings and list values", "step": "Step", "name": "Name", "code": "Code name",
+        "formula": "Formula", "numbers": "With this run's numbers", "from": "From",
+        "src_typed": "typed", "src_default": "default (left empty)", "src_list": "from the lists",
+        "details": "Every result row", "page": "Page {n}", "by": "By Manuel Campos",
+        "yes": "yes", "no": "no",
+    },
+    "es": {
+        "app": "Calculadora de bordado", "summary": "Resumen", "math_sheet": "Cálculo",
+        "answer_label": "Piezas por semana", "answer_unit": "piezas a la semana",
+        "answer_second": "{quantity} piezas toman {weeks} semanas · {hours} horas de máquina",
+        "answer_week": "Una semana son {hours} horas de máquina en {machine}, {heads} {head_word}",
+        "materials": "Materiales a comprar", "to_buy": "A comprar", "exact": "Exacto", "detail": "Detalle",
+        "cones": "Conos de hilo de aguja", "bobbins": "Bobinas", "backing_sheets": "Hojas de entretela",
+        "topping_sheets": "Hojas de cubridor", "backing_rolls": "Rollos de entretela", "topping_rolls": "Rollos de cubridor",
+        "thread_cost": "Costo de hilo en conos a comprar",
+        "defaults": "Llenado con valores predeterminados", "defaults_lead": "Los campos vacíos tomaron estos valores.",
+        "no_defaults": "Todos los datos se escribieron.", "field": "Campo",
+        "math": "El cálculo detrás de cada número",
+        "math_lead": "Cada resultado es una fórmula con nombre y cada grupo entre paréntesis, y luego la misma fórmula "
+                     "con los números de este cálculo. Resuelve primero los paréntesis de adentro; \"redondeo hacia "
+                     "arriba de\" significa el siguiente número entero. Cada fórmula usa los números de la línea "
+                     "anterior tal como se muestran.",
+        "math_xlsx_lead": "Cada valor de la columna D es una fórmula viva sobre las celdas con nombre de arriba, "
+                          "redondeada como la muestra la página. Cambia un dato en la columna D y lo demás se recalcula.",
+        "inputs_settings": "Datos, ajustes y valores de las listas", "step": "Paso", "name": "Nombre",
+        "code": "Nombre de código", "formula": "Fórmula", "numbers": "Con los números de este cálculo",
+        "from": "Origen", "src_typed": "escrito", "src_default": "predeterminado (vacío)", "src_list": "de las listas",
+        "details": "Todas las filas del resultado", "page": "Página {n}", "by": "Por Manuel Campos",
+        "yes": "sí", "no": "no",
+    },
+}

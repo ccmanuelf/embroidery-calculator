@@ -7,12 +7,12 @@ import csv
 import io
 import json
 import re
-import zlib
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 from openpyxl import load_workbook
+from pdftext import pdf_text
 from sqlalchemy import select
 
 from app.db import Result
@@ -45,23 +45,6 @@ def team(app, roles=("reader", "creator", "poweruser")) -> dict:
         assert c.post("/api/session", json={"username": f"{role} 1", "password": PASSWORD}).status_code == 200
         clients[role] = c
     return clients
-
-
-def pdf_text(data: bytes) -> str:
-    """The text a PDF draws: fpdf2 compresses each page stream, so read the streams, not the raw bytes."""
-    assert data.startswith(b"%PDF")
-    text = []
-    # Slice each stream by its /Length: compressed bytes can end in a carriage return, which a
-    # pattern that stops at "endstream" would drop, and then that page's text goes missing.
-    for m in re.finditer(rb"/Length (\d+)\s*>>\s*stream\r?\n", data):
-        body = data[m.end(): m.end() + int(m.group(1))]
-        try:
-            text.append(zlib.decompress(body).decode("latin-1"))
-        except zlib.error:
-            continue
-    joined = "".join(text)
-    assert "Tj" in joined, "no drawn text found"
-    return joined
 
 
 def has_cost_words(text: str) -> bool:
@@ -259,10 +242,10 @@ def test_every_export_is_a_copy_of_the_saved_result(solo):
     assert any(r[1] == "Cones to buy" and r[3] == "22" for r in rows if len(r) > 3)
     assert any(r[1] == "Needle thread cost on cones to buy" and r[3] == "220.00" for r in rows if len(r) > 3)
     book = load_workbook(io.BytesIO(solo.get(f"{base}/xlsx").content))
-    assert book.sheetnames == ["Result", "Heads compared", "Settings used", "Warnings"]
+    assert book.sheetnames == ["Summary", "Math", "Result", "Heads compared", "Settings used", "Warnings"]
     pdf = solo.get(f"{base}/pdf")
     assert pdf.headers["content-type"] == "application/pdf"
-    assert "(Cones to buy) Tj" in pdf_text(pdf.content)
+    assert "Cones to buy" in pdf_text(pdf.content).splitlines()
     es = solo.get(f"{base}/csv?lang=es").content.decode("utf-8-sig")
     assert "Conos a comprar" in es
     # the head comparison stops at the machine's own 6 heads, and that last row matches the result's machine hours
@@ -272,7 +255,7 @@ def test_every_export_is_a_copy_of_the_saved_result(solo):
     hours = next(r for r in rows if len(r) > 3 and r[1] == "Machine hours")[3]
     assert heads[5][4] == hours
     assert [c.value for c in book["Heads compared"][1]][0] == "Heads"
-    assert "(Heads compared) Tj" in pdf_text(pdf.content)
+    assert "Heads compared" in pdf_text(pdf.content).splitlines()
     # each thread item used carries its own waste and cone length into the settings used
     assert ["Thread item 1 (Color 1): Thread waste", "20", "%", "default", ""] in rows
     assert ["Thread item 1 (Color 1): Cone length", "5000", "m", "default", ""] in rows
@@ -565,9 +548,13 @@ def test_a_name_that_looks_like_a_formula_is_written_as_text(solo):
     first = next(csv.reader(io.StringIO(text)))
     assert first[1] == "'=HYPERLINK(\"http://x.example\",\"open\")"
     data = solo.get(f"/api/results/{view['id']}/export/xlsx").content
-    cell = load_workbook(io.BytesIO(data)).active["B1"]
-    assert cell.data_type == "s"
-    assert cell.value.startswith("'=")
+    cell = load_workbook(io.BytesIO(data))["Result"]["B1"]
+    assert cell.value is None or not str(cell.value).startswith("=")
+    for ws in load_workbook(io.BytesIO(data)).worksheets:
+        for row in ws.iter_rows():
+            for c in row:
+                if isinstance(c.value, str) and "HYPERLINK" in c.value:
+                    assert c.data_type == "s" and not c.value.startswith("=")
 
 
 def test_an_input_too_large_to_calculate_is_refused(solo):

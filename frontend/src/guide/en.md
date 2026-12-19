@@ -1,18 +1,34 @@
-## Calculate a job
+## Who this guide is for
 
-The Calculate tab turns one embroidery order into thread, bobbin, backing and machine time. Type the stitch count of one logo, its colors and trims, how many logos go on a piece, how many pieces fit in one hoop and the order quantity. Pick the hoop, the backing layers, the needle thread item, the machine and the bobbin from the lists. Tick Topping when the design needs a topping film.
+This guide is for the PowerUser and the Admin, the people who set the calculator up for everyone else. Every value a calculation uses can be changed: the lists of thread items, hoops, machines and bobbins, and every setting under Settings and lists. Creator and Reader see the same values, read only, and the cone price stays hidden from them.
 
-Calculate and save stores the result with your name, the time and the settings version it used, and the page shows it on the right. The tab remembers the last job you ran, so a repeat order starts from it. If a value is missing or out of range, the page names the field and nothing is saved.
+The methods follow published embroidery practice and were checked against published studies. Every default is a starting point: change it to match your own machines, threads and shop.
 
-To count cones per color, add one row per color with its stitches and thread item. Each row is rounded up to whole cones on its own. The page warns when the rows do not add up to the stitch count or do not match the number of colors.
+## Start from the sample order
 
-## Read a result
+A first visit opens a sample order, based on a published textile study of embroidery on a 21-head machine, with the step-by-step guide on. The note under the answer says where the sample comes from. Change any value, or press Start my own order, and the order is yours: the note then says that the system adapts to your own requirements and shop conditions. Load the sample order brings it back, and Undo follows every clear for five seconds.
 
-A result has two parts. BOM usage gives needle thread as length, pounds and grams, then cones: the exact figure and the whole cones to buy. Bobbin thread comes the same way, in bobbins. Backing and topping give the cut size, then sheets or roll length, both exact and to buy.
+The guide line above the fields names the next field to fill. Turn it off with the Step-by-step guide switch; the page keeps your choice on this computer.
 
-Capacity planning gives the cycle of one hoop: sewing time at the machine's speed plus color changes, trims and the hoop change. Machine minutes per piece divide the cycle by the heads and the pieces per hoop. Pieces per week use the machine hours per week setting; when it is empty, the legal weekly maximum for the plan year applies. The Heads compared table under the results shows the same order on 1 head and up: minutes per piece, pieces per hour and per week, and the machine hours and weeks the order takes. It stops at the picked machine's own heads, so its last row is the result above; to see more or fewer rows, type a number from 1 to 24 in Heads compared, up to.
+## Enter a job
 
-The bobbin cross-check shows how many stitches one bobbin lasts. When the bobbin change event is on, machine time counts one change each time a bobbin runs out, so both numbers are the same. Warnings sit under the tables, each naming its row.
+Only three fields are needed: the stitch count of one logo, the colors and the order quantity. Every other field is optional. Leave it empty and the calculation uses its default: no trims, one logo per piece, one piece per hoop, one backing layer, and the first hoop, thread item, machine and bobbin on the lists. The result lists every field that took a default under Filled with defaults, with the value it took, so a default is never mistaken for a typed value.
+
+The answer updates while you type, and nothing is saved until you press Save result. A saved result keeps your name, the time and the settings version it used. The tab remembers the last job you saved, so a repeat order starts from it.
+
+To count cones per color, add one row per color with its stitches and thread item. You can paste rows copied from a spreadsheet: put the cursor in a row's first field and paste, and the rows fill from there. Enter in the last row adds a new one. Each color is rounded up to whole cones on its own, and the page warns when the rows do not add up to the stitch count or do not match the number of colors.
+
+## Read the answer
+
+The answer leads with pieces per week: how many pieces the picked machine embroiders in one week of machine hours. Under it, the order's weeks and machine hours are the working detail, and the bar fills with the share of one week the order takes. Capacity is stated in pieces; each reduction is one named setting, applied once, never a stack of percentages.
+
+Materials to buy sits beside the answer: cones of needle thread, bobbins, and backing and topping as sheets or rolls. Each shows the whole number to buy first and the exact figure under it. PowerUser and Admin also see the thread cost.
+
+See the math opens the math behind every number. Each result is a named formula with every group in parentheses, then the same formula with this run's numbers in it, so anyone can redo it by hand. Each formula uses the numbers of the line before it as they are shown.
+
+The Heads compared table shows the same order on 1 head and up: minutes per piece, pieces per hour and per week, and the machine hours and weeks the order takes. It stops at the picked machine's own heads, so its last row is the result above; type a number from 1 to 24 in Heads compared, up to, to see more or fewer rows.
+
+The bobbin cross-check shows how many stitches one bobbin lasts. When the bobbin change event is on, machine time counts one change each time a bobbin runs out, so both numbers are the same. Warnings sit under the math, each naming its row.
 
 ```example
 Order quantity (pieces): 1500
@@ -52,35 +68,41 @@ Bobbin: Type L
 => Pieces per machine hour, Per piece: 4.39 pieces
 ```
 
+## Every value you can change
+
+The thread settings are needle thread per stitch, bobbin thread per stitch, the bobbin thread tex and its waste, the unit the bill of materials uses for bobbins, and the cone price. Each thread item on the list carries its own tex, waste and cone length.
+
+The stabilizer settings are the supply form, sheet or roll, with the sheet size or the roll width and length, the cut margin around the hoop, the waste, the basis weight when you want grams, and the two-layer rule with its stitch threshold. Topping has the same settings of its own.
+
+The machine time settings are the seconds for a color change, a trim and a hoop change, and three events you can switch on: a bobbin change each time a bobbin runs out, a thread break every so many stitches, and a cone change. Each machine on the list has its heads, from 1 to 24, and its speed in stitches a minute.
+
+Capacity uses machine hours per week. Left empty, it is the legal weekly maximum for the plan year; a PowerUser can set a lower number, such as 40. The plan year is a setting too.
+
+PowerUser and Admin can also change any setting for one run, under Settings for this run only. The saved settings stay as they are, and the result says which settings that run changed.
+
+## Settings versions and change notes
+
+Saving settings or lists writes a new version with your name, the time and an optional change note. Nothing is overwritten. The list of versions in Settings and lists shows who changed what and when, with each change note; the notes stay in that history and are not shown on the job screen.
+
+A value that breaks a rule, such as machine hours per week above the legal maximum for the plan year, is refused with the field named. Each setting shows its default, its source and whether it is still an estimate.
+
 ## Saved results
 
-Every calculation is saved, and a saved result is never edited or deleted. The Saved results tab lists them with who ran each one, when, the settings version, the quantity and the stitch count. Pick a row to open it in the Calculate tab.
+Every saved result is kept as it was: it is never edited or deleted. The Saved results tab lists them with who ran each one, when, the settings version, the quantity and the stitch count. Pick a row to open it, with its answer, its math and its files.
 
-A result keeps the settings and lists it was run with. Changing a setting later does not change an old result; run the job again to get a new one with today's settings. The Settings used table in each result marks every value that differs from the default, every value still estimated until someone verifies it, and every value changed for that run only.
-
-PowerUser and Admin can change settings for one run, under Settings for this run only. The saved settings stay as they are, and the result says which settings that run changed. Creator and Reader cannot.
-
-## Settings and lists
-
-The Settings and lists tab holds every value a calculation uses: thread per stitch, bobbin waste, backing and topping sizes, machine times and capacity. Each setting shows its default, its source (default, entered, table, measured, mapped, derived or estimated) and whether it is still estimated.
-
-Only PowerUser and Admin change settings and lists. Creator and Reader see the same values, read only. Rates and costs, such as the cone price, are shown only to PowerUser and Admin; everyone else's runs still use them.
-
-Saving writes a new settings version with your name, the time and an optional note. Nothing is overwritten, and the list of versions shows who changed what and when. A value that breaks a rule, such as machine hours per week above the legal maximum for the plan year, is refused with the field named.
-
-The lists hold the embroidery thread items, hoops, machines and bobbins. A machine has 1 to 24 heads. Each thread item carries its own tex, waste and cone length. Embroidery thread has its own list and is never mixed with sewing thread.
+A result keeps the settings and lists it was run with. Changing a setting later does not change an old result; run the job again to get a new one with today's settings.
 
 ## Exports and the hand-off file
 
-Each result exports as CSV, XLSX or PDF, in English or Spanish, in the units the page shows. The export holds the same rows as the page, the settings used and the warnings. Cost rows appear only for PowerUser and Admin.
+Each saved result exports as PDF, XLSX or CSV, in English or Spanish, in the units the page shows. The PDF is a report: the answer, what to buy, the math behind every number, the heads compared, the defaults it used and the settings used. The XLSX holds the same report, and its Math sheet carries live formulas on named cells, so changing an input there recalculates the rest. Cost rows appear only for PowerUser and Admin.
 
 The hand-off file is a JSON file for another app, such as a planning or costing app. Pick BOM usage or Capacity planning as its purpose. It carries the order, the quantities in fixed units (pounds, cones, bobbins, sheets and machine minutes) and the settings version, and never a rate or a cost. The file format is documented in the repository's README.
 
-## Units and language
+## Units, language and display
 
-The Units switch shows lengths in yards and inches or in meters and centimeters. It changes only how numbers are shown; the calculation is the same either way. The EN and ES switch changes the language of the page, and the export language follows it unless you pick another.
+The units switch shows lengths in yards and inches or in meters and centimeters. It changes only how numbers are shown; the calculation is the same either way. EN and ES change the language of the page, and the export language follows it unless you pick another.
 
-The theme button switches between light and dark.
+Dark switches between light and dark, and Motion turns the page's small movements off or on.
 
 ## Accounts and roles
 

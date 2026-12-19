@@ -11,14 +11,17 @@ import csv
 import io
 import json
 from datetime import datetime
+from decimal import ROUND_HALF_UP, Decimal
 
 from fpdf import FPDF
 from openpyxl import Workbook
 from openpyxl.styles import Font
 
-from app import __version__
+from pathlib import Path
+
+from app import __version__, mathview
 from app.defaults import cost_settings
-from app.labels import SETTINGS, SOURCES, WORDS, warning_text
+from app.labels import REPORT, SETTINGS, SOURCES, WORDS, warning_text
 
 CONVENTIONS_VERSION = "1.1"
 FORMAT_VERSION = 1
@@ -27,7 +30,9 @@ M_PER_IN = 0.0254
 
 
 def _num(value: float, places: int) -> str:
-    return f"{value:,.{places}f}"
+    """Rounded half away from zero, as the page rounds (Intl.NumberFormat), so 15.625 shows as 15.63 in both."""
+    exact = Decimal(repr(value)).quantize(Decimal(1).scaleb(-places), rounding=ROUND_HALF_UP)
+    return f"{exact:,.{places}f}"
 
 
 class Units:
@@ -230,78 +235,416 @@ def to_csv(view: dict, lang: str, units: str) -> bytes:
     return buf.getvalue().encode("utf-8-sig")
 
 
+# ---------------------------------------------------------------- the report (XLSX and PDF)
+
+INPUT_LABELS = {
+    "en": {"stitches": "Stitch count per logo", "colors": "Colors", "quantity": "Order quantity (pieces)",
+           "trims": "Trims", "logos": "Logos per piece", "pieces_per_hoop": "Pieces per hoop", "layers": "Backing layers",
+           "hoop_id": "Hoop", "topping": "Topping", "thread_item_id": "Needle thread item", "machine_id": "Machine",
+           "bobbin_id": "Bobbin", "compare_heads": "Heads compared, up to"},
+    "es": {"stitches": "Puntadas por logo", "colors": "Colores", "quantity": "Cantidad de la orden (piezas)",
+           "trims": "Cortes de hilo", "logos": "Logos por pieza", "pieces_per_hoop": "Piezas por bastidor",
+           "layers": "Capas de entretela", "hoop_id": "Bastidor", "topping": "Cubridor",
+           "thread_item_id": "Hilo de aguja", "machine_id": "Máquina", "bobbin_id": "Bobina",
+           "compare_heads": "Cabezas comparadas, hasta"},
+}
+LIST_OF = {"hoop_id": "hoops", "thread_item_id": "thread_items", "machine_id": "machines", "bobbin_id": "bobbins"}
+
+# The visual standard's light theme (frontend/src/design-system/tokens.css), the only colors the report uses.
+INK, MUTED, SUBTLE = "151A24", "3F4655", "4F5767"
+ANSWER, BORDER, BAND, PRIMARY, WARN_SOFT, WARN_LINE = "EEF2F8", "E2E4E8", "F4F5F2", "1F47C8", "FFF0E0", "F0A65C"
+
+
+def _rgb(hex_: str) -> tuple[int, int, int]:
+    return int(hex_[0:2], 16), int(hex_[2:4], 16), int(hex_[4:6], 16)
+
+
+def report(view: dict, lang: str, units: str) -> dict:
+    """What the PDF and the XLSX show, in the order the page shows it: the answer, what to buy, the inputs that took a
+    default, the math, then the tables."""
+    r = REPORT[lang]
+    out = view["output"]
+    u = Units(units)
+    m, c = out["machine"], out["capacity"]
+    head_word = WORDS[lang]["head"] if m["heads"] == 1 else WORDS[lang]["heads"]
+    answer = {
+        "label": r["answer_label"], "value": _num(c["pieces_per_week"], 1), "unit": r["answer_unit"],
+        "second": r["answer_second"].format(quantity=_num(out["inputs_used"]["quantity"], 0),
+                                            weeks=_num(c["weeks_for_order"], 2), hours=_num(m["hours_per_order"], 2)),
+        "week": r["answer_week"].format(hours=_num(c["machine_hours_per_week"], 1), machine=m["name"],
+                                        heads=m["heads"], head_word=head_word),
+    }
+    n, b = out["needle"], out["bobbin"]
+    length, lu = u.length(n["per_order_m"], 1)
+    materials = [
+        {"label": r["cones"], "code": "cones_up", "exact_code": "cones_exact", "to_buy": n["cones_up"],
+         "exact": _num(n["cones_exact"], 2), "detail": f'{_num(n["per_order_lb"], 2)} lb · {length} {lu}'},
+        {"label": r["bobbins"], "code": "bobbins_up", "exact_code": "bobbins_exact", "to_buy": b["per_order_each_up"],
+         "exact": _num(b["per_order_each_exact"], 2), "detail": f'{_num(b["per_order_lb"], 2)} lb'},
+    ]
+    for key in ("backing", "topping"):
+        s = out.get(key)
+        if not s:
+            continue
+        cs = "_t" if key == "topping" else ""
+        if s["supply"] == "sheet":
+            materials.append({"label": r[f"{key}_sheets"], "code": "sheets_up" + cs, "exact_code": "sheets_exact" + cs,
+                              "to_buy": s["sheets_per_order_up"], "exact": _num(s["sheets_per_order_exact"], 2), "detail": ""})
+        else:
+            rl, ru = u.length(s["roll_length_per_order_m"], 1)
+            materials.append({"label": r[f"{key}_rolls"], "code": "rolls_up" + cs, "exact_code": "rolls_exact" + cs,
+                              "to_buy": s["rolls_up"], "exact": _num(s["rolls_exact"], 2), "detail": f"{rl} {ru}"})
+    if view["shows_costs"] and "cost" in out:
+        materials.append({"label": r["thread_cost"], "code": "cost_order_up", "exact_code": "cost_order",
+                          "to_buy": _num(out["cost"]["thread_per_order_up"], 2),
+                          "exact": _num(out["cost"]["thread_per_order_exact"], 2), "detail": ""})
+    defaults = []
+    used = out["inputs_used"]
+    lists = view.get("lists") or {}
+    for name in out.get("defaults_used", []):
+        value = used.get(name)
+        if name in LIST_OF:
+            value = next((row["name"] for row in lists.get(LIST_OF[name], []) if row["id"] == value), value)
+        if name == "topping":
+            value = r["yes"] if value else r["no"]
+        defaults.append([INPUT_LABELS[lang][name], str(value)])
+    return {"words": r, "answer": answer, "materials": materials, "defaults": defaults,
+            "math": mathview.build(view, lang, units)}
+
+
+def _source(q: "mathview.Q", view: dict, lang: str) -> str:
+    r = REPORT[lang]
+    kind, _, name = q.src.partition(":")
+    if kind == "input":
+        return r["src_default"] if name in view["output"].get("defaults_used", []) else r["src_typed"]
+    if kind == "setting":
+        row = next((s for s in view["settings"] if s["name"] == name), None)
+        if row is None:
+            return ""
+        tag = SOURCES[lang].get(row["source"], row["source"])
+        return tag + (f' · {WORDS[lang]["estimated"]}' if row["estimated"] else "")
+    return r["src_list"] if kind == "list" else ""
+
+
 def to_xlsx(view: dict, lang: str, units: str) -> bytes:
-    w = WORDS[lang]
+    """The report as a workbook: a summary that leads with the answer, a Math sheet of live formulas on named cells,
+    then the tables. The math is built from the same tree the page shows, so the workbook and the page agree."""
+    from openpyxl.styles import Alignment, Border, PatternFill, Side
+    from openpyxl.workbook.defined_name import DefinedName
+
+    w, rep = WORDS[lang], report(view, lang, units)
+    r = rep["words"]
     wb = Workbook()
-    ws = wb.active
-    ws.title = w["result"][:31]
-    for row in _header(view, lang):
-        ws.append(_safe(row))
-    ws.append([])
-    ws.append([w["section"], w["item"], w["per_piece"], w["per_order"], w["unit"]])
-    ws.cell(ws.max_row, 1).font = Font(bold=True)
-    for row in table_rows(view, lang, units):
-        ws.append(_safe(row))
+    sans, display = "Source Sans 3", "Archivo"
+    band = PatternFill("solid", fgColor=BAND)
+    answer_fill = PatternFill("solid", fgColor=ANSWER)
+    line = Side(style="thin", color=BORDER)
+    boxed = Border(top=line, bottom=line, left=line, right=line)
+    head = Font(name=sans, bold=True, color=INK, size=11)
+    body = Font(name=sans, color=INK, size=11)
+    muted = Font(name=sans, color=MUTED, size=10)
+    heading = Font(name=display, bold=True, color=INK, size=13)
+
+    def header_row(ws, row: int, values: list):
+        for i, v in enumerate(values, start=1):
+            cell = ws.cell(row, i, v)
+            cell.font, cell.fill, cell.border = head, band, boxed
+
+    # Math sheet first in memory, so the summary can point at its named cells; it is placed second.
+    mt = wb.active
+    mt.title = r["math_sheet"][:31]
+    summary = wb.create_sheet(r["summary"][:31], 0)
+    mt.cell(1, 1, r["math"]).font = Font(name=display, bold=True, size=16, color=INK)
+    mt.cell(2, 1, r["math_xlsx_lead"]).font = muted
+    row = 4
+    mt.cell(row, 1, r["inputs_settings"]).font = heading
+    row += 1
+    header_row(mt, row, [r["step"], r["name"], r["code"], w["value"], w["unit"], r["from"], ""])
+    row += 1
+    names: dict[str, str] = {}
+
+    def name_cell(code: str, row: int):
+        names[code] = code
+        wb.defined_names[code] = DefinedName(code, attr_text=f"'{mt.title}'!$D${row}")
+
+    math = rep["math"]
+    for code, q in math.inputs.items():
+        mt.cell(row, 2, q.label).font = body
+        mt.cell(row, 3, code).font = Font(name="Consolas", color=SUBTLE, size=10)
+        cell = mt.cell(row, 4, q.value)
+        cell.font = Font(name=sans, bold=True, color=INK)
+        mt.cell(row, 6, _source(q, view, lang)).font = muted
+        name_cell(code, row)
+        row += 1
+    for i, step in enumerate(math.steps, start=1):
+        row += 1
+        mt.cell(row, 1, f'{i} · {step["title"]}').font = heading
+        row += 1
+        header_row(mt, row, [r["step"], r["name"], r["code"], w["value"], w["unit"], r["formula"], r["numbers"]])
+        row += 1
+        for f in step["formulas"]:
+            parts = f.parts(lang)
+            mt.cell(row, 1, i).font = muted
+            mt.cell(row, 2, f.label).font = body
+            mt.cell(row, 3, f.code).font = Font(name="Consolas", color=SUBTLE, size=10)
+            expr = mathview.excel(f.term, names)
+            formula = f"=ROUND({expr},{f.decimals})" if f.decimals is not None else f"={expr}"
+            cell = mt.cell(row, 4, formula)
+            cell.font = Font(name=sans, bold=True, color=INK)
+            mt.cell(row, 5, f.unit).font = muted
+            mt.cell(row, 6, mathview.as_text(parts["formula"])).font = body
+            numbers = mt.cell(row, 7, mathview.as_text(parts["values"]))
+            numbers.data_type = "s"  # it starts with "=", and it is text to read, not a formula
+            numbers.font = muted
+            for col in (6, 7):
+                mt.cell(row, col).alignment = Alignment(wrap_text=True, vertical="top")
+            name_cell(f.code, row)
+            row += 1
+    for col, width in zip("ABCDEFG", (8, 42, 24, 16, 12, 70, 60), strict=True):
+        mt.column_dimensions[col].width = width
+
+    # Summary: the answer leads, then what to buy, then the defaults it used.
+    ws = summary
+    ws.cell(1, 1, r["app"]).font = Font(name=display, bold=True, size=18, color=INK)
+    ws.cell(2, 1, _cell(f'{w["result"]}: {view["name"]} · {w["run_by"]}: {view["run_by"]} · '
+                        f'{w["run_at"]}: {view["run_at"][:16].replace("T", " ")} · '
+                        f'{w["settings_version"]}: {view["settings_version"]}')).font = muted
+    for rr in range(4, 8):
+        for cc in range(1, 5):
+            ws.cell(rr, cc).fill = answer_fill
+    a = rep["answer"]
+    ws.cell(4, 1, a["label"]).font = Font(name=sans, bold=True, size=12, color=MUTED)
+    big = ws.cell(5, 1, "=pieces_week")
+    big.font = Font(name=display, bold=True, size=28, color=INK)
+    big.number_format = "#,##0.0"
+    big.alignment = Alignment(horizontal="left")
+    ws.cell(5, 2, a["unit"]).font = Font(name=display, bold=True, size=14, color=MUTED)
+    ws.cell(6, 1, a["second"]).font = Font(name=sans, bold=True, size=11, color=MUTED)
+    ws.cell(7, 1, a["week"]).font = muted
+    row = 9
+    ws.cell(row, 1, r["materials"]).font = heading
+    row += 1
+    header_row(ws, row, ["", r["to_buy"], r["exact"], r["detail"]])
+    for mat in rep["materials"]:
+        row += 1
+        ws.cell(row, 1, mat["label"]).font = body
+        ws.cell(row, 2, f'={mat["code"]}' if mat["code"] in names else mat["to_buy"]).font = Font(name=sans, bold=True, color=INK)
+        ws.cell(row, 3, f'={mat["exact_code"]}' if mat["exact_code"] in names else mat["exact"]).font = body
+        ws.cell(row, 4, mat["detail"]).font = muted
+    row += 2
+    ws.cell(row, 1, r["defaults"]).font = heading
+    row += 1
+    ws.cell(row, 1, r["defaults_lead"] if rep["defaults"] else r["no_defaults"]).font = muted
+    if rep["defaults"]:
+        row += 1
+        header_row(ws, row, [r["field"], w["value"]])
+        for label, value in rep["defaults"]:
+            row += 1
+            ws.cell(row, 1, label).font = body
+            ws.cell(row, 2, _cell(value)).font = Font(name=sans, bold=True, color=INK)
+    for col, width in zip("ABCD", (40, 22, 16, 44), strict=True):
+        ws.column_dimensions[col].width = width
+
+    # The tables, as before: every result row, the heads compared, the settings used and the warnings.
+    rt = wb.create_sheet(w["result"][:31])
+    header_row(rt, 1, [w["section"], w["item"], w["per_piece"], w["per_order"], w["unit"]])
+    for row_ in table_rows(view, lang, units):
+        rt.append(_safe(row_))
     hc = wb.create_sheet(w["head_comparison"][:31])
-    hc.append(head_columns(lang))
-    hc.cell(1, 1).font = Font(bold=True)
-    for row in head_rows(view, lang):
-        hc.append(row)
+    header_row(hc, 1, head_columns(lang))
+    for row_ in head_rows(view, lang):
+        hc.append(row_)
     st = wb.create_sheet(w["settings"][:31])
-    st.append([w["setting"], w["value"], w["unit"], w["source"], w["flags"]])
-    for row in settings_rows(view, lang):
-        st.append(_safe(row))
+    header_row(st, 1, [w["setting"], w["value"], w["unit"], w["source"], w["flags"]])
+    for row_ in settings_rows(view, lang):
+        st.append(_safe(row_))
     wn = wb.create_sheet(w["warnings"][:31])
-    wn.append([w["row"], w["message"]])
-    for row in warning_rows(view, lang) or [[w["none"], ""]]:
-        wn.append(_safe(row))
-    for sheet in wb.worksheets:
+    header_row(wn, 1, [w["row"], w["message"]])
+    for row_ in warning_rows(view, lang) or [[w["none"], ""]]:
+        wn.append(_safe(row_))
+    for sheet in (rt, hc, st, wn):
         for col in sheet.columns:
             width = max(len(str(c.value or "")) for c in col)
             sheet.column_dimensions[col[0].column_letter].width = min(max(10, width + 2), 70)
+            for c in col[1:]:
+                c.font = body
     buf = io.BytesIO()
     wb.save(buf)
     return buf.getvalue()
 
 
-def _latin(text: str) -> str:
-    """The PDF uses a core font, so characters outside Latin-1 are spelled out."""
-    return (text.replace("²", "2").replace("’", "'").replace("–", "-").replace("—", "-")
-            .encode("latin-1", "replace").decode("latin-1"))
+FONTS = Path(__file__).resolve().parent / "fonts"
+
+
+class _Report(FPDF):
+    def __init__(self, footer: str):
+        super().__init__(orientation="P", format="Letter")
+        self.footer_text = footer
+        for family, style, file in (("Sans", "", "SourceSans3-Regular.ttf"), ("Sans", "B", "SourceSans3-SemiBold.ttf"),
+                                    ("Display", "", "Archivo-Bold.ttf"), ("Display", "B", "Archivo-ExtraBold.ttf")):
+            self.add_font(family, style, str(FONTS / file))
+        self.set_auto_page_break(True, margin=16)
+        self.set_margins(16, 14, 16)
+
+    def footer(self):
+        self.set_y(-11)
+        self.set_font("Sans", "", 8)
+        self.set_text_color(*_rgb(SUBTLE))
+        self.cell(0, 5, self.footer_text.format(n=self.page_no()), align="R")
 
 
 def to_pdf(view: dict, lang: str, units: str) -> bytes:
-    w = WORDS[lang]
-    pdf = FPDF(orientation="L", format="Letter")
-    pdf.set_auto_page_break(True, margin=12)
+    """The report: the answer leads, then what to buy, the defaults used, the math behind every number, then the
+    tables, in the visual standard's fonts and colors."""
+    w, rep = WORDS[lang], report(view, lang, units)
+    r = rep["words"]
+    pdf = _Report(f'{r["app"]} · {r["by"]} · {r["page"]}')
     pdf.add_page()
-    pdf.set_font("Helvetica", "B", 14)
-    pdf.cell(0, 8, _latin(w["title"]), new_x="LMARGIN", new_y="NEXT")
-    pdf.set_font("Helvetica", "", 9)
-    for label, value in _header(view, lang):
-        pdf.cell(0, 5, _latin(f"{label}: {value}"), new_x="LMARGIN", new_y="NEXT")
-    pdf.ln(2)
+    full = pdf.w - pdf.l_margin - pdf.r_margin
 
-    def table(head: list[str], rows: list[list[str]], widths: list[int]):
-        pdf.set_font("Helvetica", "B", 8)
-        for text, width in zip(head, widths, strict=True):
-            pdf.cell(width, 6, _latin(text), border=1)
-        pdf.ln()
-        pdf.set_font("Helvetica", "", 8)
-        for row in rows:
-            for text, width in zip(row, widths, strict=True):
-                pdf.cell(width, 5, _latin(str(text))[: int(width / 1.6)], border=1)
+    def color(hex_: str):
+        pdf.set_text_color(*_rgb(hex_))
+
+    def heading(text: str):
+        pdf.ln(4)
+        pdf.set_font("Display", "", 13)
+        color(INK)
+        pdf.cell(0, 8, text, new_x="LMARGIN", new_y="NEXT")
+
+    pdf.set_font("Display", "B", 18)
+    color(INK)
+    pdf.cell(0, 9, r["app"], new_x="LMARGIN", new_y="NEXT")
+    pdf.set_font("Sans", "", 9)
+    color(MUTED)
+    pdf.multi_cell(0, 4.5, f'{w["result"]}: {view["name"]} · {w["run_by"]}: {view["run_by"]} · '
+                           f'{w["run_at"]}: {view["run_at"][:16].replace("T", " ")} · '
+                           f'{w["settings_version"]}: {view["settings_version"]}', align="L", new_x="LMARGIN", new_y="NEXT")
+    pdf.ln(3)
+
+    # The answer card.
+    a = rep["answer"]
+    top = pdf.get_y()
+    pdf.set_fill_color(*_rgb(ANSWER))
+    pdf.set_draw_color(*_rgb(BORDER))
+    pdf.rect(pdf.l_margin, top, full, 38, style="DF", round_corners=True, corner_radius=3)
+    pdf.set_xy(pdf.l_margin + 6, top + 4)
+    pdf.set_font("Sans", "B", 11)
+    color(MUTED)
+    pdf.cell(0, 6, a["label"], new_x="LMARGIN", new_y="NEXT")
+    pdf.set_x(pdf.l_margin + 6)
+    pdf.set_font("Display", "B", 30)
+    color(INK)
+    pdf.cell(pdf.get_string_width(a["value"]) + 3, 13, a["value"])
+    pdf.set_font("Display", "", 13)
+    color(MUTED)
+    pdf.cell(0, 14, a["unit"], new_x="LMARGIN", new_y="NEXT")
+    pdf.set_x(pdf.l_margin + 6)
+    pdf.set_font("Sans", "B", 10.5)
+    pdf.cell(0, 5.5, a["second"], new_x="LMARGIN", new_y="NEXT")
+    pdf.set_x(pdf.l_margin + 6)
+    pdf.set_font("Sans", "", 9.5)
+    pdf.cell(0, 5, a["week"], new_x="LMARGIN", new_y="NEXT")
+    pdf.set_y(top + 42)
+
+    # What to buy, as tiles.
+    heading(r["materials"])
+    tiles = rep["materials"]
+    per_row = 3
+    tile_w = (full - (per_row - 1) * 3) / per_row
+    for k, mat in enumerate(tiles):
+        if k % per_row == 0:
+            y = pdf.get_y() if k == 0 else y + 25
+            if y + 23 > pdf.h - pdf.b_margin:
+                pdf.add_page()
+                y = pdf.get_y()
+        x = pdf.l_margin + (k % per_row) * (tile_w + 3)
+        pdf.set_draw_color(*_rgb(BORDER))
+        pdf.set_fill_color(255, 255, 255)
+        pdf.rect(x, y, tile_w, 22, style="DF", round_corners=True, corner_radius=2)
+        pdf.set_xy(x + 3, y + 2)
+        pdf.set_font("Sans", "", 9)
+        color(MUTED)
+        pdf.cell(tile_w - 6, 5, mat["label"])
+        pdf.set_xy(x + 3, y + 7)
+        pdf.set_font("Display", "", 15)
+        color(INK)
+        pdf.cell(tile_w - 6, 8, f'{mat["to_buy"]:,}' if isinstance(mat["to_buy"], int) else str(mat["to_buy"]))
+        pdf.set_xy(x + 3, y + 15)
+        pdf.set_font("Sans", "", 8.5)
+        color(MUTED)
+        detail = f'{r["exact"]} {mat["exact"]}' + (f' · {mat["detail"]}' if mat["detail"] else "")
+        pdf.cell(tile_w - 6, 5, detail)
+    pdf.set_y(y + 25)
+
+    heading(r["defaults"])
+    pdf.set_font("Sans", "", 9.5)
+    color(MUTED)
+    if rep["defaults"]:
+        pdf.multi_cell(0, 5, r["defaults_lead"] + " " + " · ".join(f"{k}: {v}" for k, v in rep["defaults"]),
+                       align="L", new_x="LMARGIN", new_y="NEXT")
+    else:
+        pdf.cell(0, 5, r["no_defaults"], new_x="LMARGIN", new_y="NEXT")
+
+    # The math behind every number.
+    heading(r["math"])
+    pdf.set_font("Sans", "", 9)
+    color(MUTED)
+    pdf.multi_cell(0, 4.5, r["math_lead"], align="L", new_x="LMARGIN", new_y="NEXT")
+    for i, step in enumerate(rep["math"].steps, start=1):
+        result = step["result"]
+        pdf.ln(2)
+        pdf.set_draw_color(*_rgb(BORDER))
+        pdf.line(pdf.l_margin, pdf.get_y(), pdf.l_margin + full, pdf.get_y())
+        pdf.ln(1.5)
+        pdf.set_font("Sans", "B", 11)
+        color(INK)
+        shown_result = f'{mathview.show_number(result.value, result.decimals)} {result.unit}'.strip()
+        pdf.cell(0, 6, f'{i} · {step["title"]} — {shown_result}', new_x="LMARGIN", new_y="NEXT")
+        for f in step["formulas"]:
+            parts = f.parts(lang)
+            pdf.set_font("Sans", "", 9.5)
+            color(INK)
+            pdf.multi_cell(0, 4.6, mathview.as_text(parts["formula"]), align="L", new_x="LMARGIN", new_y="NEXT")
+            pdf.set_font("Sans", "", 9)
+            color(MUTED)
+            unit = f" {f.unit}" if f.unit else ""
+            pdf.multi_cell(0, 4.6, mathview.as_text(parts["values"]) + unit, align="L", new_x="LMARGIN", new_y="NEXT")
+            pdf.ln(1)
+
+    def table(title: str, head: list[str], rows: list[list[str]], widths: list[float], numeric: set[int]):
+        heading(title)
+        scale = full / sum(widths)
+        widths = [x * scale for x in widths]
+
+        def head_row():
+            pdf.set_font("Sans", "B", 8.5)
+            color(INK)
+            pdf.set_fill_color(*_rgb(BAND))
+            pdf.set_draw_color(*_rgb(BORDER))
+            for text, width in zip(head, widths, strict=True):
+                pdf.cell(width, 6, text, border=1, fill=True)
             pdf.ln()
-        pdf.ln(3)
+        head_row()
+        pdf.set_font("Sans", "", 8.5)
+        for row in rows:
+            if pdf.get_y() + 5 > pdf.h - pdf.b_margin:
+                pdf.add_page()
+                head_row()
+                pdf.set_font("Sans", "", 8.5)
+            color(INK)
+            for k, (text, width) in enumerate(zip(row, widths, strict=True)):
+                text = str(text)
+                while text and pdf.get_string_width(text) > width - 2:
+                    text = text[:-2] + "…"
+                pdf.cell(width, 5, text, border=1, align="R" if k in numeric else "L")
+            pdf.ln()
 
-    table([w["section"], w["item"], w["per_piece"], w["per_order"], w["unit"]],
-          table_rows(view, lang, units), [45, 120, 35, 35, 20])
-    pdf.set_font("Helvetica", "B", 9)
-    pdf.cell(0, 6, _latin(w["head_comparison"]), new_x="LMARGIN", new_y="NEXT")
-    table(head_columns(lang), head_rows(view, lang), [20, 40, 50, 45, 60, 40])
-    table([w["setting"], w["value"], w["unit"], w["source"], w["flags"]],
-          settings_rows(view, lang), [75, 30, 20, 25, 105])
-    table([w["row"], w["message"]], warning_rows(view, lang) or [[w["none"], ""]], [55, 200])
+    table(w["head_comparison"], head_columns(lang), head_rows(view, lang), [14, 30, 34, 30, 40, 30], {0, 1, 2, 3, 4, 5})
+    table(r["details"], [w["section"], w["item"], w["per_piece"], w["per_order"], w["unit"]],
+          table_rows(view, lang, units), [32, 92, 24, 24, 16], {2, 3})
+    table(w["settings"], [w["setting"], w["value"], w["unit"], w["source"], w["flags"]],
+          settings_rows(view, lang), [62, 20, 18, 22, 66], {1})
+    table(w["warnings"], [w["row"], w["message"]], warning_rows(view, lang) or [[w["none"], ""]], [50, 138], set())
     return bytes(pdf.output())
 
 

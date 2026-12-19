@@ -89,7 +89,15 @@ export interface ResultView {
   one_run_changes: Record<string, unknown>
   shows_costs: boolean
   shown?: Shown
+  math?: MathStepView[]
+  lists?: Lists
 }
+
+export interface FormulaPart { type: 'text' | 'name' | 'number', text: string }
+export interface FormulaView { code: string, formula: FormulaPart[], values: FormulaPart[], unit: string, value: number }
+export interface MathStepView { key: string, title: string, result: string, formulas: FormulaView[] }
+
+export type RunBody = { name: string, inputs: Partial<Inputs>, one_run?: Record<string, unknown> }
 
 export interface ResultRow {
   id: number
@@ -146,8 +154,10 @@ export const api = {
   saveSettings: (body: { settings?: Record<string, unknown>, sources?: Record<string, string>, notes?: Record<string, string>, lists?: Lists, note?: string }) =>
     call<{ version: number, changed: boolean }>('PUT', '/api/settings', body),
   versions: () => call<Version[]>('GET', '/api/settings/versions'),
-  calculate: (body: { name: string, inputs: Partial<Inputs>, one_run?: Record<string, unknown> }) =>
-    call<ResultView>('POST', '/api/calculate', body),
+  calculate: (body: RunBody, lang: Lang, units: Units) =>
+    call<ResultView>('POST', `/api/calculate?${new URLSearchParams({ lang, units })}`, body),
+  preview: (body: RunBody, lang: Lang, units: Units) =>
+    call<ResultView>('POST', `/api/preview?${new URLSearchParams({ lang, units })}`, body),
   lastInputs: () => call<{ inputs: Partial<Inputs> | null }>('GET', '/api/last-inputs'),
   results: () => call<ResultRow[]>('GET', '/api/results'),
   result: (id: number, lang: Lang, units: Units) =>

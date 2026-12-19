@@ -51,7 +51,8 @@
     "machines": [
       {"id": "machine-1", "name": "Machine 1", "heads": 1, "speed_spm": 800},
       {"id": "machine-2", "name": "Machine 2", "heads": 6, "speed_spm": 800},
-      {"id": "machine-3", "name": "Machine 3 (older)", "heads": 1, "speed_spm": 450}
+      {"id": "machine-3", "name": "Machine 3 (older)", "heads": 1, "speed_spm": 450},
+      {"id": "machine-4", "name": "Machine 4", "heads": 21, "speed_spm": 800}
     ],
     "bobbins": [
       {"id": "L", "name": "Type L", "length_m": 120},

@@ -5,6 +5,11 @@ and machine run time, per piece and per order. Each output feeds one of two purp
 quantities) or **capacity planning** (machine hours and pieces per week). The formulas and a worked example for each
 are in the app's own Guide tab and in [SPEC.md](SPEC.md).
 
+The answer leads: pieces per week, with the materials to buy beside it. *See the math* opens every result as a named
+formula with this run's numbers, so it can be checked by hand. Only the stitch count, colors and quantity are needed;
+every other input has a default, and the result names the ones it used. A first visit opens a sample order taken
+from a published textile study.
+
 Every rate and cost in this repository is a flat round placeholder. Set your own under *Settings and lists*.
 
 Author: Manuel Campos, built with Claude Code. Licence: MIT, see [LICENSE](LICENSE).
@@ -87,6 +92,10 @@ Each saved result exports as CSV, XLSX or PDF, each a copy of the saved result, 
 another app. The hand-off file carries quantities and minutes only, never a rate or a cost, whoever exports it. Its
 fields follow the Calculator conventions note v1.1 (`docs/CONVENTIONS.md`), section 6; an example is
 `examples/handoff-example.json`.
+
+The PDF is a report: the answer, the materials, the defaults used and the math, then every table. The XLSX opens on a
+*Summary* and a *Math* sheet whose cells are live formulas on named cells, so changing an input there recalculates the
+rest.
 
 ## The shared thread math
 
