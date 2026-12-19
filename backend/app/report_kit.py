@@ -170,7 +170,7 @@ class _Pdf(FPDF):
         for family, style, file in (("Sans", "", "SourceSans3-Regular.ttf"), ("Sans", "B", "SourceSans3-SemiBold.ttf"),
                                     ("Display", "", "Archivo-Bold.ttf"), ("Display", "B", "Archivo-ExtraBold.ttf")):
             self.add_font(family, style, str(FONTS / file))
-        self.set_auto_page_break(True, margin=18)
+        self.set_auto_page_break(True, margin=16)
         self.set_margins(18, 16, 18)
         self.set_line_width(0.25)
 
@@ -221,13 +221,13 @@ class _Draw:
     def heading(self, icon: str, text: str, size: float = 12.5):
         pdf = self.pdf
         self.room(14)
-        pdf.ln(3)
+        pdf.ln(1.5)
         y = pdf.get_y()
         self.icon(icon, pdf.l_margin, y + 0.6, 5, MUTED)
         pdf.set_xy(pdf.l_margin + 7, y)
         self.font("Display", "", size)
         pdf.cell(0, 6.5, text, new_x="LMARGIN", new_y="NEXT")
-        pdf.ln(1.5)
+        pdf.ln(1)
 
     def chip(self, x: float, y: float, text: str, warn: bool = False) -> float:
         pdf = self.pdf
@@ -347,18 +347,14 @@ class _Draw:
         pdf, w = self.pdf, self.r.words
         pdf.add_page()
         self.pages[s.key] = pdf.page_no()
-        pdf.section_label = f"{n} · {s.title}"
-        top = pdf.get_y()
-        self.font("Sans", "B", 8.5, SUBTLE)
-        pdf.cell(0, 4.5, f'{w.section_of.format(n=n, total=len(self.r.sections))} · {self.r.app} · {self.r.title}',
-                 new_x="LMARGIN", new_y="NEXT")
-        pdf.ln(2)
+        # Which section, of which report, sits in the footer, so a printed section still says where it came from.
+        pdf.section_label = f'{w.section_of.format(n=n, total=len(self.r.sections))} · {s.title} · {self.r.title}'
         y = pdf.get_y()
         self.icon_tile(s.icon, pdf.l_margin, y, 13)
         pdf.set_xy(pdf.l_margin + 17, y + 1.5)
-        self.font("Display", "B", 20)
+        self.font("Display", "B", 19)
         pdf.cell(0, 10, s.title, new_x="LMARGIN", new_y="NEXT")
-        pdf.set_y(max(pdf.get_y(), y + 15))
+        pdf.set_y(max(pdf.get_y(), y + 14))
         # the question, set apart by a light rule
         qy = pdf.get_y()
         pdf.set_x(pdf.l_margin + 4)
@@ -368,12 +364,11 @@ class _Draw:
         pdf.set_line_width(0.8)
         pdf.line(pdf.l_margin + 0.4, qy + 0.5, pdf.l_margin + 0.4, pdf.get_y() - 0.5)
         pdf.set_line_width(0.25)
-        del top
 
         self.heading("conditions", w.conditions, 11.5)
         self.conditions(s.conditions)
         if s.answer:
-            self.heading("info", w.answer, 11.5)
+            pdf.ln(1)
             self.answer_card(s.answer)
         if s.tiles:
             if not s.answer:
@@ -388,7 +383,7 @@ class _Draw:
             self.font("Sans", "", 9, MUTED)
             pdf.multi_cell(0, 4.6, note, new_x="LMARGIN", new_y="NEXT", align="L")
         if s.math:
-            self.room(45)
+            self.room(26)
             self.heading("math", w.math, 11.5)
             self.font("Sans", "", 8.8, SUBTLE)
             pdf.multi_cell(0, 4.4, w.math_lead, new_x="LMARGIN", new_y="NEXT", align="L")
@@ -399,7 +394,7 @@ class _Draw:
         pdf = self.pdf
         col_w = (pdf.epw - 4) / 2
         label_w = col_w * 0.42
-        row_h = 7.4
+        row_h = 6.6
         lines = (len(rows) + 1) // 2
         self.room(lines * row_h + 4)
         y0 = pdf.get_y()
@@ -413,7 +408,7 @@ class _Draw:
             if line:
                 pdf.set_draw_color(*rgb(CHART_GRID))
                 pdf.line(x, y, x + col_w - 4, y)
-            pdf.set_xy(x, y + 1.6)
+            pdf.set_xy(x, y + 1.2)
             self.font("Sans", "", 8.8, MUTED)
             label = c.label
             while label and pdf.get_string_width(label) > label_w - 2:
@@ -428,36 +423,36 @@ class _Draw:
             pdf.cell(vw + 1.5, 4.4, value)
             cx = x + label_w + vw + 2.5
             for tag in c.tags:
-                cx += self.chip(cx, y + 1.8, tag, warn=c.warn and tag == c.tags[-1]) + 1.2
-        pdf.set_y(y0 + lines * row_h + 6)
+                cx += self.chip(cx, y + 1.4, tag, warn=c.warn and tag == c.tags[-1]) + 1.2
+        pdf.set_y(y0 + lines * row_h + 3.5)
 
     def answer_card(self, a: Answer):
         pdf = self.pdf
-        h = 22 + 5.2 * len(a.lines) + (7 if a.ticks else 0)
+        h = 24 + 5.2 * len(a.lines) + (5.5 if a.ticks else 0)
         self.room(h + 3)
         y = pdf.get_y()
         pdf.set_fill_color(*rgb(ANSWER))
         pdf.set_draw_color(*rgb(BORDER))
         pdf.rect(pdf.l_margin, y, pdf.epw, h, style="DF", round_corners=True, corner_radius=4)
         x = pdf.l_margin + 6
-        pdf.set_xy(x, y + 4)
+        pdf.set_xy(x, y + 3.5)
         self.font("Sans", "B", 10, MUTED)
         pdf.cell(0, 5, a.label)
-        pdf.set_xy(x, y + 9.5)
+        pdf.set_xy(x, y + 8.5)
         self.font("Display", "B", 30)
         vw = pdf.get_string_width(a.value)
         pdf.cell(vw + 3, 12, a.value)
         self.font("Display", "", 13, MUTED)
         pdf.cell(0, 13.5, a.unit)
-        ly = y + 23
+        ly = y + 21.5
         if a.ticks:
             self.tick_bar(x, ly, pdf.epw - 12, *a.ticks)
-            ly += 7
+            ly += 5.5
         for k, text in enumerate(a.lines):
             pdf.set_xy(x, ly + k * 5.2)
             self.font("Sans", "B" if k == 0 else "", 10 if k == 0 else 9.3, MUTED)
             pdf.cell(pdf.epw - 12, 5, text)
-        pdf.set_y(y + h + 3)
+        pdf.set_y(y + h + 2.5)
 
     def tick_bar(self, x: float, y: float, width: float, used: float, available: float, ticks: int = 48):
         """The answer card's tick bar: how much of the available time the answer fills, amber past it."""
@@ -514,10 +509,10 @@ class _Draw:
     def bar_chart(self, c: BarChart):
         """Vertical bars on light gridlines; the picked bar in cobalt with its value written on it."""
         pdf = self.pdf
-        height = 58
-        self.room(height + 30)
+        height = 27
+        self.room(height + 24)
         self.chart_title(c.title, c.caption)
-        top = pdf.get_y() + 8
+        top = pdf.get_y() + (8 if c.y_label else 4)
         left = pdf.l_margin + 14
         width = pdf.epw - 16
         base = top + height
@@ -561,7 +556,7 @@ class _Draw:
             self.font("Sans", "", 8, SUBTLE)
             pdf.set_xy(pdf.l_margin, top - 5.5)
             pdf.cell(width, 4, c.y_label)
-        pdf.set_y(base + 12)
+        pdf.set_y(base + (10 if c.x_label else 6))
 
     def split(self, s: Split):
         """One horizontal bar cut into its parts, labelled directly, with a legend and an optional breakdown."""
@@ -600,46 +595,48 @@ class _Draw:
             pdf.cell(tw + 7, 5, text)
             lx += 4.5 + lw + tw + 9
         pdf.ln(6)
-        for label, text in s.breakdown:
-            pdf.set_x(pdf.l_margin + 4.5)
-            self.font("Sans", "", 8.8, MUTED)
-            pdf.cell(52, 4.6, label)
-            self.font("Sans", "B", 8.8)
-            pdf.cell(20, 4.6, text, align="R", new_x="LMARGIN", new_y="NEXT")
-        pdf.ln(3)
+        if s.breakdown:
+            pdf.set_x(pdf.l_margin)
+            for k, (label, text) in enumerate(s.breakdown):
+                self.font("Sans", "", 8.8, MUTED)
+                pdf.write(4.6, ("  ·  " if k else "") + label + " ")
+                self.font("Sans", "B", 8.8)
+                pdf.write(4.6, text)
+            pdf.ln(4.6)
+        pdf.ln(2)
 
     def math_step(self, step: MathStep):
         pdf = self.pdf
-        self.room(22)
-        pdf.ln(1.5)
+        self.room(20)
+        pdf.ln(1)
         y = pdf.get_y()
         pdf.set_fill_color(*rgb(BAND))
         pdf.set_draw_color(*rgb(BORDER))
-        pdf.rect(pdf.l_margin, y, pdf.epw, 7.5, style="DF", round_corners=True, corner_radius=2)
-        pdf.set_xy(pdf.l_margin + 3, y + 1.4)
+        pdf.rect(pdf.l_margin, y, pdf.epw, 7, style="DF", round_corners=True, corner_radius=2)
+        pdf.set_xy(pdf.l_margin + 3, y + 1.1)
         self.font("Sans", "B", 10)
         tw = pdf.get_string_width(step.title)
         pdf.cell(tw + 3, 4.8, step.title)
         self.font("Sans", "", 10, MUTED)
         pdf.cell(0, 4.8, f"=  {step.result}")
-        pdf.set_y(y + 9.5)
+        pdf.set_y(y + 8.5)
         for f in step.formulas:
-            self.room(13)
+            self.room(10)
             pdf.set_x(pdf.l_margin + 3)
             fy = pdf.get_y()
             old = pdf.l_margin
             pdf.set_left_margin(old + 3)
-            self.runs(f["formula"], 9.4, "B", MUTED, INK, 4.7)
+            self.runs(f["formula"], 9, "B", MUTED, INK, 4.2)
             values = list(f["values"])
             if f.get("unit"):
                 values = values + [{"type": "text", "text": f' {f["unit"]}'}]
-            self.runs(values, 8.9, "B", SUBTLE, INK, 4.5)
+            self.runs(values, 8.6, "B", SUBTLE, INK, 4.0)
             pdf.set_left_margin(old)
             pdf.set_draw_color(*rgb(CHART_GRID))
             pdf.set_line_width(0.6)
             pdf.line(old + 0.8, fy + 0.6, old + 0.8, pdf.get_y() - 0.6)
             pdf.set_line_width(0.25)
-            pdf.ln(1.6)
+            pdf.ln(1.2)
 
     def appendix(self):
         pdf, w = self.pdf, self.r.words
@@ -662,7 +659,7 @@ class _Draw:
         pdf = self.pdf
         self.heading("table", t.title, 11.5)
         widths = [x * pdf.epw / sum(t.widths) for x in t.widths]
-        size, line_h, pad = 8.4, 4.0, 1.2
+        size, line_h, pad = 8.3, 3.9, 1.0
 
         def lines_of(text: str, width: float, style: str) -> list[str]:
             pdf.set_font("Sans", style, size)

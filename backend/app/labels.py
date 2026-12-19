@@ -248,6 +248,7 @@ SECTIONS = {
         "report": "Report", "inputs_sheet": "Inputs", "inputs_lead": "Every formula in the section sheets starts from these named cells. Change a value in column D and every section recalculates.", "condition": "Condition", "marks": "Marks", "go_to_sheet": "Go to", "section_n": "Section {n}: {sheet}", "standalone_xlsx": "Each section has its own sheet: the question, the conditions, the answer, a chart and its math as live formulas. The full tables follow.", "answers": "What this report answers", "section_of": "Section {n} of {total}",
         "go_to": "Section {n}, page {page}", "conditions": "Conditions", "answer": "Answer",
         "math": "The math behind it",
+        "math_short": "Work the innermost parentheses first; each formula uses the shown numbers of the one before.",
         "appendix": "Appendix: full tables",
         "appendix_lead": "Every row of the saved result, the heads compared, the settings this run used and the "
                          "warnings, in full.",
@@ -272,7 +273,7 @@ SECTIONS = {
         "cycle_label": "Minutes per machine cycle",
         "cycle_line": "{per_piece} machine minutes per piece: one cycle sews {pieces} {piece_word} on {heads} {head_word}",
         "cycle_split": "Sewing {sew} min · stops {stops} min",
-        "week_ticks": "Bar: the order's {hours} machine hours against a {week} h week",
+        "week_ticks": "; the bar shows the order's {hours} h against that week",
         "chart_heads": "Pieces a week by number of heads",
         "chart_heads_caption": "The same cycle on 1 to {n} heads. The cobalt bar is {machine} with its {heads} heads, "
                                "the answer above.",
@@ -307,6 +308,7 @@ SECTIONS = {
         "report": "Reporte", "inputs_sheet": "Entradas", "inputs_lead": "Cada fórmula de las hojas de sección parte de estas celdas con nombre. Cambie un valor de la columna D y todas las secciones se recalculan.", "condition": "Condición", "marks": "Marcas", "go_to_sheet": "Ir a", "section_n": "Sección {n}: {sheet}", "standalone_xlsx": "Cada sección tiene su propia hoja: la pregunta, las condiciones, la respuesta, una gráfica y su cálculo con fórmulas vivas. Siguen las tablas completas.", "answers": "Lo que responde este reporte", "section_of": "Sección {n} de {total}",
         "go_to": "Sección {n}, página {page}", "conditions": "Condiciones", "answer": "Respuesta",
         "math": "El cálculo detrás",
+        "math_short": "Resuelva primero los paréntesis de adentro; cada fórmula usa los números mostrados de la anterior.",
         "appendix": "Anexo: tablas completas",
         "appendix_lead": "Cada fila del resultado guardado, las cabezas comparadas, la configuración que usó esta "
                          "corrida y las advertencias, completas.",
@@ -331,7 +333,7 @@ SECTIONS = {
         "cycle_line": "{per_piece} minutos de máquina por pieza: un ciclo borda {pieces} {piece_word} en {heads} "
                       "{head_word}",
         "cycle_split": "Costura {sew} min · paros {stops} min",
-        "week_ticks": "Barra: las {hours} horas de máquina de la orden contra una semana de {week} h",
+        "week_ticks": "; la barra muestra las {hours} h de la orden contra esa semana",
         "chart_heads": "Piezas a la semana por número de cabezas",
         "chart_heads_caption": "El mismo ciclo en 1 a {n} cabezas. La barra cobalto es {machine} con sus {heads} "
                                "cabezas, la respuesta de arriba.",

@@ -680,7 +680,7 @@ def pdf_report(view: dict, lang: str, units: str) -> report_kit.Report:
          inp(x["c_logos"], "logos", str(used["logos"])),
          inp(x["c_compare"], "compare_heads", str(used["compare_heads"]))],
         answer=K.Answer(r["answer_label"], _num(c["pieces_per_week"], 1), x["pieces_week"],
-                        [rep["answer"]["second"], rep["answer"]["week"],
+                        [rep["answer"]["second"], rep["answer"]["week"] +
                          x["week_ticks"].format(hours=_num(m["hours_per_order"], 2),
                                                 week=f'{c["machine_hours_per_week"]:g}')],
                         ticks=(m["hours_per_order"], c["machine_hours_per_week"])),
@@ -688,7 +688,7 @@ def pdf_report(view: dict, lang: str, units: str) -> report_kit.Report:
             x["chart_heads"],
             x["chart_heads_caption"].format(n=len(heads_rows), machine=m["name"], heads=m["heads"]),
             [str(row["heads"]) for row in heads_rows], [row["pieces_per_week"] for row in heads_rows],
-            [_num(row["pieces_per_week"], 0) for row in heads_rows], picked, x["heads_axis"], x["pieces_axis"])],
+            [_num(row["pieces_per_week"], 0) for row in heads_rows], picked, x["heads_axis"])],
     )
 
     # 2. Cycle time
@@ -818,7 +818,7 @@ def pdf_report(view: dict, lang: str, units: str) -> report_kit.Report:
                             version=view["settings_version"], units=x["units_metric"] if units == "metric" else x["units_us"])
     words = K.Words(
         report=x["report"], answers=x["answers"], section_of=x["section_of"], go_to=x["go_to"],
-        conditions=x["conditions"], answer=x["answer"], math=x["math"], math_lead=r["math_lead"],
+        conditions=x["conditions"], answer=x["answer"], math=x["math"], math_lead=x["math_short"],
         appendix=x["appendix"], appendix_lead=x["appendix_lead"], defaults=r["defaults"],
         defaults_lead=r["defaults_lead"], no_defaults=r["no_defaults"], standalone=x["standalone"],
         footer=f'{r["app"]} · {r["by"]} · {r["page"]}',

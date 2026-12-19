@@ -23,8 +23,8 @@ def test_the_pdf_opens_on_a_cover_of_four_answers_each_linking_to_its_section(sa
     c, view = saved
     lines = pdf_text(c.get(f"/api/results/{view['id']}/export/pdf?lang=en&units=us").content).splitlines()
     cover = lines[:lines.index("Filled with defaults")]
-    for label, value, link in (("Capacity", "6,182.4", "Section 1, page 2"), ("Cycle time", "9.38", "Section 2, page 4"),
-                               ("Materials", "23", "Section 3, page 6"), ("Cost", "230.00", "Section 4, page 8")):
+    for label, value, link in (("Capacity", "6,182.4", "Section 1, page 2"), ("Cycle time", "9.38", "Section 2, page 3"),
+                               ("Materials", "23", "Section 3, page 4"), ("Cost", "230.00", "Section 4, page 6")):
         assert cover[cover.index(label) + 1] == value
         assert link in cover
     assert "2,100 pieces take 0.34 weeks · 15.63 machine hours" in cover
@@ -35,15 +35,20 @@ def test_the_pdf_opens_on_a_cover_of_four_answers_each_linking_to_its_section(sa
 def test_every_section_stands_alone_with_its_question_conditions_answer_chart_and_math(saved):
     c, view = saved
     lines = pdf_text(c.get(f"/api/results/{view['id']}/export/pdf?lang=en&units=us").content).splitlines()
-    starts = [lines.index(f"Section {n} of 4 · Embroidery calculator · Sample order") for n in range(1, 5)]
+    titles = ("Capacity", "Cycle time", "Materials", "Cost")
+    # each section's pages carry its name in the footer, so a printed section still says where it came from
+    ends = [max(i for i, line in enumerate(lines) if line == f"Section {n} of 4 · {t} · Sample order")
+            for n, t in enumerate(titles, start=1)]
+    starts = [lines.index("Embroidery calculator · By Manuel Campos · Page 1") + 1] + [e + 2 for e in ends[:-1]]
     end = lines.index("Appendix: full tables")
-    assert starts == sorted(starts) and starts[-1] < end
-    bounds = list(zip(starts, starts[1:] + [end], strict=True))
-    for (a, b), title in zip(bounds, ("Capacity", "Cycle time", "Materials", "Cost"), strict=True):
+    assert ends == sorted(ends) and ends[-1] < end
+    bounds = list(zip(starts, ends, strict=True))
+    for (a, b), title in zip(bounds, titles, strict=True):
         part = lines[a:b]
-        assert part[1] == title
+        assert part[0] == title
         assert "Conditions" in part and "The math behind it" in part, title
-        assert "Answer" in part, title
+    # the sample's capacity, cycle time and cost each fit on one page, with their math
+    assert [lines.count(f"Section {n} of 4 · {t} · Sample order") for n, t in enumerate(titles, start=1)] == [1, 1, 2, 1]
     capacity = lines[bounds[0][0]:bounds[0][1]]
     assert "Pieces a week by number of heads" in capacity and "6,182" in capacity
     assert "Machine hours per week" in capacity and "legal max 2027" in capacity
