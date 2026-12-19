@@ -64,6 +64,7 @@ export interface Inputs {
   machine_id: string
   bobbin_id: string
   compare_heads: string
+  bobbin_stitches: string
   stitches_per_color?: ColorRow[]
 }
 

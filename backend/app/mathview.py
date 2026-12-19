@@ -231,6 +231,7 @@ N = {
     "bobbins_exact": ("Bobbins, exact", "Bobinas, exacto"),
     "bobbins_up": ("Bobbins to buy", "Bobinas a comprar"),
     "bobbin_lasts": ("Stitches one bobbin lasts", "Puntadas que dura una bobina"),
+    "bobbin_typed": ("Stitches one bobbin lasts, typed", "Puntadas que dura una bobina, escritas"),
     "hoop_len": ("Hoop length (in)", "Largo del bastidor (in)"),
     "hoop_wid": ("Hoop width (in)", "Ancho del bastidor (in)"),
     "margin": ("Cut margin per side (in)", "Margen de corte por lado (in)"),
@@ -498,7 +499,9 @@ def build(view: dict, lang: str, units: str) -> Builder:
     optional_r = []
     for e in m["optional_events"]:
         if e["event"] == "bobbin_change":
-            count = b.f("bobbin_changes", div(stitches, lasts.result), 6, "", e["per_cycle"])
+            typed = iu.get("bobbin_stitches")
+            life = b.q("bobbin_typed", typed, 0, src="input:bobbin_stitches") if typed else lasts.result
+            count = b.f("bobbin_changes", div(stitches, life), 6, "", e["per_cycle"])
             sec = b.q("bobbin_change_s", values["bobbin_change_s"], src="setting:bobbin_change_s")
         elif e["event"] == "thread_break":
             count = b.f("breaks", div(stitches, b.q("break_every", values["thread_break_every_st"], src="setting:thread_break_every_st")), 6, "", e["per_cycle"])

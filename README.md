@@ -90,12 +90,14 @@ on a throwaway database of their own.
 
 Each saved result exports as CSV, XLSX or PDF, each a copy of the saved result, and as a JSON hand-off file for
 another app. The hand-off file carries quantities and minutes only, never a rate or a cost, whoever exports it. Its
-fields follow the Calculator conventions note v1.1 (`docs/CONVENTIONS.md`), section 6; an example is
+fields follow the Calculator conventions note v1.3 (`docs/CONVENTIONS.md`), section 6; an example is
 `examples/handoff-example.json`.
 
-The PDF is a report: the answer, the materials, the defaults used and the math, then every table. The XLSX opens on a
-*Summary* and a *Math* sheet whose cells are live formulas on named cells, so changing an input there recalculates the
-rest.
+The PDF is a report. Its cover gives the four answers (capacity, cycle time, materials and, for PowerUser and Admin,
+cost), each linking to its section; each section stands alone with its question, conditions, answer, a chart and its
+math; the full tables come last. The XLSX has the same sections, one sheet each, with live formulas on named cells
+that start from an *Inputs* sheet, so changing an input there recalculates every section. The PDF's layout lives in
+`backend/app/report_kit.py`, which knows nothing about embroidery, so another calculator can reuse it.
 
 ## The shared thread math
 

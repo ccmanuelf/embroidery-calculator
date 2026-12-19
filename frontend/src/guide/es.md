@@ -28,7 +28,7 @@ Ver el cálculo abre el cálculo detrás de cada número. Cada resultado es una 
 
 La tabla Cabezas comparadas muestra la misma orden desde 1 cabeza: minutos por pieza, piezas por hora y por semana, y las horas de máquina y semanas que toma la orden. Llega hasta las cabezas de la máquina elegida, así que su última fila es el resultado de arriba; escribe un número de 1 a 24 en Cabezas comparadas, hasta, para ver más o menos filas.
 
-La verificación de la bobina muestra cuántas puntadas dura una bobina. Cuando el cambio de bobina está activado, el tiempo de máquina cuenta un cambio cada vez que una bobina se acaba, así que los dos números son iguales. Las advertencias van debajo de las cuentas, cada una nombra su fila.
+La verificación de la bobina muestra cuántas puntadas dura una bobina. Cuando el cambio de bobina está activado, el tiempo de máquina cuenta un cambio cada vez que una bobina se acaba, así que los dos números son iguales. Si sabe cuánto duran sus bobinas, escríbalo en Puntadas que dura una bobina: el tiempo de máquina usa entonces su número, y el resultado lo marca como escrito. Las advertencias van debajo de las cuentas, cada una nombra su fila.
 
 ```example
 Cantidad de la orden (piezas): 1500
@@ -94,7 +94,7 @@ Un resultado conserva los ajustes y las listas con que se corrió. Cambiar un aj
 
 ## Exportaciones y el archivo de entrega
 
-Cada resultado guardado se exporta como PDF, XLSX o CSV, en inglés o español, en las unidades que muestra la página. El PDF es un reporte: la respuesta, lo que hay que comprar, las cuentas detrás de cada número, las cabezas comparadas, los valores predeterminados que usó y los ajustes usados. El XLSX tiene el mismo reporte, y su hoja de cuentas lleva fórmulas vivas sobre celdas con nombre, así que cambiar una entrada ahí recalcula lo demás. Las filas de costo aparecen solo para PowerUser y Admin.
+Cada resultado guardado se exporta como PDF, XLSX o CSV, en inglés o español, en las unidades que muestra la página. El PDF es un reporte. Su portada da las cuatro respuestas en una línea cada una, Capacidad, Tiempo de ciclo, Materiales y Costo, cada una con liga a su sección. Cada sección se sostiene sola, así que puede imprimirse o enviarse por separado: la pregunta que responde, las condiciones que usó (con los valores predeterminados y los estimados marcados), la respuesta, una gráfica y el cálculo detrás. Las tablas completas van al final. El XLSX tiene las mismas secciones, una hoja cada una, con fórmulas vivas sobre celdas con nombre; la hoja Entradas tiene los valores de los que parten, así que cambiar uno ahí recalcula todas las secciones. Las filas de costo aparecen solo para PowerUser y Admin.
 
 El archivo de entrega es un archivo JSON para otra aplicación, como una de planeación o de costos. Elige Consumo para BOM o Planeación de capacidad como su propósito. Lleva la orden, las cantidades en unidades fijas (libras, conos, bobinas, hojas y minutos de máquina) y la versión de ajustes, y nunca una tarifa ni un costo. El formato del archivo está en el README del repositorio.
 

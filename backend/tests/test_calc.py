@@ -171,6 +171,21 @@ def test_bobbin_changes_follow_the_bobbin_length_and_its_waste():
     assert w["machine"]["optional_events"][0]["per_cycle"] == pytest.approx(10000 / (120 / 0.0033), abs=1e-9)
 
 
+def test_a_typed_bobbin_life_drives_bobbin_changes_and_is_marked_typed():
+    # Settled list 12: time uses the calculated bobbin life unless a person types their own, marked as typed
+    t = run({"bobbin_stitches": 25000}, bobbin_change_on=True)
+    x = t["cross_check"]
+    assert x["bobbin_change_every_st"] == 25000
+    assert x["bobbin_change_source"] == "typed"
+    assert x["bobbin_lasts_stitches"] == pytest.approx(33333, abs=0.5)
+    assert t["machine"]["optional_events"][0]["per_cycle"] == pytest.approx(10000 / 25000, abs=1e-12)
+    assert t["inputs_used"]["bobbin_stitches"] == 25000
+    assert run()["cross_check"]["bobbin_change_source"] == "calculated"
+    with pytest.raises(calc.InputError) as err:
+        run({"bobbin_stitches": 0})
+    assert err.value.field == "bobbin_stitches"
+
+
 @pytest.mark.parametrize("missing", ["stitches", "colors", "quantity"])
 def test_a_missing_required_input_stops_with_its_name_never_0(missing):
     with pytest.raises(calc.InputError) as err:

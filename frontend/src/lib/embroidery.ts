@@ -28,6 +28,7 @@ export function blankInputs(): Inputs {
     machine_id: '',
     bobbin_id: '',
     compare_heads: '',
+    bobbin_stitches: '',
   }
 }
 

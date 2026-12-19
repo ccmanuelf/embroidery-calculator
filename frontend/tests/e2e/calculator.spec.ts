@@ -126,3 +126,14 @@ test('the guide shows its worked examples in both languages', async ({ page }) =
   await page.getByRole('tab', { name: 'Guía' }).click()
   await expect(page.getByTestId('guide')).toContainText('Conos a comprar')
 })
+
+test('a typed bobbin life is used and marked as typed', async ({ page }) => {
+  await workedJob(page)
+  await expect(page.getByLabel('Stitches one bobbin lasts')).toHaveAttribute('placeholder', 'Calculated: 33,333')
+  await page.getByLabel('Stitches one bobbin lasts').fill('25000')
+  await page.getByTestId('save').click()
+  await expect(page.getByTestId('exports')).toBeVisible()
+  const href = await page.getByTestId('exports').getByRole('link', { name: 'CSV' }).getAttribute('href')
+  const csv = await (await page.request.get(href!)).text()
+  expect(csv).toContain('Bobbin changes counted every (typed),,"25,000",stitches')
+})

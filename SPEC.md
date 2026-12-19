@@ -99,6 +99,7 @@ estimated and flagged until verified. Lengths show in yards and inches by defaul
 | Machine (heads, speed from the machine list) | Everyday | first machine | Default machine list (estimate), now with a 21-head Machine 4 for the sample; 1 to 24 heads per machine 【M】 Dec 17 |
 | Heads compared, up to | Everyday, optional | the picked machine's heads | 1 to 24; only changes how far the heads table goes 【M】 Dec 17 |
 | Bobbin type | Everyday | L | Default |
+| Stitches one bobbin lasts | Everyday, optional | calculated from the bobbin length, its thread per stitch and waste | A typed value replaces the calculated one for bobbin change time and is marked as typed (settled list 12) |
 | Needle thread tex (per thread item) | Configurator | 27 | Madeira Polyneon 40 data sheet |
 | Needle thread waste (per thread item) | Configurator | 20% (warn outside 5 to 30%) | 【M】 Dec 14; per item 【M】 Dec 17 |
 | Cone length (per thread item) | Configurator | 5,000 m | Madeira Polyneon 40 data sheet; per item 【M】 Dec 17 |
@@ -166,14 +167,17 @@ result names the inputs that used one (*Filled with defaults*), on screen and in
 - **Cost:** thread cost per piece and per order, PowerUser and Admin only.
 - Each result is saved add-only with its inputs, the settings version, one-run changes, who and when.
 - **Exports:** CSV, XLSX, PDF and the JSON hand-off file, each a copy of a saved result. The PDF is a report: the
-  answer, the materials, the defaults used, the math, then every table. The XLSX opens on a Summary and a Math sheet
-  whose cells are live formulas on named cells (code-style names such as `pieces_week`), then the result tables.
+  cover with the four answers (capacity, cycle time, materials, cost for PowerUser and Admin), each linking to its
+  section; each section stands alone with the question it answers, the conditions it used (defaults and estimates
+  marked), the answer, a chart and its math; the full tables close it. The XLSX has the same sections, a sheet each,
+  with live formulas on named cells (code-style names such as `pieces_week`) that start from an Inputs sheet, then the
+  result tables.
 
 ## Approaches considered
 
 - **Calculate in the browser only.** Right when there is nothing to save and no roles; it cannot keep add-only results
   or hide costs from a Creator, so it does not fit here.
-- **A local backend with one SQLite file (chosen).** 【M】 The calculators are the Local kind (conventions note v1.1,
+- **A local backend with one SQLite file (chosen).** 【M】 The calculators are the Local kind (conventions note v1.3,
   section 4): the backend computes, saves and exports, so the screen and every export come from one calculation.
 - **One shared backend for all four calculators.** Right once the calculators connect to a core app; 【M】 held until
   each app is defined (conventions note, section 1).
@@ -248,7 +252,7 @@ Nothing leaves the machine, as far as the backend's code paths (`backend/app/`) 
 
 ## Stack and deployment
 
-Follows Calculator conventions note v1.1. Its public copy is `docs/CONVENTIONS.md` (D4).
+Follows Calculator conventions note v1.3. Its public copy is `docs/CONVENTIONS.md` (D4).
 
 Delivery rung: 1 user space, no admin (Python and Node run as the user).
 Licence: MIT (the owner's choice, 2026-12-17); see LICENSE.

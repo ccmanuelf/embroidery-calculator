@@ -28,7 +28,7 @@ See the math opens the math behind every number. Each result is a named formula 
 
 The Heads compared table shows the same order on 1 head and up: minutes per piece, pieces per hour and per week, and the machine hours and weeks the order takes. It stops at the picked machine's own heads, so its last row is the result above; type a number from 1 to 24 in Heads compared, up to, to see more or fewer rows.
 
-The bobbin cross-check shows how many stitches one bobbin lasts. When the bobbin change event is on, machine time counts one change each time a bobbin runs out, so both numbers are the same. Warnings sit under the math, each naming its row.
+The bobbin cross-check shows how many stitches one bobbin lasts. When the bobbin change event is on, machine time counts one change each time a bobbin runs out, so both numbers are the same. If you know how long your bobbins last, type it in Stitches one bobbin lasts: machine time then uses your number, and the result marks it as typed. Warnings sit under the math, each naming its row.
 
 ```example
 Order quantity (pieces): 1500
@@ -94,7 +94,7 @@ A result keeps the settings and lists it was run with. Changing a setting later 
 
 ## Exports and the hand-off file
 
-Each saved result exports as PDF, XLSX or CSV, in English or Spanish, in the units the page shows. The PDF is a report: the answer, what to buy, the math behind every number, the heads compared, the defaults it used and the settings used. The XLSX holds the same report, and its Math sheet carries live formulas on named cells, so changing an input there recalculates the rest. Cost rows appear only for PowerUser and Admin.
+Each saved result exports as PDF, XLSX or CSV, in English or Spanish, in the units the page shows. The PDF is a report. Its cover gives the four answers in one line each, Capacity, Cycle time, Materials and Cost, each linking to its section. Each section stands on its own, so it can be printed or sent by itself: the question it answers, the conditions it used (with the defaults and estimates marked), the answer, a chart and the math behind it. The full tables come last. The XLSX has the same sections, one sheet each, with live formulas on named cells; the Inputs sheet holds the values they start from, so changing one there recalculates every section. Cost rows appear only for PowerUser and Admin.
 
 The hand-off file is a JSON file for another app, such as a planning or costing app. Pick BOM usage or Capacity planning as its purpose. It carries the order, the quantities in fixed units (pounds, cones, bobbins, sheets and machine minutes) and the settings version, and never a rate or a cost. The file format is documented in the repository's README.
 

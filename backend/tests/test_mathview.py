@@ -21,6 +21,7 @@ CASES = {
     "roll with topping": ({"topping": True}, {"stabilizer_supply": "roll", "topping_supply": "roll"}),
     "basis weight": ({"topping": True}, {"stabilizer_basis_weight": 1.5, "topping_basis_weight": 0.8}),
     "every optional event": ({}, {"bobbin_change_on": True, "thread_break_on": True, "cone_change_on": True}),
+    "typed bobbin life": ({"bobbin_stitches": 25000}, {"bobbin_change_on": True}),
     "optional events, per color": ({"stitches_per_color": PER_COLOR},
                                    {"bobbin_change_on": True, "cone_change_on": True}),
     "two-layer rule": ({"stitches": 12000}, {"two_layer_rule": True}),

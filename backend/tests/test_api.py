@@ -242,7 +242,8 @@ def test_every_export_is_a_copy_of_the_saved_result(solo):
     assert any(r[1] == "Cones to buy" and r[3] == "22" for r in rows if len(r) > 3)
     assert any(r[1] == "Needle thread cost on cones to buy" and r[3] == "220.00" for r in rows if len(r) > 3)
     book = load_workbook(io.BytesIO(solo.get(f"{base}/xlsx").content))
-    assert book.sheetnames == ["Summary", "Math", "Result", "Heads compared", "Settings used", "Warnings"]
+    assert book.sheetnames == ["Summary", "Capacity", "Cycle time", "Materials", "Cost", "Inputs", "Result",
+                               "Heads compared", "Settings used", "Warnings"]
     pdf = solo.get(f"{base}/pdf")
     assert pdf.headers["content-type"] == "application/pdf"
     assert "Cones to buy" in pdf_text(pdf.content).splitlines()
@@ -332,7 +333,7 @@ def test_the_hand_off_file_carries_quantities_and_minutes_never_a_rate_or_cost(s
         r = solo.get(f"/api/results/{view['id']}/export/json?purpose={purpose}")
         body = r.json()
         assert body["format_version"] == 1
-        assert body["conventions_version"] == "1.1"
+        assert body["conventions_version"] == "1.3"
         assert body["calculator"] == "embroidery-calculator"
         assert body["purpose"] == purpose
         assert body["order"] == {"name": "Example order 1", "quantity": 1500, "unit": "pieces"}

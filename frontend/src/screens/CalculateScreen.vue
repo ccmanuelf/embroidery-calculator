@@ -26,7 +26,7 @@ import ResultDetails from '@/components/embroidery/ResultDetails.vue'
 import { api } from '@/api'
 import { useGuide } from '@/composables/useGuide'
 import { useUndoNote } from '@/composables/useUndoNote'
-import { blankInputs, hasRequired, payload, requiredFields, sampleInputs } from '@/lib/embroidery'
+import { blankInputs, hasRequired, numberFormat, payload, requiredFields, sampleInputs } from '@/lib/embroidery'
 import { isRowPaste, readRows } from '@/lib/paste'
 import { atLeast, errorText, fieldName, store } from '@/store'
 
@@ -305,13 +305,18 @@ const machineOptions = computed(() => withDefault(lists.value.machines.map(row =
 const bobbinOptions = computed(() => withDefault(lists.value.bobbins.map(row => ({ value: row.id, label: row.name }))))
 const machineHeads = computed(() => (lists.value.machines.find(row => row.id === job.machine_id) ?? lists.value.machines[0])?.heads)
 
+const bobbinLife = computed<number | null>(() => view.value?.output?.cross_check?.bobbin_lasts_stitches ?? null)
 const optional = computed(() => [
   { key: 'trims', label: t('job.trims'), placeholder: '0' },
   { key: 'logos', label: t('job.logos'), placeholder: '1' },
   { key: 'pieces_per_hoop', label: t('job.piecesPerHoop'), placeholder: '1' },
   { key: 'layers', label: t('job.layers'), placeholder: '1' },
   { key: 'compare_heads', label: t('job.compareHeads'), placeholder: String(machineHeads.value ?? '') },
-] as { key: keyof Inputs, label: string, placeholder: string }[])
+  // A typed bobbin life replaces the calculated one for bobbin change time, and the result marks it as typed.
+  { key: 'bobbin_stitches', label: t('job.bobbinStitches'), hint: bobbinLife.value === null
+    ? t('job.bobbinCalculatedPlain')
+    : t('job.bobbinCalculated', { value: numberFormat(locale.value)(bobbinLife.value, 0) }) },
+] as { key: keyof Inputs, label: string, placeholder?: string, hint?: string }[])
 
 const settingOptions = computed(() => Object.keys(store.settings!.settings)
   .filter(key => !(key in oneRun))
@@ -413,7 +418,7 @@ const oneRunNames = computed(() => Object.keys(view.value?.one_run_changes ?? {}
                 :id="`job-${o.key}`"
                 :value="job[o.key]"
                 inputmode="numeric"
-                :placeholder="t('job.defaultIs', { value: o.placeholder })"
+                :placeholder="o.hint ?? t('job.defaultIs', { value: o.placeholder })"
                 @input="setField(o.key, ($event.target as HTMLInputElement).value)"
               >
             </div>

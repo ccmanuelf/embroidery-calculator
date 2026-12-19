@@ -351,8 +351,16 @@ def calculate(inputs: dict, settings: dict, lists: dict) -> dict:
     optional = []
     # A bobbin is changed when it runs out: the stitches one bobbin lasts, never a separate setting (owner, D3).
     bobbin_life = bobbin["length_m"] / tm.with_waste(bobbin_mm / 1000, bobbin_waste)
+    # A person who knows how long their bobbins last can type it; time then uses the typed value, marked as typed
+    # (settled list 12).
+    if inputs.get("bobbin_stitches") in (None, ""):
+        bobbin_typed = None
+        bobbin_used = bobbin_life
+    else:
+        bobbin_typed = _require_int(inputs, "bobbin_stitches", 1)
+        bobbin_used = bobbin_typed
     if settings.get("bobbin_change_on"):
-        n = stitches / bobbin_life
+        n = stitches / bobbin_used
         optional.append({"event": "bobbin_change", "per_cycle": n, "seconds": n * _setting(settings, "bobbin_change_s")})
     if settings.get("thread_break_on"):
         n = stitches / _setting(settings, "thread_break_every_st")
@@ -425,7 +433,8 @@ def calculate(inputs: dict, settings: dict, lists: dict) -> dict:
     # Cross-check between settings (SPEC 4)
     cross_check = {
         "bobbin_lasts_stitches": bobbin_life,
-        "bobbin_change_every_st": bobbin_life,
+        "bobbin_change_every_st": bobbin_used,
+        "bobbin_change_source": "typed" if bobbin_typed is not None else "calculated",
     }
 
     return {
@@ -434,6 +443,7 @@ def calculate(inputs: dict, settings: dict, lists: dict) -> dict:
             "pieces_per_hoop": per_hoop, "quantity": quantity, "layers": layers,
             "hoop_id": hoop["id"], "thread_item_id": thread_item["id"], "machine_id": machine["id"],
             "bobbin_id": bobbin["id"], "topping": topping_on, "compare_heads": compare_heads,
+            "bobbin_stitches": bobbin_typed,
             "stitches_per_color": [{"stitches": s, "thread_item_id": it["id"]} for it, s in rows] if per_color else [],
         },
         "defaults_used": defaults_used,
