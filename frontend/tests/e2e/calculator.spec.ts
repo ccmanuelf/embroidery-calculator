@@ -50,6 +50,13 @@ test('a job answers while it is typed, names its defaults, and its saved result 
   const href = await page.getByTestId('exports').getByRole('link', { name: 'CSV' }).getAttribute('href')
   const csv = await (await page.request.get(href!)).text()
   expect(csv).toMatch(/Cones to buy,[^\n]*,22,/)
+  // Once saved, the button says so and waits for a change, and the hint no longer asks to save
+  await expect(page.getByTestId('save')).toBeDisabled()
+  await expect(page.getByTestId('save')).toHaveText('Saved')
+  await expect(page.getByTestId('guide-hint')).toContainText('Saved as E2E order')
+  await page.getByLabel('Result name (optional)').fill('E2E order 2')
+  await expect(page.getByTestId('save')).toBeEnabled()
+  await expect(page.getByTestId('save')).toHaveText('Save result')
 
   await page.getByRole('tab', { name: 'Saved results' }).click()
   await page.getByRole('tabpanel').locator('.ag-row', { hasText: 'E2E order' }).click()

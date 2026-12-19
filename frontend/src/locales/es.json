@@ -124,6 +124,7 @@
     "oneRunValue": "Valor para este cálculo",
     "oneRunAdd": "Agregar",
     "oneRunRemove": "Quitar {name}",
+    "savedButton": "Guardado",
     "run": "Guardar resultado",
     "saved": "Guardado como {name}",
     "legend": "Los campos con * son necesarios. Deja el resto vacío para usar los valores predeterminados; el resultado los nombra.",
@@ -328,6 +329,7 @@
     "colors": "Sigue: cuántos colores tiene el diseño.",
     "quantity": "Sigue: cuántas piezas tiene la orden.",
     "fix": "Corrige el valor que indica el mensaje y la respuesta regresa.",
+    "saved": "Guardado como {name}. Cambia cualquier campo para calcular una respuesta nueva; el resultado guardado no cambia.",
     "done": "La respuesta está lista. Cambia cualquier campo opcional, o presiona Guardar resultado para conservarla."
   }
 }

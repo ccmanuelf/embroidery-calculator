@@ -73,8 +73,10 @@ const cost = computed(() => (props.view?.shows_costs ? props.view.output.cost : 
 .hic { display: inline-flex; align-items: center; gap: 8px; }
 .hic :deep(svg), .k :deep(svg) { color: var(--subtle-foreground); }
 .muted { color: var(--muted-foreground); font-size: 14px; }
-.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1px; background: var(--border); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
-.tile { background: var(--card); padding: 14px 16px; }
+/* Lines between tiles come from each tile, not from the grid's background, so a row with fewer tiles leaves no grey
+   cell behind; the container clips the lines on the outer edge. */
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.tile { background: var(--card); padding: 14px 16px; box-shadow: 1px 0 0 var(--border), 0 1px 0 var(--border); }
 .k { display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--muted-foreground); font-weight: 500; }
 .v { font: 700 26px/1.15 var(--font-display); letter-spacing: -0.02em; margin-top: 4px; }
 .d { font-size: 13px; color: var(--muted-foreground); margin-top: 2px; }

@@ -189,7 +189,7 @@ def test_the_heads_table_follows_the_machine_or_the_persons_pick_and_is_saved_wi
     assert [r[0] for r in out[start:start + 4]] == ["1", "2", "3", "4"]
     assert out[start + 4] == []
     sheet = load_workbook(io.BytesIO(solo.get(f"/api/results/{view['id']}/export/xlsx").content))["Heads compared"]
-    assert [c.value for c in sheet["A"]] == ["Heads", "1", "2", "3", "4"]
+    assert [c.value for c in sheet["A"]] == ["Heads", 1, 2, 3, 4]
     # the pick comes back for the next job as typed
     assert solo.get("/api/last-inputs").json()["inputs"]["compare_heads"] == "4"
     # 25 is refused

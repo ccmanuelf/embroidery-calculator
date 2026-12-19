@@ -124,3 +124,71 @@ def test_a_spreadsheet_program_lands_on_the_same_numbers_as_the_page(app, tmp_pa
                 checked += 1
     assert checked > 30
     assert book["Summary"]["B7"].value == pytest.approx(view["output"]["capacity"]["pieces_per_week"], abs=0.05)
+
+
+def test_the_xlsx_tables_hold_numbers_as_numbers_with_the_pages_decimals(saved):
+    c, view = saved
+    book = load_workbook(io.BytesIO(c.get(f"/api/results/{view['id']}/export/xlsx?lang=en&units=us").content))
+    import re
+    looks_numeric = re.compile(r"^-?[\d,]+(\.\d+)?$")
+    for title in ("Result", "Heads compared", "Settings used"):
+        texts = [cell.value for row in book[title].iter_rows(min_row=2) for cell in row
+                 if isinstance(cell.value, str) and looks_numeric.match(cell.value)]
+        assert texts == [], title
+    rows = {r[1].value: r for r in book["Result"].iter_rows(min_row=2)}
+    length = rows["Needle thread: Thread item 1 (Color 1, tex 27), length"][3]
+    assert isinstance(length.value, float) and length.number_format == "#,##0.00"
+
+
+def test_the_xlsx_words_and_chart_data_are_formulas_on_the_named_cells(saved):
+    c, view = saved
+    book = load_workbook(io.BytesIO(c.get(f"/api/results/{view['id']}/export/xlsx?lang=en&units=us").content))
+    summary, capacity, cycle = book["Summary"], book["Capacity"], book["Cycle time"]
+    # Each answer's detail line on the summary, each condition and each answer sentence follow the inputs.
+    assert all(str(summary.cell(r, 4).value).startswith("=") for r in range(7, 11))
+    assert capacity["C7"].value == '=FIXED(quantity,0)&" pieces"'
+    assert all(str(capacity.cell(r, 3).value).startswith("=") for r in range(7, 14))
+    sentences = [cycle.cell(r, 2).value for r in range(1, cycle.max_row + 1)]
+    assert '="Sewing "&FIXED(sew_min,2)&" min · stops "&FIXED(cycle_min-sew_min,2)&" min"' in sentences
+    chart = [capacity.cell(r, 4).value for r in range(1, capacity.max_row + 1)
+             if str(capacity.cell(r, 4).value).startswith("=ROUND(ROUND(60/")]
+    assert len(chart) == len(view["output"]["head_comparison"])
+
+
+@pytest.mark.skipif(shutil.which("soffice") is None, reason="LibreOffice is not installed here")
+def test_a_changed_input_rewrites_the_xlsx_words_and_chart_as_a_fresh_run_would(app, tmp_path):
+    """Change the stitches on the Inputs sheet, recalculate, and every sentence, condition and chart bar matches the
+    workbook of a run made with those stitches from the start."""
+    c = local(app)
+
+    def export(inputs, name):
+        view = c.post("/api/calculate", json={"name": "Sample order", "inputs": inputs}).json()
+        path = tmp_path / f"{name}.xlsx"
+        path.write_bytes(c.get(f"/api/results/{view['id']}/export/xlsx?lang=en&units=us").content)
+        return path
+
+    edited = export(SAMPLE, "edited")
+    book = load_workbook(edited)
+    inputs = book["Inputs"]
+    row = next(r for r in range(1, inputs.max_row + 1) if inputs.cell(r, 3).value == "stitches")
+    inputs.cell(row, 4).value = 9000
+    book.save(edited)
+    fresh = export({**SAMPLE, "stitches": "9000"}, "fresh")
+    out = tmp_path / "out"
+    for path in (edited, fresh):
+        subprocess.run(["soffice", "--headless", "--calc", "--convert-to", "xlsx", "--outdir", str(out), str(path)],
+                       check=True, capture_output=True, timeout=180)
+    a = load_workbook(out / "edited.xlsx", data_only=True)
+    b = load_workbook(out / "fresh.xlsx", data_only=True)
+    compared = 0
+    for title in ("Summary", "Capacity", "Cycle time", "Materials", "Cost"):
+        for r in range(4, b[title].max_row + 1):
+            for col in range(2, 6):  # B to E: values, conditions, sentences, chart data; F and G are the formula text
+                want, got = b[title].cell(r, col).value, a[title].cell(r, col).value
+                if isinstance(want, float):
+                    assert got == pytest.approx(want, abs=1e-9), (title, r, col)
+                else:
+                    assert got == want, (title, r, col)
+                compared += want is not None
+    assert compared > 100
+    assert a["Cycle time"]["C7"].value == "9,000"

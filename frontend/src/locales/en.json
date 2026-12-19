@@ -124,6 +124,7 @@
     "oneRunValue": "Value for this run",
     "oneRunAdd": "Add",
     "oneRunRemove": "Remove {name}",
+    "savedButton": "Saved",
     "run": "Save result",
     "saved": "Saved as {name}",
     "legend": "Fields with * are needed. Leave the rest empty to use the defaults; the result names them.",
@@ -328,6 +329,7 @@
     "colors": "Next: how many colors the design has.",
     "quantity": "Next: how many pieces the order has.",
     "fix": "Fix the value the message names, and the answer comes back.",
+    "saved": "Saved as {name}. Change any field to work out a new answer; the saved result stays as it is.",
     "done": "The answer is ready. Change any optional field, or press Save result to keep it."
   }
 }

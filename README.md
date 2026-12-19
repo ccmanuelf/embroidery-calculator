@@ -96,7 +96,8 @@ fields follow the Calculator conventions note v1.3 (`docs/CONVENTIONS.md`), sect
 The PDF is a report. Its cover gives the four answers (capacity, cycle time, materials and, for PowerUser and Admin,
 cost), each linking to its section; each section stands alone with its question, conditions, answer, a chart and its
 math; the full tables come last. The XLSX has the same sections, one sheet each, with live formulas on named cells
-that start from an *Inputs* sheet, so changing an input there recalculates every section. The PDF's layout lives in
+that start from an *Inputs* sheet, so changing an input there recalculates every section: the numbers, the conditions,
+the answer sentences and the chart data. The PDF's layout lives in
 `backend/app/report_kit.py`, which knows nothing about embroidery, so another calculator can reuse it.
 
 ## The shared thread math

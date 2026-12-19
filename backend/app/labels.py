@@ -256,6 +256,7 @@ SECTIONS = {
                       "chart and the math behind it, so any one can be printed or sent by itself. The full tables are "
                       "at the end.",
         "meta": "Run by {by} on {at} · settings version {version} · {units}",
+        "meta_solo": "Run on this computer on {at} · settings version {version} · {units}",
         "units_us": "yards and inches", "units_metric": "metric",
         "capacity": "Capacity", "cycle": "Cycle time", "materials": "Materials", "cost": "Cost",
         "q_capacity": "How many pieces a week can {machine} make of this design, and how long does the {quantity}-piece "
@@ -316,6 +317,7 @@ SECTIONS = {
                       "respuesta, una gráfica y el cálculo detrás, así que cualquiera puede imprimirse o enviarse por "
                       "separado. Las tablas completas van al final.",
         "meta": "Corrido por {by} el {at} · versión de configuración {version} · {units}",
+        "meta_solo": "Corrido en esta computadora el {at} · versión de configuración {version} · {units}",
         "units_us": "yardas y pulgadas", "units_metric": "métrico",
         "capacity": "Capacidad", "cycle": "Tiempo de ciclo", "materials": "Materiales", "cost": "Costo",
         "q_capacity": "¿Cuántas piezas a la semana puede hacer {machine} de este diseño, y cuánto tarda la orden de "

@@ -102,6 +102,10 @@ watch([job, colorRows, oneRun, locale, () => store.units], () => {
   timer = setTimeout(refresh, 250)
 }, { deep: true })
 onBeforeUnmount(() => clearTimeout(timer))
+// A new name makes a new result to save, so Save comes back for it too.
+watch(name, () => {
+  savedId.value = null
+})
 
 async function refresh() {
   const mine = ++asked
@@ -121,7 +125,7 @@ async function refresh() {
 }
 
 async function save() {
-  if (!hasRequired(job))
+  if (!hasRequired(job) || savedId.value !== null)
     return
   saving.value = true
   try {
@@ -146,7 +150,9 @@ const hint = computed(() => {
     return t('guideHint.sample')
   if (nextField.value)
     return t(`guideHint.${nextField.value}`)
-  return problem.value ? t('guideHint.fix') : t('guideHint.done')
+  if (problem.value)
+    return t('guideHint.fix')
+  return savedId.value !== null ? t('guideHint.saved', { name: view.value?.name ?? '' }) : t('guideHint.done')
 })
 const isNext = (key: string) => guide.isOn.value && !sample.value && nextField.value === key
 const describedBy = (key: string) => (isNext(key) ? 'job-guide' : undefined)
@@ -379,8 +385,8 @@ const oneRunNames = computed(() => Object.keys(view.value?.one_run_changes ?? {}
           </template>
           <p v-if="oneRunNames" class="chip info">{{ t('result.oneRunNote', { names: oneRunNames }) }}</p>
           <template #actions>
-            <button v-if="view" type="button" class="obtn" :disabled="saving" data-testid="save" @click="save">
-              <IconDeviceFloppy class="ic" aria-hidden="true" />{{ t('job.run') }}
+            <button v-if="view" type="button" class="obtn" :disabled="saving || savedId !== null" data-testid="save" @click="save">
+              <IconDeviceFloppy class="ic" aria-hidden="true" />{{ savedId !== null ? t('job.savedButton') : t('job.run') }}
             </button>
           </template>
         </EmbroideryAnswer>

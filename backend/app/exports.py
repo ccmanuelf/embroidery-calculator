@@ -10,6 +10,7 @@ from __future__ import annotations
 import csv
 import io
 import json
+import re
 from datetime import datetime
 from decimal import ROUND_HALF_UP, Decimal
 
@@ -19,6 +20,7 @@ from openpyxl.styles import Font
 from pathlib import Path
 
 from app import __version__, mathview, report_kit
+from app.auth import SOLO_USER
 from app.defaults import cost_settings
 from app.labels import REPORT, SECTIONS, SETTINGS, SOURCES, WORDS, warning_text
 
@@ -283,11 +285,17 @@ def report(view: dict, lang: str, units: str) -> dict:
     }
     n, b = out["needle"], out["bobbin"]
     length, lu = u.length(n["per_order_m"], 1)
+    # The same details as XLSX formulas: a length in yards is the metres cell over metres per yard.
+    in_units = (lambda code: code) if u.metric else (lambda code: f"{code}/{M_PER_YD!r}")
+    live = report_kit.live
     materials = [
         {"label": r["cones"], "code": "cones_up", "exact_code": "cones_exact", "to_buy": n["cones_up"],
-         "exact": _num(n["cones_exact"], 2), "detail": f'{_num(n["per_order_lb"], 2)} lb · {length} {lu}'},
+         "exact": _num(n["cones_exact"], 2), "detail": f'{_num(n["per_order_lb"], 2)} lb · {length} {lu}',
+         "live": live("{lb} lb · {length} " + lu, lb=("needle_lb_order", 2),
+                      length=(in_units("needle_m_order"), 1))},
         {"label": r["bobbins"], "code": "bobbins_up", "exact_code": "bobbins_exact", "to_buy": b["per_order_each_up"],
-         "exact": _num(b["per_order_each_exact"], 2), "detail": f'{_num(b["per_order_lb"], 2)} lb'},
+         "exact": _num(b["per_order_each_exact"], 2), "detail": f'{_num(b["per_order_lb"], 2)} lb',
+         "live": live("{lb} lb", lb=("bobbin_lb_order", 2))},
     ]
     for key in ("backing", "topping"):
         s = out.get(key)
@@ -300,7 +308,8 @@ def report(view: dict, lang: str, units: str) -> dict:
         else:
             rl, ru = u.length(s["roll_length_per_order_m"], 1)
             materials.append({"label": r[f"{key}_rolls"], "code": "rolls_up" + cs, "exact_code": "rolls_exact" + cs,
-                              "to_buy": s["rolls_up"], "exact": _num(s["rolls_exact"], 2), "detail": f"{rl} {ru}"})
+                              "to_buy": s["rolls_up"], "exact": _num(s["rolls_exact"], 2), "detail": f"{rl} {ru}",
+                              "live": live("{v} " + ru, v=(in_units("roll_m_order" + cs), 1))})
     if view["shows_costs"] and "cost" in out:
         materials.append({"label": r["thread_cost"], "code": "cost_order_up", "exact_code": "cost_order",
                           "to_buy": _num(out["cost"]["thread_per_order_up"], 2),
@@ -398,6 +407,7 @@ def to_xlsx(view: dict, lang: str, units: str) -> bytes:
 
     # Every formula gets a name before any sheet is written, since a section can use a result from a later sheet.
     names.update({code: code for code in math_codes(math)})
+    known = set(names)  # the cells a sentence's formula may read
 
     # One sheet per section, in the PDF's order.
     answer_code = {"capacity": "pieces_week", "cycle": "cycle_min", "materials": "cones_up", "cost": "cost_order_up"}
@@ -422,7 +432,7 @@ def to_xlsx(view: dict, lang: str, units: str) -> bytes:
         for cond in section.conditions:
             row += 1
             ws.cell(row, 2, cond.label).font = body
-            ws.cell(row, 3, _cell(cond.value)).font = strong
+            ws.cell(row, 3, K.live_formula(cond.live, known) or _cell(cond.value)).font = strong
             tag = ws.cell(row, 5, ", ".join(cond.tags))
             tag.font = Font(name=sans, size=10, color=K.WARN if cond.warn else K.MUTED)
             if cond.warn:
@@ -444,7 +454,9 @@ def to_xlsx(view: dict, lang: str, units: str) -> bytes:
             ws.cell(row + 1, 3, a.unit).font = Font(name=display, bold=True, size=12, color=K.MUTED)
             ws.row_dimensions[row + 1].height = 30
             for k, text in enumerate(a.lines):
-                ws.cell(row + 2 + k, 2, _cell(text)).font = Font(name=sans, bold=k == 0, size=10.5, color=K.MUTED)
+                live_ = a.live_lines[k] if k < len(a.live_lines) else None
+                ws.cell(row + 2 + k, 2, K.live_formula(live_, known) or _cell(text)).font = Font(
+                    name=sans, bold=k == 0, size=10.5, color=K.MUTED)
             row += 3 + len(a.lines)
         if section.key == "materials":
             header_row(ws, row, ["", r["to_buy"], r["exact"], r["detail"]], start=2)
@@ -455,7 +467,7 @@ def to_xlsx(view: dict, lang: str, units: str) -> bytes:
                 ws.cell(row, 2, mat["label"]).font = body
                 ws.cell(row, 3, f'={mat["code"]}' if mat["code"] in math_codes(math) else mat["to_buy"]).font = strong
                 ws.cell(row, 4, f'={mat["exact_code"]}' if mat["exact_code"] in math_codes(math) else mat["exact"]).font = body
-                ws.cell(row, 5, _cell(mat["detail"])).font = muted
+                ws.cell(row, 5, K.live_formula(mat.get("live"), known) or _cell(mat["detail"])).font = muted
             row += 2
         # The chart, drawn by the spreadsheet program from cells on this sheet.
         chart = None
@@ -467,7 +479,11 @@ def to_xlsx(view: dict, lang: str, units: str) -> bytes:
             for item in view["output"]["head_comparison"]:
                 row += 1
                 ws.cell(row, 2, item["heads"]).font = body
-                cell = ws.cell(row, 4, round(item["pieces_per_week"], 1))
+                # The same steps as the math (minutes per piece, pieces an hour, pieces a week), rounded alike.
+                formula = (f"=ROUND(ROUND(60/ROUND((cycle_min*logos)/(B{row}*per_hoop),8),4)*hours_week,1)"
+                           if {"cycle_min", "logos", "per_hoop", "hours_week"} <= known
+                           else round(item["pieces_per_week"], 1))
+                cell = ws.cell(row, 4, formula)
                 cell.font, cell.number_format = body, "#,##0.0"
             chart = BarChart()
             chart.add_data(Reference(ws, min_col=4, min_row=first - 1, max_row=row), titles_from_data=True)
@@ -555,7 +571,7 @@ def to_xlsx(view: dict, lang: str, units: str) -> bytes:
         value.font = Font(name=display, bold=True, size=16, color=K.INK)
         value.number_format = NUMBER_FORMAT[cover.section]
         ws.cell(row, 3, cover.unit).font = muted
-        ws.cell(row, 4, _cell(cover.detail)).font = muted
+        ws.cell(row, 4, K.live_formula(cover.live_detail, known) or _cell(cover.detail)).font = muted
         target = sheets[cover.section]
         link = ws.cell(row, 5, x["section_n"].format(n=keys.index(cover.section) + 1, sheet=target.title))
         link.hyperlink = Hyperlink(ref=link.coordinate, location=f"'{target.title}'!A1")
@@ -581,15 +597,15 @@ def to_xlsx(view: dict, lang: str, units: str) -> bytes:
     rt = wb.create_sheet(w["result"][:31])
     header_row(rt, 1, [w["section"], w["item"], w["per_piece"], w["per_order"], w["unit"]])
     for row_ in table_rows(view, lang, units):
-        rt.append(_safe(row_))
+        _append_numbers(rt, row_)
     hc = wb.create_sheet(w["head_comparison"][:31])
     header_row(hc, 1, head_columns(lang))
     for row_ in head_rows(view, lang):
-        hc.append(row_)
+        _append_numbers(hc, row_)
     st = wb.create_sheet(w["settings"][:31])
     header_row(st, 1, [w["setting"], w["value"], w["unit"], w["source"], w["flags"]])
     for row_ in settings_rows(view, lang):
-        st.append(_safe(row_))
+        _append_numbers(st, row_)
     wn = wb.create_sheet(w["warnings"][:31])
     header_row(wn, 1, [w["row"], w["message"]])
     for row_ in warning_rows(view, lang) or [[w["none"], ""]]:
@@ -603,6 +619,22 @@ def to_xlsx(view: dict, lang: str, units: str) -> bytes:
     buf = io.BytesIO()
     wb.save(buf)
     return buf.getvalue()
+
+
+_NUMBER_TEXT = re.compile(r"^-?\d{1,3}(,\d{3})*(\.\d+)?$|^-?\d+(\.\d+)?$")
+
+
+def _append_numbers(ws, row: list):
+    """Append a table row with its numbers stored as numbers, keeping the decimals and thousands separator the page
+    shows as the cell's number format; text stays text (and text that looks like a formula stays harmless)."""
+    ws.append(_safe(row))
+    for cell in ws[ws.max_row]:
+        text = cell.value
+        if isinstance(text, str) and _NUMBER_TEXT.match(text):
+            places = len(text.split(".")[1]) if "." in text else 0
+            grouping = "#,##0" if "," in text else "0"
+            cell.value = float(text.replace(",", ""))
+            cell.number_format = grouping + ("." + "0" * places if places else "")
 
 
 NUMBER_FORMAT = {"capacity": "#,##0.0", "cycle": "#,##0.00", "materials": "#,##0", "cost": "#,##0.00"}
@@ -637,14 +669,22 @@ def pdf_report(view: dict, lang: str, units: str) -> report_kit.Report:
     def head_word(count) -> str:
         return x["head"] if count == 1 else x["heads"]
 
-    def inp(label: str, name: str, value: str) -> K.Condition:
-        return K.Condition(label, value, [x["default"]] if name in defaults else [])
+    # The XLSX writes each sentence as a formula on the workbook's named cells, so a changed input changes the words
+    # too; L builds those, and a name the workbook lacks falls back to the typed words.
+    L = K.live
 
-    def setting(name: str, value: str | None = None) -> K.Condition:
+    def head_words(code: str) -> tuple[str, None]:
+        return (f'IF({code}=1,"{x["head"]}","{x["heads"]}")', None)
+
+    def inp(label: str, name: str, value: str, live: K.Live | None = None) -> K.Condition:
+        return K.Condition(label, value, [x["default"]] if name in defaults else [], live=live)
+
+    def setting(name: str, value: str | None = None, code: str | None = None) -> K.Condition:
         row = settings.get(name)
         label = SETTINGS[lang].get(name, name)
         if row is None:
             return K.Condition(label, value or "")
+        live_ = L("{v} " + row["unit"] if row["unit"] else "{v}", v=(code, None)) if code else None
         v = row["value"]
         if value is None:
             if isinstance(v, bool):
@@ -660,11 +700,22 @@ def pdf_report(view: dict, lang: str, units: str) -> report_kit.Report:
             tags.append(x["changed"])
         if row["estimated"]:
             tags.append(x["estimate"])
-        return K.Condition(label, value, tags, warn=bool(row["estimated"]))
+        return K.Condition(label, value, tags, warn=bool(row["estimated"]), live=live_)
 
     machine = named("machines", used["machine_id"])
     hours_tag = x["legal"].format(year=c["plan_year"]) if c["hours_source"] == "legal_max" else x["entered"]
     quantity = _num(used["quantity"], 0)
+    quantity_condition = inp(x["c_quantity"], "quantity", x["pieces"].format(v=quantity),
+                             L(x["pieces"], v=("quantity", 0)))
+    machine_condition = inp(x["c_machine"], "machine_id", f'{m["name"]}, {m["heads"]} {head_word(m["heads"])}',
+                            L("{name}, {heads} {words}", name=m["name"], heads=("heads", None),
+                              words=head_words("heads")))
+    speed_condition = K.Condition(x["c_speed"], x["spm"].format(v=_num(m["speed_spm"], 0)),
+                                  live=L(x["spm"], v=("speed", 0)))
+    per_hoop_condition = inp(x["c_per_hoop"], "pieces_per_hoop", str(used["pieces_per_hoop"]),
+                             L("{v}", v=("per_hoop", None)))
+    logos_condition = inp(x["c_logos"], "logos", str(used["logos"]), L("{v}", v=("logos", None)))
+    stitches_condition = inp(x["c_stitches"], "stitches", _num(used["stitches"], 0), L("{v}", v=("stitches", 0)))
 
     # 1. Capacity
     heads_rows = out["head_comparison"]
@@ -672,18 +723,25 @@ def pdf_report(view: dict, lang: str, units: str) -> report_kit.Report:
     capacity = K.Section(
         "capacity", "gauge", x["capacity"],
         x["q_capacity"].format(machine=m["name"], quantity=quantity),
-        [inp(x["c_quantity"], "quantity", x["pieces"].format(v=quantity)),
-         inp(x["c_machine"], "machine_id", f'{m["name"]}, {m["heads"]} {head_word(m["heads"])}'),
-         K.Condition(x["c_speed"], x["spm"].format(v=_num(m["speed_spm"], 0))),
-         K.Condition(x["c_hours"], f'{c["machine_hours_per_week"]:g} h', [hours_tag]),
-         inp(x["c_per_hoop"], "pieces_per_hoop", str(used["pieces_per_hoop"])),
-         inp(x["c_logos"], "logos", str(used["logos"])),
-         inp(x["c_compare"], "compare_heads", str(used["compare_heads"]))],
+        [quantity_condition,
+         machine_condition,
+         speed_condition,
+         K.Condition(x["c_hours"], f'{c["machine_hours_per_week"]:g} h', [hours_tag],
+                     live=L("{v} h", v=("hours_week", None))),
+         per_hoop_condition,
+         logos_condition,
+         inp(x["c_compare"], "compare_heads", str(used["compare_heads"]), L("{v}", v=("row_heads", None)))],
         answer=K.Answer(r["answer_label"], _num(c["pieces_per_week"], 1), x["pieces_week"],
                         [rep["answer"]["second"], rep["answer"]["week"] +
                          x["week_ticks"].format(hours=_num(m["hours_per_order"], 2),
                                                 week=f'{c["machine_hours_per_week"]:g}')],
-                        ticks=(m["hours_per_order"], c["machine_hours_per_week"])),
+                        ticks=(m["hours_per_order"], c["machine_hours_per_week"]),
+                        live_lines=[
+                            L(r["answer_second"], quantity=("quantity", 0), weeks=("weeks_order", 2),
+                              hours=("hours_order", 2)),
+                            K.Live([(r["answer_week"], {"hours": ("hours_week", 1), "machine": m["name"],
+                                                        "heads": ("heads", None), "head_word": head_words("heads")}),
+                                    (x["week_ticks"], {"hours": ("hours_order", 2), "week": ("hours_week", None)})])]),
         visuals=[K.BarChart(
             x["chart_heads"],
             x["chart_heads_caption"].format(n=len(heads_rows), machine=m["name"], heads=m["heads"]),
@@ -704,27 +762,34 @@ def pdf_report(view: dict, lang: str, units: str) -> report_kit.Report:
     ] + [(x[e["event"]], f'{_num(e["seconds"] / 60, 2)} min') for e in m["optional_events"]]
     events = [x[e["event"]] for e in m["optional_events"]]
     cycle_conditions = [
-        inp(x["c_stitches"], "stitches", _num(used["stitches"], 0)),
-        K.Condition(x["c_speed"], x["spm"].format(v=_num(m["speed_spm"], 0))),
-        inp(x["c_colors"], "colors", str(used["colors"])),
-        inp(x["c_trims"], "trims", str(used["trims"])),
-        setting("color_change_s"), setting("trim_s"), setting("hoop_change_s"),
+        stitches_condition,
+        speed_condition,
+        inp(x["c_colors"], "colors", str(used["colors"]), L("{v}", v=("colors", None))),
+        inp(x["c_trims"], "trims", str(used["trims"]), L("{v}", v=("trims", None))),
+        setting("color_change_s", code="cc_s"), setting("trim_s", code="trim_s"),
+        setting("hoop_change_s", code="hoop_s"),
         K.Condition(x["c_events"], ", ".join(events) if events else x["none"]),
-        inp(x["c_machine"], "machine_id", f'{m["name"]}, {m["heads"]} {head_word(m["heads"])}'),
-        inp(x["c_per_hoop"], "pieces_per_hoop", str(per_hoop)),
+        machine_condition,
+        per_hoop_condition,
     ]
     if m["optional_events"] and any(e["event"] == "bobbin_change" for e in m["optional_events"]):
         cc = out["cross_check"]
         typed = cc.get("bobbin_change_source") == "typed"
         cycle_conditions.append(K.Condition(x["c_bobbin_life"], _num(cc["bobbin_change_every_st"], 0),
-                                            [x["typed"] if typed else x["calculated"]]))
+                                            [x["typed"] if typed else x["calculated"]],
+                                            live=L("{v}", v=("bobbin_typed" if typed else "bobbin_lasts", 0))))
     cycle = K.Section(
         "cycle", "clock", x["cycle"], x["q_cycle"], cycle_conditions,
         answer=K.Answer(x["cycle_label"], _num(m["cycle_min"], 2), x["min_cycle"],
                         [x["cycle_line"].format(per_piece=_num(m["min_per_piece"], 3), pieces=per_hoop,
                                                 piece_word=x["piece"] if per_hoop == 1 else x["pieces_word"],
                                                 heads=m["heads"], head_word=head_word(m["heads"])),
-                         x["cycle_split"].format(sew=_num(m["sew_min"], 2), stops=_num(stops_min, 2))]),
+                         x["cycle_split"].format(sew=_num(m["sew_min"], 2), stops=_num(stops_min, 2))],
+                        live_lines=[
+                            L(x["cycle_line"], per_piece=("min_piece", 3), pieces=("per_hoop", None),
+                              piece_word=(f'IF(per_hoop=1,"{x["piece"]}","{x["pieces_word"]}")', None),
+                              heads=("heads", None), head_word=head_words("heads")),
+                            L(x["cycle_split"], sew=("sew_min", 2), stops=("cycle_min-sew_min", 2))]),
         visuals=[K.Split(x["chart_cycle"], x["chart_cycle_caption"].format(speed=_num(m["speed_spm"], 0)),
                          [(x["sewing"], m["sew_min"], f'{_num(m["sew_min"], 2)} min', K.CHART_1),
                           (x["stops"], stops_min, f'{_num(stops_min, 2)} min', K.CHART_2)], breakdown)],
@@ -750,35 +815,47 @@ def pdf_report(view: dict, lang: str, units: str) -> report_kit.Report:
     stabilizer_tile = tiles[2] if len(tiles) > 2 else None
     materials = K.Section(
         "materials", "needle_thread", x["materials"], x["q_materials"],
-        [inp(x["c_stitches"], "stitches", _num(used["stitches"], 0)),
-         inp(x["c_logos"], "logos", str(used["logos"])),
-         inp(x["c_quantity"], "quantity", x["pieces"].format(v=quantity)),
-         inp(x["c_thread"], "thread_item_id", f'{item["name"]}, {item.get("tex", "")} tex'),
-         K.Condition(x["c_thread_waste"], f'{item.get("waste_percent", "")} %'),
-         setting("needle_mm_per_stitch"),
-         inp(x["c_bobbin"], "bobbin_id", f'{bobbin["name"]}, {bobbin.get("length_m", "")} m'),
-         setting("bobbin_mm_per_stitch"), setting("bobbin_waste_percent"),
-         inp(x["c_hoop"], "hoop_id", f'{hoop["name"]}, {hoop.get("length_in", "")} × {hoop.get("width_in", "")} in'),
-         setting("cut_margin_in"),
+        [stitches_condition,
+         logos_condition,
+         quantity_condition,
+         inp(x["c_thread"], "thread_item_id", f'{item["name"]}, {item.get("tex", "")} tex',
+             L("{name}, {tex} tex", name=item["name"], tex=("tex", None))),
+         K.Condition(x["c_thread_waste"], f'{item.get("waste_percent", "")} %', live=L("{v} %", v=("waste", None))),
+         setting("needle_mm_per_stitch", code="needle_mm"),
+         inp(x["c_bobbin"], "bobbin_id", f'{bobbin["name"]}, {bobbin.get("length_m", "")} m',
+             L("{name}, {v} m", name=bobbin["name"], v=("bobbin_len", None))),
+         setting("bobbin_mm_per_stitch", code="bobbin_mm"), setting("bobbin_waste_percent", code="bobbin_waste"),
+         inp(x["c_hoop"], "hoop_id", f'{hoop["name"]}, {hoop.get("length_in", "")} × {hoop.get("width_in", "")} in',
+             L("{name}, {l} × {w} in", name=hoop["name"], l=("hoop_len", None), w=("hoop_wid", None))),
+         setting("cut_margin_in", code="margin"),
          K.Condition(x["c_supply"], supply_text, setting("stabilizer_supply").tags),
-         inp(x["c_layers"], "layers", str(used["layers"])),
-         setting("stabilizer_waste_percent"),
+         inp(x["c_layers"], "layers", str(used["layers"]), L("{v}", v=("layers", None))),
+         setting("stabilizer_waste_percent", code="mat_waste"),
          inp(x["c_topping"], "topping", r["yes"] if used["topping"] else r["no"])],
         tiles=tiles, notes=[x["materials_note"]],
     )
 
     sections = [capacity, cycle, materials]
+    stabilizer_code = next((mat["code"] for mat in rep["materials"][2:3]), None)
     cover = [
         K.CoverLine("gauge", x["capacity"], _num(c["pieces_per_week"], 1), x["pieces_week"],
                     x["cover_capacity"].format(quantity=quantity, weeks=_num(c["weeks_for_order"], 2),
-                                               hours=_num(m["hours_per_order"], 2)), "capacity"),
+                                               hours=_num(m["hours_per_order"], 2)), "capacity",
+                    live_detail=L(x["cover_capacity"], quantity=("quantity", 0), weeks=("weeks_order", 2),
+                                  hours=("hours_order", 2))),
         K.CoverLine("clock", x["cycle"], _num(m["cycle_min"], 2), x["min_cycle"],
                     x["cover_cycle"].format(per_piece=_num(m["min_per_piece"], 3), heads=m["heads"],
-                                            head_word=head_word(m["heads"])), "cycle"),
+                                            head_word=head_word(m["heads"])), "cycle",
+                    live_detail=L(x["cover_cycle"], per_piece=("min_piece", 3), heads=("heads", None),
+                                  head_word=head_words("heads"))),
         K.CoverLine("needle_thread", x["materials"], f'{n["cones_up"]:,}', x["cones_unit"],
                     x["cover_materials"].format(bobbins=f'{b["per_order_each_up"]:,}',
                                                 stabilizer=(f'{stabilizer_tile.value} {stabilizer_tile.label.lower()}'
-                                                            if stabilizer_tile else "")), "materials"),
+                                                            if stabilizer_tile else "")), "materials",
+                    live_detail=L(x["cover_materials"].replace("{stabilizer}", "{stab_n} {stab_label}"),
+                                  bobbins=("bobbins_up", 0),
+                                  stab_n=(stabilizer_code, 0) if stabilizer_tile else "",
+                                  stab_label=stabilizer_tile.label.lower() if stabilizer_tile else "")),
     ]
 
     # 4. Cost, for PowerUser and Admin only
@@ -788,20 +865,26 @@ def pdf_report(view: dict, lang: str, units: str) -> report_kit.Report:
         used_cost, bought = cost["thread_per_order_exact"], cost["thread_per_order_up"]
         sections.append(K.Section(
             "cost", "coin", x["cost"], x["q_cost"],
-            [K.Condition(x["c_cones"], f'{n["cones_up"]:,} ({r["exact"].lower()} {_num(n["cones_exact"], 2)})'),
-             setting("cone_price"),
+            [K.Condition(x["c_cones"], f'{n["cones_up"]:,} ({r["exact"].lower()} {_num(n["cones_exact"], 2)})',
+                         live=L("{up} ({exact} {e})", up=("cones_up", 0), exact=r["exact"].lower(),
+                                e=("cones_exact", 2))),
+             setting("cone_price", code="cone_price"),
              inp(x["c_thread"], "thread_item_id", item["name"]),
-             inp(x["c_quantity"], "quantity", x["pieces"].format(v=quantity))],
+             quantity_condition],
             answer=K.Answer(x["cost_label"], _num(bought, 2), "",
                             [x["cost_line"].format(exact=_num(used_cost, 2), per_piece=_num(cost["thread_per_piece"], 4)),
-                             x["cost_rate"].format(price=_num(price, 2))]),
+                             x["cost_rate"].format(price=_num(price, 2))],
+                            live_lines=[L(x["cost_line"], exact=("cost_order", 2), per_piece=("cost_piece", 4)),
+                                        L(x["cost_rate"], price=("cone_price", 2))]),
             visuals=[K.Split(x["chart_cost"], x["chart_cost_caption"],
                              [(x["thread_used"], used_cost, _num(used_cost, 2), K.CHART_1),
                               (x["left_on_cones"], bought - used_cost, _num(bought - used_cost, 2), K.CHART_2)])],
         ))
         cover.append(K.CoverLine("coin", x["cost"], _num(bought, 2), x["cost_unit"],
                                  x["cover_cost"].format(cones=f'{n["cones_up"]:,}',
-                                                        per_piece=_num(cost["thread_per_piece"], 4)), "cost"))
+                                                        per_piece=_num(cost["thread_per_piece"], 4)), "cost",
+                                 live_detail=L(x["cover_cost"], cones=("cones_up", 0),
+                                               per_piece=("cost_piece", 4))))
 
     # Each section carries its own math, from the same tree the page shows.
     where = {"capacity": ("capacity", "heads"), "machine": ("cycle",), "needle": ("materials",),
@@ -814,7 +897,9 @@ def pdf_report(view: dict, lang: str, units: str) -> report_kit.Report:
         if target in by_key:
             by_key[target].math.append(K.MathStep(step["title"], shown, [f.parts(lang) for f in step["formulas"]]))
 
-    meta = x["meta"].format(result=view["name"], by=view["run_by"], at=view["run_at"][:16].replace("T", " "),
+    # Solo mode has no accounts: the run was made by whoever uses this computer, so say that instead of a user name.
+    template = x["meta_solo"] if view["run_by"] == SOLO_USER else x["meta"]
+    meta = template.format(by=view["run_by"], at=view["run_at"][:16].replace("T", " "),
                             version=view["settings_version"], units=x["units_metric"] if units == "metric" else x["units_us"])
     words = K.Words(
         report=x["report"], answers=x["answers"], section_of=x["section_of"], go_to=x["go_to"],

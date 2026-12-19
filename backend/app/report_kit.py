@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import io
 import json
+import re
+import string
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -45,11 +47,57 @@ def rgb(hex_: str) -> tuple[int, int, int]:
 
 # ----------------------------------------------------------------------------------------------- the report's data
 @dataclass
+class Live:
+    """The same words as a spreadsheet formula, so a workbook's sentences follow its inputs. Each part is a format
+    template and its values: a value is plain text, or (spreadsheet expression, decimals or None). The PDF ignores
+    this; the XLSX writes it as ="text"&FIXED(expression,decimals)&..., so the separators follow the reader's locale
+    the way the spreadsheet program shows any number; with None the value is joined as it stands."""
+    parts: list[tuple[str, dict]]
+
+
+def live(template: str, **values) -> Live:
+    return Live([(template, values)])
+
+
+_IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+_QUOTED = re.compile(r'"(?:[^"]|"")*"')
+
+
+def _names_in(expr: str) -> list[str]:
+    """The cell names an expression reads: quoted text and function names (an identifier followed by "(") are not."""
+    bare = _QUOTED.sub('""', expr)
+    return [m.group(0) for m in _IDENT.finditer(bare) if not bare[m.end():].lstrip().startswith("(")]
+
+
+def live_formula(item: Live | None, names: set[str]) -> str | None:
+    """The formula for `item`, or None when an expression names a cell the workbook does not have."""
+    if item is None:
+        return None
+    pieces: list[str] = []
+    for template, values in item.parts:
+        for literal, name, _spec, _conv in string.Formatter().parse(template):
+            if literal:
+                pieces.append('"' + literal.replace('"', '""') + '"')
+            if name is None:
+                continue
+            value = values[name]
+            if isinstance(value, tuple):
+                expr, fmt = value  # fmt: decimals, or None
+                if any(ident not in names for ident in _names_in(expr)):
+                    return None
+                pieces.append(f"FIXED({expr},{fmt})" if fmt is not None else f"({expr})")
+            else:
+                pieces.append('"' + str(value).replace('"', '""') + '"')
+    return "=" + "&".join(pieces) if pieces else None
+
+
+@dataclass
 class Condition:
     label: str
     value: str
     tags: list[str] = field(default_factory=list)   # short words in chips, such as "default" or "estimate"
     warn: bool = False                               # an estimate: the chip takes the warning colors
+    live: Live | None = None
 
 
 @dataclass
@@ -67,6 +115,7 @@ class Answer:
     unit: str
     lines: list[str] = field(default_factory=list)
     ticks: tuple[float, float] | None = None         # (used, available): the tick bar under the number
+    live_lines: list[Live | None] = field(default_factory=list)
 
 
 @dataclass
@@ -119,6 +168,7 @@ class CoverLine:
     unit: str
     detail: str
     section: str                                     # key of the section it links to
+    live_detail: Live | None = None
 
 
 @dataclass
