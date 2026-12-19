@@ -86,7 +86,9 @@
     "us": "Yards and inches",
     "metric": "Metric",
     "usShort": "yd, in",
-    "metricShort": "m, cm"
+    "metricShort": "m, cm",
+    "usTiny": "yd",
+    "metricTiny": "m"
   },
   "job": {
     "title": "Job",

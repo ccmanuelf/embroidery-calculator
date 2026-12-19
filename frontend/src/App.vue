@@ -48,10 +48,10 @@ onMounted(start)
     <template #controls>
       <div class="seg" role="group" :aria-label="t('units.label')">
         <button type="button" :aria-pressed="!metric" :aria-label="t('units.us')" @click="setUnits('us')">
-          <IconRuler2 class="ic @max-[700px]:hidden" aria-hidden="true" />{{ t('units.usShort') }}
+          <IconRuler2 class="ic @max-[700px]:hidden" aria-hidden="true" /><span class="@max-[700px]:hidden">{{ t('units.usShort') }}</span><span class="@min-[701px]:hidden">{{ t('units.usTiny') }}</span>
         </button>
         <button type="button" :aria-pressed="metric" :aria-label="t('units.metric')" @click="setUnits('metric')">
-          {{ t('units.metricShort') }}
+          <span class="@max-[700px]:hidden">{{ t('units.metricShort') }}</span><span class="@min-[701px]:hidden">{{ t('units.metricTiny') }}</span>
         </button>
       </div>
     </template>
