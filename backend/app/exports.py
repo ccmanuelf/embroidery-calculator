@@ -1,0 +1,989 @@
+"""Exports: copies of a saved result as CSV, XLSX, PDF and the JSON hand-off file.
+
+The CSV, XLSX and PDF carry a cost section only when the result view does,
+which it does only for PowerUser and Admin. The hand-off file never carries a
+rate or a cost, whoever exports it (conventions note v1.3, section 6).
+"""
+
+from __future__ import annotations
+
+import csv
+import io
+import json
+import re
+from datetime import datetime
+from decimal import ROUND_HALF_UP, Decimal
+
+from openpyxl import Workbook
+from openpyxl.styles import Font
+
+from pathlib import Path
+
+from app import __version__, mathview, report_kit
+from app.auth import SOLO_USER
+from app.defaults import cost_settings
+from app.labels import REPORT, SECTIONS, SETTINGS, SOURCES, WORDS, warning_text
+
+CONVENTIONS_VERSION = "1.3"
+FORMAT_VERSION = 1
+M_PER_YD = 0.9144
+M_PER_IN = 0.0254
+
+
+def _num(value: float, places: int) -> str:
+    """Rounded half away from zero, as the page rounds (Intl.NumberFormat), so 15.625 shows as 15.63 in both."""
+    exact = Decimal(repr(value)).quantize(Decimal(1).scaleb(-places), rounding=ROUND_HALF_UP)
+    return f"{exact:,.{places}f}"
+
+
+class Units:
+    def __init__(self, units: str):
+        self.metric = units == "metric"
+
+    def length(self, m: float, places: int = 2) -> tuple[str, str]:
+        return (_num(m, places), "m") if self.metric else (_num(m / M_PER_YD, places), "yd")
+
+    def short(self, m: float, places: int = 2) -> tuple[str, str]:
+        return (_num(m * 100, places), "cm") if self.metric else (_num(m / M_PER_IN, places), "in")
+
+    def area(self, m2: float, places: int = 4) -> tuple[str, str]:
+        return (_num(m2, places), "m²") if self.metric else (_num(m2 / M_PER_YD**2, places), "yd²")
+
+
+def table_rows(view: dict, lang: str, units: str) -> list[list[str]]:
+    """Section, item, per piece, per order, unit. Numbers rounded only here, for showing."""
+    w = WORDS[lang]
+    u = Units(units)
+    out = view["output"]
+    rows: list[list[str]] = []
+    n = out["needle"]
+    for item in n["items"]:
+        label = f'{w["needle"]}: {item["name"]} ({item["color"]}, tex {item["tex"]:g})'
+        pp, unit = u.length(item["per_piece_m"])
+        po, _ = u.length(item["per_order_m"])
+        rows.append([w["bom"], f'{label}, {w["length"].lower()}', pp, po, unit])
+        rows.append([w["bom"], f'{label}, {w["weight"].lower()}', _num(item["per_piece_lb"], 6),
+                     _num(item["per_order_lb"], 4), "lb"])
+        rows.append([w["bom"], f'{label}, {w["weight"].lower()}', _num(item["per_piece_g"], 3),
+                     _num(item["per_order_g"], 1), "g"])
+        if n["counted_per_color"]:
+            rows.append([w["bom"], f'{label}, {w["cones_exact"].lower()}', "", _num(item["cones_exact"], 2), w["u_cones"]])
+            rows.append([w["bom"], f'{label}, {w["cones_up"].lower()}', "", str(item["cones_up"]), w["u_cones"]])
+    rows.append([w["bom"], w["cones_exact"], _num(n["cones_per_piece"], 4), _num(n["cones_exact"], 2), w["u_cones"]])
+    rows.append([w["bom"], w["cones_up"], "", str(n["cones_up"]), w["u_cones"]])
+    if not n["counted_per_color"]:
+        rows.append([w["bom"], w["cones_min"], "", str(n["cones_at_least_by_colors"]), w["u_cones"]])
+
+    b = out["bobbin"]
+    label = f'{w["bobbin"]} ({b["name"]})'
+    pp, unit = u.length(b["per_piece_m"])
+    po, _ = u.length(b["per_order_m"])
+    rows.append([w["bom"], f'{label}, {w["length"].lower()}', pp, po, unit])
+    rows.append([w["bom"], f'{label}, {w["weight"].lower()}', _num(b["per_piece_lb"], 6), _num(b["per_order_lb"], 4), "lb"])
+    rows.append([w["bom"], f'{label}, {w["weight"].lower()}', _num(b["per_piece_g"], 3), _num(b["per_order_g"], 1), "g"])
+    rows.append([w["bom"], f'{label}, {w["bobbins_exact"].lower()}', _num(b["per_piece_each"], 2),
+                 _num(b["per_order_each_exact"], 2), w["each"]])
+    rows.append([w["bom"], f'{label}, {w["bobbins_up"].lower()}', "", str(b["per_order_each_up"]), w["each"]])
+
+    for key in ("backing", "topping"):
+        s = out.get(key)
+        if not s:
+            continue
+        name = w[key]
+        cl, cu = u.short(s["cut_length_m"])
+        cw, _ = u.short(s["cut_width_m"])
+        rows.append([w["bom"], f'{name}, {w["cut_size"].lower()}', f"{cl} x {cw}", "", cu])
+        ca, au = u.area(s["cut_area_m2"])
+        rows.append([w["bom"], f'{name}, {w["cut_area"].lower()}', ca, "", au])
+        if s["supply"] == "sheet":
+            rows.append([w["bom"], f'{name}, {w["sheets_exact"].lower()}', _num(s["pieces_per_garment"], 2),
+                         _num(s["sheets_per_order_exact"], 2), w["pieces"]])
+            rows.append([w["bom"], f'{name}, {w["sheets_up"].lower()}', "", str(s["sheets_per_order_up"]), w["pieces"]])
+        else:
+            pp, unit = u.short(s["roll_length_per_piece_m"])
+            rows.append([w["bom"], f'{name}, {w["roll_length"].lower()} ({s["across"]} {w["across"]})', pp, "", unit])
+            po, unit = u.length(s["roll_length_per_order_m"])
+            rows.append([w["bom"], f'{name}, {w["roll_length"].lower()}', "", po, unit])
+            rows.append([w["bom"], f'{name}, {w["rolls_exact"].lower()}', "", _num(s["rolls_exact"], 2), w["u_rolls"]])
+            rows.append([w["bom"], f'{name}, {w["rolls_up"].lower()}', "", str(s["rolls_up"]), w["u_rolls"]])
+            rows.append([w["bom"], f'{name}, {w["offcut"].lower()}', _num(s["offcut_percent"], 1), "", "%"])
+        area, au = u.area(s["area_used_per_order_m2"])
+        rows.append([w["bom"], f'{name}, {w["area_used"].lower()}', "", area, au])
+        if "grams_per_order" in s:
+            rows.append([w["bom"], f'{name}, {w["grams"].lower()}', "", _num(s["grams_per_order"], 1), "g"])
+
+    m = out["machine"]
+    c = out["capacity"]
+    rows.append([w["crp"], f'{w["cycle"]} ({m["name"]}, {m["heads"]} {w["head"] if m["heads"] == 1 else w["heads"]})', _num(m["cycle_min"], 3), "", w["minutes"]])
+    rows.append([w["crp"], w["machine_minutes"], _num(m["min_per_piece"], 3), _num(m["min_per_order"], 1), w["minutes"]])
+    rows.append([w["crp"], w["machine_hours"], "", _num(m["hours_per_order"], 2), w["hours"]])
+    rows.append([w["crp"], w["pieces_per_hour"], _num(c["pieces_per_machine_hour"], 2), "", w["pieces"]])
+    hours_note = w["legal_max"] if c["hours_source"] == "legal_max" else w["entered"]
+    rows.append([w["crp"], f'{w["hours_per_week"]} ({hours_note}, {c["plan_year"]})',
+                 _num(c["machine_hours_per_week"], 1), "", w["hours"]])
+    rows.append([w["crp"], w["pieces_per_week"], _num(c["pieces_per_week"], 1), "", w["pieces"]])
+
+    x = out["cross_check"]
+    rows.append([w["bobbin_cross_check"], w["bobbin_lasts"], "", _num(x["bobbin_lasts_stitches"], 0), w["stitches"]])
+    typed = f' ({w["typed"]})' if x.get("bobbin_change_source") == "typed" else ""
+    rows.append([w["bobbin_cross_check"], w["bobbin_change_setting"] + typed, "", _num(x["bobbin_change_every_st"], 0),
+                 w["stitches"]])
+
+    if view["shows_costs"] and "cost" in out:
+        k = out["cost"]
+        rows.append([w["cost"], w["thread_cost"], _num(k["thread_per_piece"], 4), _num(k["thread_per_order_exact"], 2), ""])
+        rows.append([w["cost"], w["thread_cost_up"], "", _num(k["thread_per_order_up"], 2), ""])
+    return rows
+
+
+def head_columns(lang: str) -> list[str]:
+    w = WORDS[lang]
+    return [w["heads_col"], w["machine_minutes"], w["pieces_per_hour"], w["pieces_per_week"],
+            w["hours_for_order"], w["weeks_for_order"]]
+
+
+def head_rows(view: dict, lang: str) -> list[list[str]]:
+    """Capacity of the same order on 1 head up to the heads the person picked (by default the machine's own, whose row is the one the result above uses)."""
+    return [[str(h["heads"]), _num(h["min_per_piece"], 3), _num(h["pieces_per_machine_hour"], 2),
+             _num(h["pieces_per_week"], 1), _num(h["hours_per_order"], 2), _num(h["weeks_for_order"], 2)]
+            for h in view["output"].get("head_comparison", [])]
+
+
+def screen_tables(view: dict, lang: str, units: str) -> dict:
+    """What the page shows for a saved result: the same rows the exports write, so the two never differ."""
+    w = WORDS[lang]
+    return {
+        "columns": [w["section"], w["item"], w["per_piece"], w["per_order"], w["unit"]],
+        "rows": table_rows(view, lang, units),
+        "settings_columns": [w["setting"], w["value"], w["unit"], w["source"], w["flags"]],
+        "settings": settings_rows(view, lang),
+        "warnings": warning_rows(view, lang),
+        "head_title": w["head_comparison"],
+        "head_columns": head_columns(lang),
+        "heads": head_rows(view, lang),
+    }
+
+
+def settings_rows(view: dict, lang: str) -> list[list[str]]:
+    w = WORDS[lang]
+    rows = []
+    for s in view["settings"]:
+        flags = []
+        if s["estimated"]:
+            flags.append(w["estimated"] + (f' ({s["note"]})' if s["note"] else ""))
+        if s["differs_from_default"]:
+            flags.append(w["differs"])
+        if s["one_run"]:
+            flags.append(w["one_run"])
+        value = s["value"]
+        shown = "" if value is None else (str(value).lower() if isinstance(value, bool) else f"{value:g}"
+                                          if isinstance(value, (int, float)) else str(value))
+        source = SOURCES[lang].get(s["source"], s["source"])
+        if s["name"] == "machine_hours_per_week" and value is None:
+            # Left empty, the setting takes the legal weekly maximum for the plan year: show the hours this run used.
+            c = view["output"]["capacity"]
+            shown = f'{c["machine_hours_per_week"]:g}'
+            source = f'{w["legal_max"]} ({c["plan_year"]})'
+        rows.append([SETTINGS[lang].get(s["name"], s["name"]), shown, s["unit"], source, "; ".join(flags)])
+    # Waste and cone length live on each thread item, so the items this result used are listed with them.
+    for item in view["output"]["needle"]["items"]:
+        name = f'{item["name"]} ({item["color"]})'
+        rows.append([f'{name}: {w["waste"]}', f'{item["waste_percent"]:g}', "%", SOURCES[lang]["default"], ""])
+        rows.append([f'{name}: {w["cone"]}', f'{item["cone_length_m"]:g}', "m", SOURCES[lang]["default"], ""])
+    return rows
+
+
+def warning_rows(view: dict, lang: str) -> list[list[str]]:
+    return [[x["row"], warning_text(lang, x)] for x in view["output"]["warnings"]]
+
+
+FORMULA_START = ("=", "+", "-", "@", "\t", "\r")
+
+
+def _cell(value):
+    """A spreadsheet reads text that starts with = + - @ as a formula; a leading quote keeps it text.
+
+    Result names, user names, list names and notes are typed by people, so every text cell goes through here.
+    """
+    if isinstance(value, str) and value.startswith(FORMULA_START):
+        return "'" + value
+    return value
+
+
+def _safe(row: list) -> list:
+    return [_cell(v) for v in row]
+
+
+def _header(view: dict, lang: str) -> list[list[str]]:
+    w = WORDS[lang]
+    return [[w["result"], view["name"]], [w["run_by"], view["run_by"]], [w["run_at"], view["run_at"]],
+            [w["settings_version"], str(view["settings_version"])]]
+
+
+def to_csv(view: dict, lang: str, units: str) -> bytes:
+    w = WORDS[lang]
+    buf = io.StringIO()
+    out = csv.writer(buf)
+    for row in _header(view, lang):
+        out.writerow(_safe(row))
+    out.writerow([])
+    out.writerow([w["section"], w["item"], w["per_piece"], w["per_order"], w["unit"]])
+    out.writerows(map(_safe, table_rows(view, lang, units)))
+    out.writerow([])
+    out.writerow([w["head_comparison"]])
+    out.writerow(head_columns(lang))
+    out.writerows(head_rows(view, lang))
+    out.writerow([])
+    out.writerow([w["settings"], w["value"], w["unit"], w["source"], w["flags"]])
+    out.writerows(map(_safe, settings_rows(view, lang)))
+    out.writerow([])
+    out.writerow([w["warnings"], w["message"]])
+    out.writerows(map(_safe, warning_rows(view, lang) or [[w["none"], ""]]))
+    return buf.getvalue().encode("utf-8-sig")
+
+
+# ---------------------------------------------------------------- the report (XLSX and PDF)
+
+INPUT_LABELS = {
+    "en": {"stitches": "Stitch count per logo", "colors": "Colors", "quantity": "Order quantity (pieces)",
+           "trims": "Trims", "logos": "Logos per piece", "pieces_per_hoop": "Pieces per hoop", "layers": "Backing layers",
+           "hoop_id": "Hoop", "topping": "Topping", "thread_item_id": "Needle thread item", "machine_id": "Machine",
+           "bobbin_id": "Bobbin", "compare_heads": "Heads compared, up to",
+           "bobbin_stitches": "Stitches one bobbin lasts (typed)"},
+    "es": {"stitches": "Puntadas por logo", "colors": "Colores", "quantity": "Cantidad de la orden (piezas)",
+           "trims": "Cortes de hilo", "logos": "Logos por pieza", "pieces_per_hoop": "Piezas por bastidor",
+           "layers": "Capas de entretela", "hoop_id": "Bastidor", "topping": "Cubridor",
+           "thread_item_id": "Hilo de aguja", "machine_id": "Máquina", "bobbin_id": "Bobina",
+           "compare_heads": "Cabezas comparadas, hasta",
+           "bobbin_stitches": "Puntadas que dura una bobina (escritas)"},
+}
+LIST_OF = {"hoop_id": "hoops", "thread_item_id": "thread_items", "machine_id": "machines", "bobbin_id": "bobbins"}
+
+# The visual standard's light theme (frontend/src/design-system/tokens.css), the only colors the report uses.
+INK, MUTED, SUBTLE = "151A24", "3F4655", "4F5767"
+ANSWER, BORDER, BAND, PRIMARY, WARN_SOFT, WARN_LINE = "EEF2F8", "E2E4E8", "F4F5F2", "1F47C8", "FFF0E0", "F0A65C"
+
+
+def _rgb(hex_: str) -> tuple[int, int, int]:
+    return int(hex_[0:2], 16), int(hex_[2:4], 16), int(hex_[4:6], 16)
+
+
+def report(view: dict, lang: str, units: str) -> dict:
+    """What the PDF and the XLSX show, in the order the page shows it: the answer, what to buy, the inputs that took a
+    default, the math, then the tables."""
+    r = REPORT[lang]
+    out = view["output"]
+    u = Units(units)
+    m, c = out["machine"], out["capacity"]
+    head_word = WORDS[lang]["head"] if m["heads"] == 1 else WORDS[lang]["heads"]
+    answer = {
+        "label": r["answer_label"], "value": _num(c["pieces_per_week"], 1), "unit": r["answer_unit"],
+        "second": r["answer_second"].format(quantity=_num(out["inputs_used"]["quantity"], 0),
+                                            weeks=_num(c["weeks_for_order"], 2), hours=_num(m["hours_per_order"], 2)),
+        "week": r["answer_week"].format(hours=_num(c["machine_hours_per_week"], 1), machine=m["name"],
+                                        heads=m["heads"], head_word=head_word),
+    }
+    n, b = out["needle"], out["bobbin"]
+    length, lu = u.length(n["per_order_m"], 1)
+    # The same details as XLSX formulas: a length in yards is the metres cell over metres per yard.
+    in_units = (lambda code: code) if u.metric else (lambda code: f"{code}/{M_PER_YD!r}")
+    live = report_kit.live
+    materials = [
+        {"label": r["cones"], "code": "cones_up", "exact_code": "cones_exact", "to_buy": n["cones_up"],
+         "exact": _num(n["cones_exact"], 2), "detail": f'{_num(n["per_order_lb"], 2)} lb · {length} {lu}',
+         "live": live("{lb} lb · {length} " + lu, lb=("needle_lb_order", 2),
+                      length=(in_units("needle_m_order"), 1))},
+        {"label": r["bobbins"], "code": "bobbins_up", "exact_code": "bobbins_exact", "to_buy": b["per_order_each_up"],
+         "exact": _num(b["per_order_each_exact"], 2), "detail": f'{_num(b["per_order_lb"], 2)} lb',
+         "live": live("{lb} lb", lb=("bobbin_lb_order", 2))},
+    ]
+    for key in ("backing", "topping"):
+        s = out.get(key)
+        if not s:
+            continue
+        cs = "_t" if key == "topping" else ""
+        if s["supply"] == "sheet":
+            materials.append({"label": r[f"{key}_sheets"], "code": "sheets_up" + cs, "exact_code": "sheets_exact" + cs,
+                              "to_buy": s["sheets_per_order_up"], "exact": _num(s["sheets_per_order_exact"], 2), "detail": ""})
+        else:
+            rl, ru = u.length(s["roll_length_per_order_m"], 1)
+            materials.append({"label": r[f"{key}_rolls"], "code": "rolls_up" + cs, "exact_code": "rolls_exact" + cs,
+                              "to_buy": s["rolls_up"], "exact": _num(s["rolls_exact"], 2), "detail": f"{rl} {ru}",
+                              "live": live("{v} " + ru, v=(in_units("roll_m_order" + cs), 1))})
+    if view["shows_costs"] and "cost" in out:
+        materials.append({"label": r["thread_cost"], "code": "cost_order_up", "exact_code": "cost_order",
+                          "to_buy": _num(out["cost"]["thread_per_order_up"], 2),
+                          "exact": _num(out["cost"]["thread_per_order_exact"], 2), "detail": ""})
+    defaults = []
+    used = out["inputs_used"]
+    lists = view.get("lists") or {}
+    for name in out.get("defaults_used", []):
+        value = used.get(name)
+        if name in LIST_OF:
+            value = next((row["name"] for row in lists.get(LIST_OF[name], []) if row["id"] == value), value)
+        if name == "topping":
+            value = r["yes"] if value else r["no"]
+        defaults.append([INPUT_LABELS[lang][name], str(value)])
+    return {"words": r, "answer": answer, "materials": materials, "defaults": defaults,
+            "math": mathview.build(view, lang, units)}
+
+
+def _source(q: "mathview.Q", view: dict, lang: str) -> str:
+    r = REPORT[lang]
+    kind, _, name = q.src.partition(":")
+    if kind == "input":
+        return r["src_default"] if name in view["output"].get("defaults_used", []) else r["src_typed"]
+    if kind == "setting":
+        row = next((s for s in view["settings"] if s["name"] == name), None)
+        if row is None:
+            return ""
+        tag = SOURCES[lang].get(row["source"], row["source"])
+        return tag + (f' · {WORDS[lang]["estimated"]}' if row["estimated"] else "")
+    return r["src_list"] if kind == "list" else ""
+
+
+def to_xlsx(view: dict, lang: str, units: str) -> bytes:
+    """The report as a workbook, in the PDF's order: a summary with one line per answer and a link to its sheet, a
+    sheet per section (question, conditions, answer, chart, then its math as live formulas on named cells), the
+    inputs and settings those formulas start from, then the full tables. The math comes from the same tree the page
+    shows, so the workbook and the page agree; change an input on the Inputs sheet and every section recalculates."""
+    from openpyxl.chart import BarChart, Reference
+    from openpyxl.worksheet.hyperlink import Hyperlink
+    from openpyxl.styles import Alignment, Border, PatternFill, Side
+    from openpyxl.workbook.defined_name import DefinedName
+
+    w, rep = WORDS[lang], report(view, lang, units)
+    r, x = rep["words"], SECTIONS[lang]
+    layout = pdf_report(view, lang, units)
+    K = report_kit
+    wb = Workbook()
+    sans, display, mono = "Source Sans 3", "Archivo", "Consolas"
+    band = PatternFill("solid", fgColor=K.BAND)
+    answer_fill = PatternFill("solid", fgColor=K.ANSWER)
+    warn_fill = PatternFill("solid", fgColor=K.WARN_SOFT)
+    line = Side(style="thin", color=K.BORDER)
+    boxed = Border(top=line, bottom=line, left=line, right=line)
+    head = Font(name=sans, bold=True, color=K.INK, size=11)
+    body = Font(name=sans, color=K.INK, size=11)
+    strong = Font(name=sans, bold=True, color=K.INK, size=11)
+    muted = Font(name=sans, color=K.MUTED, size=10)
+    heading = Font(name=display, bold=True, color=K.INK, size=13)
+    title_font = Font(name=display, bold=True, color=K.INK, size=18)
+    code_font = Font(name=mono, color=K.SUBTLE, size=10)
+    wrap = Alignment(wrap_text=True, vertical="top")
+    widths = {"A": 6, "B": 44, "C": 22, "D": 16, "E": 14, "F": 66, "G": 58}
+
+    def header_row(ws, row: int, values: list, start: int = 1):
+        for k, v in enumerate(values, start=start):
+            cell = ws.cell(row, k, v)
+            cell.font, cell.fill, cell.border = head, band, boxed
+
+    names: dict[str, str] = {}
+
+    def define(code: str, ws, row: int):
+        names[code] = code
+        wb.defined_names[code] = DefinedName(code, attr_text=f"'{ws.title}'!$D${row}")
+
+    summary = wb.active
+    summary.title = r["summary"][:31]
+    sheets = {s.key: wb.create_sheet(s.title[:31]) for s in layout.sections}
+    inputs = wb.create_sheet(x["inputs_sheet"][:31])
+
+    # Inputs and settings: the named cells every formula starts from.
+    math = rep["math"]
+    inputs.cell(1, 1, x["inputs_sheet"]).font = title_font
+    inputs.cell(2, 1, x["inputs_lead"]).font = muted
+    header_row(inputs, 4, [r["step"], r["name"], r["code"], w["value"], w["unit"], r["from"]])
+    row = 5
+    for code, q in math.inputs.items():
+        inputs.cell(row, 2, q.label).font = body
+        inputs.cell(row, 3, code).font = code_font
+        inputs.cell(row, 4, q.value).font = strong
+        inputs.cell(row, 6, _source(q, view, lang)).font = muted
+        define(code, inputs, row)
+        row += 1
+    for col, width in widths.items():
+        inputs.column_dimensions[col].width = width
+
+    # Every formula gets a name before any sheet is written, since a section can use a result from a later sheet.
+    names.update({code: code for code in math_codes(math)})
+    known = set(names)  # the cells a sentence's formula may read
+
+    # One sheet per section, in the PDF's order.
+    answer_code = {"capacity": "pieces_week", "cycle": "cycle_min", "materials": "cones_up", "cost": "cost_order_up"}
+    where = {"needle": "materials", "bobbin": "materials", "backing": "materials", "topping": "materials",
+             "machine": "cycle", "capacity": "capacity", "heads": "capacity", "cost": "cost"}
+    total = len(layout.sections)
+    rows_at: dict[str, int] = {}
+    for n, section in enumerate(layout.sections, start=1):
+        ws = sheets[section.key]
+        for col, width in widths.items():
+            ws.column_dimensions[col].width = width
+        ws.cell(1, 1, f'{x["section_of"].format(n=n, total=total)} · {r["app"]} · {view["name"]}').font = muted
+        ws.cell(2, 1, section.title).font = title_font
+        q = ws.cell(3, 1, _cell(section.question))
+        q.font, q.alignment = Font(name=sans, size=12, color=K.INK), wrap
+        ws.merge_cells(start_row=3, start_column=1, end_row=3, end_column=6)
+        ws.row_dimensions[3].height = 32
+        row = 5
+        ws.cell(row, 1, x["conditions"]).font = heading
+        row += 1
+        header_row(ws, row, [x["condition"], w["value"], "", x["marks"]], start=2)
+        for cond in section.conditions:
+            row += 1
+            ws.cell(row, 2, cond.label).font = body
+            ws.cell(row, 3, K.live_formula(cond.live, known) or _cell(cond.value)).font = strong
+            tag = ws.cell(row, 5, ", ".join(cond.tags))
+            tag.font = Font(name=sans, size=10, color=K.WARN if cond.warn else K.MUTED)
+            if cond.warn:
+                tag.fill = warn_fill
+        row += 2
+        ws.cell(row, 1, x["answer"]).font = heading
+        row += 1
+        rows_at[section.key] = row
+        if section.answer:
+            a = section.answer
+            for cc in range(2, 7):
+                for rr in range(row, row + 2 + len(a.lines)):
+                    ws.cell(rr, cc).fill = answer_fill
+            ws.cell(row, 2, a.label).font = Font(name=sans, bold=True, size=11, color=K.MUTED)
+            big = ws.cell(row + 1, 2, f"={answer_code[section.key]}")
+            big.font = Font(name=display, bold=True, size=24, color=K.INK)
+            big.number_format = NUMBER_FORMAT[section.key]
+            big.alignment = Alignment(horizontal="left", vertical="center")
+            ws.cell(row + 1, 3, a.unit).font = Font(name=display, bold=True, size=12, color=K.MUTED)
+            ws.row_dimensions[row + 1].height = 30
+            for k, text in enumerate(a.lines):
+                live_ = a.live_lines[k] if k < len(a.live_lines) else None
+                ws.cell(row + 2 + k, 2, K.live_formula(live_, known) or _cell(text)).font = Font(
+                    name=sans, bold=k == 0, size=10.5, color=K.MUTED)
+            row += 3 + len(a.lines)
+        if section.key == "materials":
+            header_row(ws, row, ["", r["to_buy"], r["exact"], r["detail"]], start=2)
+            for mat in rep["materials"]:
+                if mat["code"].startswith("cost"):
+                    continue
+                row += 1
+                ws.cell(row, 2, mat["label"]).font = body
+                ws.cell(row, 3, f'={mat["code"]}' if mat["code"] in math_codes(math) else mat["to_buy"]).font = strong
+                ws.cell(row, 4, f'={mat["exact_code"]}' if mat["exact_code"] in math_codes(math) else mat["exact"]).font = body
+                ws.cell(row, 5, K.live_formula(mat.get("live"), known) or _cell(mat["detail"])).font = muted
+            row += 2
+        # The chart, drawn by the spreadsheet program from cells on this sheet.
+        chart = None
+        if section.key == "capacity":
+            ws.cell(row, 1, x["chart_heads"]).font = heading
+            row += 1
+            header_row(ws, row, [x["heads_axis"], "", x["pieces_axis"]], start=2)
+            first = row + 1
+            for item in view["output"]["head_comparison"]:
+                row += 1
+                ws.cell(row, 2, item["heads"]).font = body
+                # The same steps as the math (minutes per piece, pieces an hour, pieces a week), rounded alike.
+                formula = (f"=ROUND(ROUND(60/ROUND((cycle_min*logos)/(B{row}*per_hoop),8),4)*hours_week,1)"
+                           if {"cycle_min", "logos", "per_hoop", "hours_week"} <= known
+                           else round(item["pieces_per_week"], 1))
+                cell = ws.cell(row, 4, formula)
+                cell.font, cell.number_format = body, "#,##0.0"
+            chart = BarChart()
+            chart.add_data(Reference(ws, min_col=4, min_row=first - 1, max_row=row), titles_from_data=True)
+            chart.set_categories(Reference(ws, min_col=2, min_row=first, max_row=row))
+            chart.title, chart.x_axis.title, chart.y_axis.title = x["chart_heads"], x["heads_axis"], x["pieces_axis"]
+        elif section.key in ("cycle", "cost"):
+            title = x["chart_cycle"] if section.key == "cycle" else x["chart_cost"]
+            parts = ([(x["sewing"], "=sew_min"), (x["stops"], "=cycle_min-sew_min")] if section.key == "cycle"
+                     else [(x["thread_used"], "=cost_order"), (x["left_on_cones"], "=cost_order_up-cost_order")])
+            ws.cell(row, 1, title).font = heading
+            row += 1
+            header_row(ws, row, ["", "", w["value"]], start=2)
+            first = row + 1
+            for label, formula in parts:
+                row += 1
+                ws.cell(row, 2, label).font = body
+                cell = ws.cell(row, 4, formula)
+                cell.font, cell.number_format = strong, "#,##0.00"
+            chart = BarChart()
+            chart.type, chart.grouping, chart.overlap = "bar", "stacked", 100
+            for k in range(first, row + 1):
+                series_ref = Reference(ws, min_col=4, min_row=k, max_row=k)
+                chart.add_data(series_ref, titles_from_data=False)
+                chart.series[-1].tx = None
+            from openpyxl.chart.series import SeriesLabel
+            for k, s_ in enumerate(chart.series):
+                s_.tx = SeriesLabel(v=parts[k][0])
+            chart.title = title
+        if chart is not None:
+            row = max(row, rows_at[section.key] + 17)  # the chart sits beside the answer; the math starts below it
+            colors = [K.CHART_1, K.CHART_2]
+            for k, s_ in enumerate(chart.series):
+                s_.graphicalProperties.solidFill = colors[k % 2]
+                s_.graphicalProperties.line.solidFill = colors[k % 2]
+            chart.legend = None if section.key == "capacity" else chart.legend
+            chart.height, chart.width = 7.5, 16
+            ws.add_chart(chart, f"F{rows_at[section.key]}")
+            row += 2
+
+        # The math behind it: the same formulas as the PDF, live.
+        ws.cell(row, 1, x["math"]).font = heading
+        row += 1
+        ws.cell(row, 1, r["math_xlsx_lead"]).font = muted
+        row += 1
+        for i, step in enumerate(math.steps, start=1):
+            if where.get(step["key"]) != section.key:
+                continue
+            row += 1
+            ws.cell(row, 1, step["title"]).font = Font(name=display, bold=True, size=11.5, color=K.INK)
+            row += 1
+            header_row(ws, row, [r["step"], r["name"], r["code"], w["value"], w["unit"], r["formula"], r["numbers"]])
+            row += 1
+            for f in step["formulas"]:
+                parts_ = f.parts(lang)
+                ws.cell(row, 1, i).font = muted
+                ws.cell(row, 2, f.label).font = body
+                ws.cell(row, 3, f.code).font = code_font
+                expr = mathview.excel(f.term, names)
+                ws.cell(row, 4, f"=ROUND({expr},{f.decimals})" if f.decimals is not None else f"={expr}").font = strong
+                ws.cell(row, 5, f.unit).font = muted
+                ws.cell(row, 6, mathview.as_text(parts_["formula"])).font = body
+                numbers = ws.cell(row, 7, mathview.as_text(parts_["values"]))
+                numbers.data_type = "s"  # it starts with "=", and it is text to read, not a formula
+                numbers.font = muted
+                for col in (6, 7):
+                    ws.cell(row, col).alignment = wrap
+                define(f.code, ws, row)
+                row += 1
+
+    # Summary: one line per answer, each linking to its sheet, then the defaults it used.
+    ws = summary
+    ws.cell(1, 1, r["app"]).font = Font(name=display, bold=True, size=20, color=K.INK)
+    ws.cell(2, 1, _cell(view["name"])).font = Font(name=display, bold=True, size=14, color=K.INK)
+    ws.cell(3, 1, _cell(layout.meta)).font = muted
+    ws.cell(5, 1, x["answers"]).font = heading
+    header_row(ws, 6, [x["answer"], w["value"], w["unit"], r["detail"], x["go_to_sheet"]])
+    keys = [s.key for s in layout.sections]
+    row = 6
+    for cover in layout.cover:
+        row += 1
+        for cc in range(1, 6):
+            ws.cell(row, cc).fill = answer_fill
+        ws.cell(row, 1, cover.label).font = Font(name=sans, bold=True, size=11, color=K.MUTED)
+        value = ws.cell(row, 2, f"={answer_code[cover.section]}")
+        value.font = Font(name=display, bold=True, size=16, color=K.INK)
+        value.number_format = NUMBER_FORMAT[cover.section]
+        ws.cell(row, 3, cover.unit).font = muted
+        ws.cell(row, 4, K.live_formula(cover.live_detail, known) or _cell(cover.detail)).font = muted
+        target = sheets[cover.section]
+        link = ws.cell(row, 5, x["section_n"].format(n=keys.index(cover.section) + 1, sheet=target.title))
+        link.hyperlink = Hyperlink(ref=link.coordinate, location=f"'{target.title}'!A1")
+        link.font = Font(name=sans, bold=True, color=K.PRIMARY, underline="single")
+        ws.row_dimensions[row].height = 26
+    row += 2
+    ws.cell(row, 1, r["defaults"]).font = heading
+    row += 1
+    ws.cell(row, 1, r["defaults_lead"] if rep["defaults"] else r["no_defaults"]).font = muted
+    if rep["defaults"]:
+        row += 1
+        header_row(ws, row, [r["field"], w["value"]])
+        for label, value in rep["defaults"]:
+            row += 1
+            ws.cell(row, 1, label).font = body
+            ws.cell(row, 2, _cell(value)).font = strong
+    row += 2
+    ws.cell(row, 1, x["standalone_xlsx"]).font = muted
+    for col, width in zip("ABCDE", (34, 18, 26, 52, 28), strict=True):
+        ws.column_dimensions[col].width = width
+
+    # Appendix: the full tables, as the PDF ends.
+    rt = wb.create_sheet(w["result"][:31])
+    header_row(rt, 1, [w["section"], w["item"], w["per_piece"], w["per_order"], w["unit"]])
+    for row_ in table_rows(view, lang, units):
+        _append_numbers(rt, row_)
+    hc = wb.create_sheet(w["head_comparison"][:31])
+    header_row(hc, 1, head_columns(lang))
+    for row_ in head_rows(view, lang):
+        _append_numbers(hc, row_)
+    st = wb.create_sheet(w["settings"][:31])
+    header_row(st, 1, [w["setting"], w["value"], w["unit"], w["source"], w["flags"]])
+    for row_ in settings_rows(view, lang):
+        _append_numbers(st, row_)
+    wn = wb.create_sheet(w["warnings"][:31])
+    header_row(wn, 1, [w["row"], w["message"]])
+    for row_ in warning_rows(view, lang) or [[w["none"], ""]]:
+        wn.append(_safe(row_))
+    for sheet in (rt, hc, st, wn):
+        for col in sheet.columns:
+            width = max(len(str(c.value or "")) for c in col)
+            sheet.column_dimensions[col[0].column_letter].width = min(max(10, width + 2), 70)
+            for c in col[1:]:
+                c.font = body
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
+_NUMBER_TEXT = re.compile(r"^-?\d{1,3}(,\d{3})*(\.\d+)?$|^-?\d+(\.\d+)?$")
+
+
+def _append_numbers(ws, row: list):
+    """Append a table row with its numbers stored as numbers, keeping the decimals and thousands separator the page
+    shows as the cell's number format; text stays text (and text that looks like a formula stays harmless)."""
+    ws.append(_safe(row))
+    for cell in ws[ws.max_row]:
+        text = cell.value
+        if isinstance(text, str) and _NUMBER_TEXT.match(text):
+            places = len(text.split(".")[1]) if "." in text else 0
+            grouping = "#,##0" if "," in text else "0"
+            cell.value = float(text.replace(",", ""))
+            cell.number_format = grouping + ("." + "0" * places if places else "")
+
+
+NUMBER_FORMAT = {"capacity": "#,##0.0", "cycle": "#,##0.00", "materials": "#,##0", "cost": "#,##0.00"}
+
+
+def math_codes(math) -> set[str]:
+    return {f.code for step in math.steps for f in step["formulas"]}
+
+
+def _settings_by_name(view: dict) -> dict:
+    return {row["name"]: row for row in view["settings"]}
+
+
+def pdf_report(view: dict, lang: str, units: str) -> report_kit.Report:
+    """The report's content: a cover with one line per answer, then four sections that each stand alone (Capacity,
+    Cycle time, Materials, Cost), then the full tables. The layout is report_kit's; only the words and numbers are
+    embroidery's."""
+    K, w, x = report_kit, WORDS[lang], SECTIONS[lang]
+    rep = report(view, lang, units)
+    r = rep["words"]
+    out = view["output"]
+    used = out["inputs_used"]
+    lists = view.get("lists") or {}
+    defaults = set(out.get("defaults_used", []))
+    settings = _settings_by_name(view)
+    n, b, m, c = out["needle"], out["bobbin"], out["machine"], out["capacity"]
+    shows_costs = view["shows_costs"] and "cost" in out
+
+    def named(list_key: str, item_id) -> dict:
+        return next((row for row in lists.get(list_key, []) if row["id"] == item_id), {"name": str(item_id)})
+
+    def head_word(count) -> str:
+        return x["head"] if count == 1 else x["heads"]
+
+    # The XLSX writes each sentence as a formula on the workbook's named cells, so a changed input changes the words
+    # too; L builds those, and a name the workbook lacks falls back to the typed words.
+    L = K.live
+
+    def head_words(code: str) -> tuple[str, None]:
+        return (f'IF({code}=1,"{x["head"]}","{x["heads"]}")', None)
+
+    def inp(label: str, name: str, value: str, live: K.Live | None = None) -> K.Condition:
+        return K.Condition(label, value, [x["default"]] if name in defaults else [], live=live)
+
+    def setting(name: str, value: str | None = None, code: str | None = None) -> K.Condition:
+        row = settings.get(name)
+        label = SETTINGS[lang].get(name, name)
+        if row is None:
+            return K.Condition(label, value or "")
+        live_ = L("{v} " + row["unit"] if row["unit"] else "{v}", v=(code, None)) if code else None
+        v = row["value"]
+        if value is None:
+            if isinstance(v, bool):
+                value = x["on"] if v else x["off"]
+            elif isinstance(v, (int, float)):
+                value = f'{v:g} {row["unit"]}'.strip()
+            else:
+                value = str(v)
+        tags = []
+        if row["one_run"]:
+            tags.append(x["one_run"])
+        elif row["differs_from_default"]:
+            tags.append(x["changed"])
+        if row["estimated"]:
+            tags.append(x["estimate"])
+        return K.Condition(label, value, tags, warn=bool(row["estimated"]), live=live_)
+
+    machine = named("machines", used["machine_id"])
+    hours_tag = x["legal"].format(year=c["plan_year"]) if c["hours_source"] == "legal_max" else x["entered"]
+    quantity = _num(used["quantity"], 0)
+    quantity_condition = inp(x["c_quantity"], "quantity", x["pieces"].format(v=quantity),
+                             L(x["pieces"], v=("quantity", 0)))
+    machine_condition = inp(x["c_machine"], "machine_id", f'{m["name"]}, {m["heads"]} {head_word(m["heads"])}',
+                            L("{name}, {heads} {words}", name=m["name"], heads=("heads", None),
+                              words=head_words("heads")))
+    speed_condition = K.Condition(x["c_speed"], x["spm"].format(v=_num(m["speed_spm"], 0)),
+                                  live=L(x["spm"], v=("speed", 0)))
+    per_hoop_condition = inp(x["c_per_hoop"], "pieces_per_hoop", str(used["pieces_per_hoop"]),
+                             L("{v}", v=("per_hoop", None)))
+    logos_condition = inp(x["c_logos"], "logos", str(used["logos"]), L("{v}", v=("logos", None)))
+    stitches_condition = inp(x["c_stitches"], "stitches", _num(used["stitches"], 0), L("{v}", v=("stitches", 0)))
+
+    # 1. Capacity
+    heads_rows = out["head_comparison"]
+    picked = next((k for k, row in enumerate(heads_rows) if row["heads"] == m["heads"]), None)
+    capacity = K.Section(
+        "capacity", "gauge", x["capacity"],
+        x["q_capacity"].format(machine=m["name"], quantity=quantity),
+        [quantity_condition,
+         machine_condition,
+         speed_condition,
+         K.Condition(x["c_hours"], f'{c["machine_hours_per_week"]:g} h', [hours_tag],
+                     live=L("{v} h", v=("hours_week", None))),
+         per_hoop_condition,
+         logos_condition,
+         inp(x["c_compare"], "compare_heads", str(used["compare_heads"]), L("{v}", v=("row_heads", None)))],
+        answer=K.Answer(r["answer_label"], _num(c["pieces_per_week"], 1), x["pieces_week"],
+                        [rep["answer"]["second"], rep["answer"]["week"] +
+                         x["week_ticks"].format(hours=_num(m["hours_per_order"], 2),
+                                                week=f'{c["machine_hours_per_week"]:g}')],
+                        ticks=(m["hours_per_order"], c["machine_hours_per_week"]),
+                        live_lines=[
+                            L(r["answer_second"], quantity=("quantity", 0), weeks=("weeks_order", 2),
+                              hours=("hours_order", 2)),
+                            K.Live([(r["answer_week"], {"hours": ("hours_week", 1), "machine": m["name"],
+                                                        "heads": ("heads", None), "head_word": head_words("heads")}),
+                                    (x["week_ticks"], {"hours": ("hours_order", 2), "week": ("hours_week", None)})])]),
+        visuals=[K.BarChart(
+            x["chart_heads"],
+            x["chart_heads_caption"].format(n=len(heads_rows), machine=m["name"], heads=m["heads"]),
+            [str(row["heads"]) for row in heads_rows], [row["pieces_per_week"] for row in heads_rows],
+            [_num(row["pieces_per_week"], 0) for row in heads_rows], picked, x["heads_axis"])],
+    )
+
+    # 2. Cycle time
+    values = view.get("settings_values") or {}
+    stops_min = m["cycle_min"] - m["sew_min"]
+    per_hoop = used["pieces_per_hoop"]
+    breakdown = [
+        (x["color_changes"].format(n=m["color_changes"], s=f'{values.get("color_change_s", 0):g}'),
+         f'{_num(m["color_changes"] * values.get("color_change_s", 0) / 60, 2)} min'),
+        (x["trims"].format(n=used["trims"], s=f'{values.get("trim_s", 0):g}'),
+         f'{_num(used["trims"] * values.get("trim_s", 0) / 60, 2)} min'),
+        (x["hoop_change"], f'{_num(values.get("hoop_change_s", 0) / 60, 2)} min'),
+    ] + [(x[e["event"]], f'{_num(e["seconds"] / 60, 2)} min') for e in m["optional_events"]]
+    events = [x[e["event"]] for e in m["optional_events"]]
+    cycle_conditions = [
+        stitches_condition,
+        speed_condition,
+        inp(x["c_colors"], "colors", str(used["colors"]), L("{v}", v=("colors", None))),
+        inp(x["c_trims"], "trims", str(used["trims"]), L("{v}", v=("trims", None))),
+        setting("color_change_s", code="cc_s"), setting("trim_s", code="trim_s"),
+        setting("hoop_change_s", code="hoop_s"),
+        K.Condition(x["c_events"], ", ".join(events) if events else x["none"]),
+        machine_condition,
+        per_hoop_condition,
+    ]
+    if m["optional_events"] and any(e["event"] == "bobbin_change" for e in m["optional_events"]):
+        cc = out["cross_check"]
+        typed = cc.get("bobbin_change_source") == "typed"
+        cycle_conditions.append(K.Condition(x["c_bobbin_life"], _num(cc["bobbin_change_every_st"], 0),
+                                            [x["typed"] if typed else x["calculated"]],
+                                            live=L("{v}", v=("bobbin_typed" if typed else "bobbin_lasts", 0))))
+    cycle = K.Section(
+        "cycle", "clock", x["cycle"], x["q_cycle"], cycle_conditions,
+        answer=K.Answer(x["cycle_label"], _num(m["cycle_min"], 2), x["min_cycle"],
+                        [x["cycle_line"].format(per_piece=_num(m["min_per_piece"], 3), pieces=per_hoop,
+                                                piece_word=x["piece"] if per_hoop == 1 else x["pieces_word"],
+                                                heads=m["heads"], head_word=head_word(m["heads"])),
+                         x["cycle_split"].format(sew=_num(m["sew_min"], 2), stops=_num(stops_min, 2))],
+                        live_lines=[
+                            L(x["cycle_line"], per_piece=("min_piece", 3), pieces=("per_hoop", None),
+                              piece_word=(f'IF(per_hoop=1,"{x["piece"]}","{x["pieces_word"]}")', None),
+                              heads=("heads", None), head_word=head_words("heads")),
+                            L(x["cycle_split"], sew=("sew_min", 2), stops=("cycle_min-sew_min", 2))]),
+        visuals=[K.Split(x["chart_cycle"], x["chart_cycle_caption"].format(speed=_num(m["speed_spm"], 0)),
+                         [(x["sewing"], m["sew_min"], f'{_num(m["sew_min"], 2)} min', K.CHART_1),
+                          (x["stops"], stops_min, f'{_num(stops_min, 2)} min', K.CHART_2)], breakdown)],
+    )
+
+    # 3. Materials
+    item = named("thread_items", used["thread_item_id"])
+    bobbin = named("bobbins", used["bobbin_id"])
+    hoop = named("hoops", used["hoop_id"])
+    supply = settings.get("stabilizer_supply", {}).get("value")
+    supply_text = (x["sheets"].format(l=f'{values.get("stabilizer_sheet_length_in", 0):g}',
+                                      w=f'{values.get("stabilizer_sheet_width_in", 0):g}')
+                   if supply == "sheet" else x["rolls"].format(w=f'{values.get("stabilizer_roll_width_in", 0):g}'))
+    icons = {"cones_up": "needle_thread", "bobbins_up": "spiral"}
+    tiles = []
+    for mat in rep["materials"]:
+        if mat["code"].startswith("cost"):
+            continue
+        icon = icons.get(mat["code"], "package" if mat["code"].endswith("_t") else "stack")
+        to_buy = f'{mat["to_buy"]:,}' if isinstance(mat["to_buy"], int) else str(mat["to_buy"])
+        detail = f'{r["exact"]} {mat["exact"]}' + (f' · {mat["detail"]}' if mat["detail"] else "")
+        tiles.append(K.Tile(icon, mat["label"], to_buy, detail))
+    stabilizer_tile = tiles[2] if len(tiles) > 2 else None
+    materials = K.Section(
+        "materials", "needle_thread", x["materials"], x["q_materials"],
+        [stitches_condition,
+         logos_condition,
+         quantity_condition,
+         inp(x["c_thread"], "thread_item_id", f'{item["name"]}, {item.get("tex", "")} tex',
+             L("{name}, {tex} tex", name=item["name"], tex=("tex", None))),
+         K.Condition(x["c_thread_waste"], f'{item.get("waste_percent", "")} %', live=L("{v} %", v=("waste", None))),
+         setting("needle_mm_per_stitch", code="needle_mm"),
+         inp(x["c_bobbin"], "bobbin_id", f'{bobbin["name"]}, {bobbin.get("length_m", "")} m',
+             L("{name}, {v} m", name=bobbin["name"], v=("bobbin_len", None))),
+         setting("bobbin_mm_per_stitch", code="bobbin_mm"), setting("bobbin_waste_percent", code="bobbin_waste"),
+         inp(x["c_hoop"], "hoop_id", f'{hoop["name"]}, {hoop.get("length_in", "")} × {hoop.get("width_in", "")} in',
+             L("{name}, {l} × {w} in", name=hoop["name"], l=("hoop_len", None), w=("hoop_wid", None))),
+         setting("cut_margin_in", code="margin"),
+         K.Condition(x["c_supply"], supply_text, setting("stabilizer_supply").tags),
+         inp(x["c_layers"], "layers", str(used["layers"]), L("{v}", v=("layers", None))),
+         setting("stabilizer_waste_percent", code="mat_waste"),
+         inp(x["c_topping"], "topping", r["yes"] if used["topping"] else r["no"])],
+        tiles=tiles, notes=[x["materials_note"]],
+    )
+
+    sections = [capacity, cycle, materials]
+    stabilizer_code = next((mat["code"] for mat in rep["materials"][2:3]), None)
+    cover = [
+        K.CoverLine("gauge", x["capacity"], _num(c["pieces_per_week"], 1), x["pieces_week"],
+                    x["cover_capacity"].format(quantity=quantity, weeks=_num(c["weeks_for_order"], 2),
+                                               hours=_num(m["hours_per_order"], 2)), "capacity",
+                    live_detail=L(x["cover_capacity"], quantity=("quantity", 0), weeks=("weeks_order", 2),
+                                  hours=("hours_order", 2))),
+        K.CoverLine("clock", x["cycle"], _num(m["cycle_min"], 2), x["min_cycle"],
+                    x["cover_cycle"].format(per_piece=_num(m["min_per_piece"], 3), heads=m["heads"],
+                                            head_word=head_word(m["heads"])), "cycle",
+                    live_detail=L(x["cover_cycle"], per_piece=("min_piece", 3), heads=("heads", None),
+                                  head_word=head_words("heads"))),
+        K.CoverLine("needle_thread", x["materials"], f'{n["cones_up"]:,}', x["cones_unit"],
+                    x["cover_materials"].format(bobbins=f'{b["per_order_each_up"]:,}',
+                                                stabilizer=(f'{stabilizer_tile.value} {stabilizer_tile.label.lower()}'
+                                                            if stabilizer_tile else "")), "materials",
+                    live_detail=L(x["cover_materials"].replace("{stabilizer}", "{stab_n} {stab_label}"),
+                                  bobbins=("bobbins_up", 0),
+                                  stab_n=(stabilizer_code, 0) if stabilizer_tile else "",
+                                  stab_label=stabilizer_tile.label.lower() if stabilizer_tile else "")),
+    ]
+
+    # 4. Cost, for PowerUser and Admin only
+    if shows_costs:
+        cost = out["cost"]
+        price = values.get("cone_price", 0)
+        used_cost, bought = cost["thread_per_order_exact"], cost["thread_per_order_up"]
+        sections.append(K.Section(
+            "cost", "coin", x["cost"], x["q_cost"],
+            [K.Condition(x["c_cones"], f'{n["cones_up"]:,} ({r["exact"].lower()} {_num(n["cones_exact"], 2)})',
+                         live=L("{up} ({exact} {e})", up=("cones_up", 0), exact=r["exact"].lower(),
+                                e=("cones_exact", 2))),
+             setting("cone_price", code="cone_price"),
+             inp(x["c_thread"], "thread_item_id", item["name"]),
+             quantity_condition],
+            answer=K.Answer(x["cost_label"], _num(bought, 2), "",
+                            [x["cost_line"].format(exact=_num(used_cost, 2), per_piece=_num(cost["thread_per_piece"], 4)),
+                             x["cost_rate"].format(price=_num(price, 2))],
+                            live_lines=[L(x["cost_line"], exact=("cost_order", 2), per_piece=("cost_piece", 4)),
+                                        L(x["cost_rate"], price=("cone_price", 2))]),
+            visuals=[K.Split(x["chart_cost"], x["chart_cost_caption"],
+                             [(x["thread_used"], used_cost, _num(used_cost, 2), K.CHART_1),
+                              (x["left_on_cones"], bought - used_cost, _num(bought - used_cost, 2), K.CHART_2)])],
+        ))
+        cover.append(K.CoverLine("coin", x["cost"], _num(bought, 2), x["cost_unit"],
+                                 x["cover_cost"].format(cones=f'{n["cones_up"]:,}',
+                                                        per_piece=_num(cost["thread_per_piece"], 4)), "cost",
+                                 live_detail=L(x["cover_cost"], cones=("cones_up", 0),
+                                               per_piece=("cost_piece", 4))))
+
+    # Each section carries its own math, from the same tree the page shows.
+    where = {"capacity": ("capacity", "heads"), "machine": ("cycle",), "needle": ("materials",),
+             "bobbin": ("materials",), "backing": ("materials",), "topping": ("materials",), "cost": ("cost",)}
+    by_key = {s.key: s for s in sections}
+    for step in rep["math"].steps:
+        result = step["result"]
+        shown = f'{mathview.show_number(result.value, result.decimals)} {result.unit}'.strip()
+        target = {"capacity": "capacity", "heads": "capacity"}.get(step["key"], where.get(step["key"], ("",))[0])
+        if target in by_key:
+            by_key[target].math.append(K.MathStep(step["title"], shown, [f.parts(lang) for f in step["formulas"]]))
+
+    # Solo mode has no accounts: the run was made by whoever uses this computer, so say that instead of a user name.
+    template = x["meta_solo"] if view["run_by"] == SOLO_USER else x["meta"]
+    meta = template.format(by=view["run_by"], at=view["run_at"][:16].replace("T", " "),
+                            version=view["settings_version"], units=x["units_metric"] if units == "metric" else x["units_us"])
+    words = K.Words(
+        report=x["report"], answers=x["answers"], section_of=x["section_of"], go_to=x["go_to"],
+        conditions=x["conditions"], answer=x["answer"], math=x["math"], math_lead=x["math_short"],
+        appendix=x["appendix"], appendix_lead=x["appendix_lead"], defaults=r["defaults"],
+        defaults_lead=r["defaults_lead"], no_defaults=r["no_defaults"], standalone=x["standalone"],
+        footer=f'{r["app"]} · {r["by"]} · {r["page"]}',
+    )
+    appendix = [
+        K.Table(w["head_comparison"], head_columns(lang), head_rows(view, lang), [12, 26, 30, 30, 34, 26],
+                {0, 1, 2, 3, 4, 5}),
+        K.Table(r["details"], [w["section"], w["item"], w["per_piece"], w["per_order"], w["unit"]],
+                table_rows(view, lang, units), [34, 74, 22, 24, 16], {2, 3}),
+        K.Table(w["settings"], [w["setting"], w["value"], w["unit"], w["source"], w["flags"]],
+                settings_rows(view, lang), [52, 16, 16, 34, 52], {1}),
+        K.Table(w["warnings"], [w["row"], w["message"]], warning_rows(view, lang) or [[w["none"], ""]], [50, 120]),
+    ]
+    return K.Report(r["app"], view["name"], meta, words, cover, [(k, v) for k, v in rep["defaults"]], sections,
+                    appendix)
+
+
+def to_pdf(view: dict, lang: str, units: str) -> bytes:
+    """The report: a cover with one line per answer, a section for each that stands alone, then the full tables."""
+    return report_kit.render(pdf_report(view, lang, units))
+
+
+def handoff(view: dict, purpose: str) -> dict:
+    """The JSON hand-off file: quantities and minutes only, never a rate or a cost."""
+    out = view["output"]
+    inputs = view["inputs"]
+    sources = {s["name"]: s["source"] for s in view["settings"]}
+    bobbin_waste = next((s["value"] for s in view["settings"] if s["name"] == "bobbin_waste_percent"), None)
+    materials = []
+    for item in out["needle"]["items"]:
+        materials.append({"item": f'Needle thread: {item["name"]} ({item["color"]})', "unit": "lb",
+                          "quantity": item["per_order_lb"], "waste_percent": item["waste_percent"], "source": "derived"})
+        materials.append({"item": f'Needle thread cones: {item["name"]} ({item["color"]})', "unit": "cones",
+                          "quantity": item["cones_up"], "waste_percent": item["waste_percent"], "source": "derived"})
+    b = out["bobbin"]
+    if b["bom_unit"] == "each":
+        materials.append({"item": f'Bobbins ({b["name"]})', "unit": "each", "quantity": b["per_order_each_up"],
+                          "waste_percent": bobbin_waste, "source": "derived"})
+    else:
+        materials.append({"item": f'Bobbin thread ({b["name"]})', "unit": "lb", "quantity": b["per_order_lb"],
+                          "waste_percent": bobbin_waste, "source": "derived"})
+    for key, label in (("backing", "Backing"), ("topping", "Topping")):
+        s = out.get(key)
+        if not s:
+            continue
+        prefix = "stabilizer" if key == "backing" else "topping"
+        waste_source = sources.get(f"{prefix}_waste_percent", "default")
+        if s["supply"] == "sheet":
+            materials.append({"item": f"{label}, pre-cut sheet", "unit": "each", "quantity": s["sheets_per_order_up"],
+                              "waste_percent": s["waste_percent"], "source": waste_source})
+        else:
+            materials.append({"item": f"{label}, roll", "unit": "yd",
+                              "quantity": s["roll_length_per_order_m"] / M_PER_YD,
+                              "waste_percent": s["waste_percent"], "source": waste_source})
+    m = out["machine"]
+    work = [{"area": "Embroidery", "step": "Embroider", "resource": m["name"], "driver": "pieces",
+             "count": inputs["quantity"], "minutes_per_unit": m["min_per_piece"], "minutes": m["min_per_order"],
+             "source": "derived"}]
+    flags = []
+    costs = cost_settings()
+    estimated = [s["name"] for s in view["settings"] if s["estimated"] and s["name"] not in costs]
+    if estimated:
+        flags.append("Estimated until verified: " + ", ".join(SETTINGS["en"].get(n, n) for n in estimated))
+    if any(n not in costs for n in view["one_run_changes"]):
+        flags.append("Changed for this run only: " + ", ".join(SETTINGS["en"].get(n, n) for n in view["one_run_changes"] if n not in costs))
+    flags += [warning_text("en", x) for x in out["warnings"]]
+    return {
+        "format_version": FORMAT_VERSION,
+        "conventions_version": CONVENTIONS_VERSION,
+        "calculator": "embroidery-calculator",
+        "app_version": __version__,
+        "purpose": purpose,
+        "created_at": datetime.fromisoformat(view["run_at"]).isoformat(timespec="seconds"),
+        "settings_version": view["settings_version"],
+        "order": {"name": view["name"], "quantity": inputs["quantity"], "unit": "pieces"},
+        "work_lines": work,
+        "material_lines": materials,
+        "flags": flags,
+    }
+
+
+def json_bytes(body: dict) -> bytes:
+    return json.dumps(body, indent=2, ensure_ascii=False).encode("utf-8")

@@ -1,0 +1,44 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
+import en from '@/guide/en.md?raw'
+import es from '@/guide/es.md?raw'
+import { parseGuide } from '@/guide/parse'
+
+const { t, locale } = useI18n()
+const blocks = computed(() => parseGuide(locale.value === 'es' ? es : en))
+</script>
+
+<template>
+  <article class="flex max-w-3xl flex-col gap-3" data-testid="guide">
+    <h2 class="text-heading-3">
+      {{ t('guide.title') }}
+    </h2>
+    <template v-for="(block, n) in blocks" :key="n">
+      <h3 v-if="block.kind === 'heading'" class="mt-2 text-heading-4">
+        {{ block.text }}
+      </h3>
+      <p v-else-if="block.kind === 'paragraph'" class="text-body">
+        {{ block.text }}
+      </p>
+      <dl v-else class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 rounded-md border border-border bg-card p-3 text-body-compact">
+        <template v-for="([label, value], i) in block.inputs" :key="`i${i}`">
+          <dt class="text-muted-foreground">
+            {{ label }}
+          </dt>
+          <dd class="tabular-nums">
+            {{ value }}
+          </dd>
+        </template>
+        <template v-for="([label, value], i) in block.expects" :key="`e${i}`">
+          <dt class="font-semibold">
+            {{ label }}
+          </dt>
+          <dd class="font-semibold tabular-nums">
+            {{ value }}
+          </dd>
+        </template>
+      </dl>
+    </template>
+  </article>
+</template>

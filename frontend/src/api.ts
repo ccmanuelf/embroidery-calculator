@@ -1,0 +1,172 @@
+// Every call the page makes to the backend, in one place. backend/tests/test_no_orphans.py reads this file and checks
+// that each route has a caller here and each call here has a route: write each call as call('METHOD', '/api/...').
+
+export type Role = 'reader' | 'creator' | 'poweruser' | 'admin'
+export type Units = 'us' | 'metric'
+export type Lang = 'en' | 'es'
+
+export interface Me { mode: 'solo' | 'team', signed_in: boolean, username?: string, role?: Role }
+
+export interface SettingMeta {
+  group: string
+  value: unknown
+  unit: string
+  kind: 'number' | 'choice' | 'bool'
+  min?: number
+  max?: number
+  choices?: string[]
+  optional?: boolean
+  integer?: boolean
+  source: string
+  estimated?: boolean
+  note?: string
+  default: unknown
+  differs_from_default: boolean
+}
+
+export interface ListRow { id: string, name: string, [field: string]: string | number }
+export interface Lists { thread_items: ListRow[], hoops: ListRow[], machines: ListRow[], bobbins: ListRow[] }
+
+export interface Labels {
+  settings: Record<string, string>
+  words: Record<string, string>
+  warnings: Record<string, string>
+  sources: Record<string, string>
+}
+
+export interface Settings {
+  version: number
+  saved_by: string
+  saved_at: string
+  settings: Record<string, SettingMeta>
+  lists: Lists
+  read_only: boolean
+  shows_costs: boolean
+  source_tags: string[]
+  legal_max_hours: number
+  labels: Record<Lang, Labels>
+}
+
+export interface ColorRow { stitches: string, thread_item_id: string }
+
+// Numbers travel as the text the person typed; the backend checks them and names the field it refuses.
+export interface Inputs {
+  stitches: string
+  colors: string
+  trims: string
+  logos: string
+  pieces_per_hoop: string
+  quantity: string
+  hoop_id: string
+  layers: string
+  topping: boolean
+  thread_item_id: string
+  machine_id: string
+  bobbin_id: string
+  compare_heads: string
+  bobbin_stitches: string
+  stitches_per_color?: ColorRow[]
+}
+
+export interface Shown {
+  columns: string[]
+  rows: string[][]
+  settings_columns: string[]
+  settings: string[][]
+  warnings: string[][]
+  head_title: string
+  head_columns: string[]
+  heads: string[][]
+}
+
+export interface ResultView {
+  id: number
+  name: string
+  run_by: string
+  run_at: string
+  settings_version: number
+  inputs: Record<string, unknown>
+  output: Record<string, any>
+  one_run_changes: Record<string, unknown>
+  shows_costs: boolean
+  shown?: Shown
+  math?: MathStepView[]
+  lists?: Lists
+}
+
+export interface FormulaPart { type: 'text' | 'name' | 'number', text: string }
+export interface FormulaView { code: string, formula: FormulaPart[], values: FormulaPart[], unit: string, value: number }
+export interface MathStepView { key: string, title: string, result: string, formulas: FormulaView[] }
+
+export type RunBody = { name: string, inputs: Partial<Inputs>, one_run?: Record<string, unknown> }
+
+export interface ResultRow {
+  id: number
+  name: string
+  run_by: string
+  run_at: string
+  settings_version: number
+  quantity: number
+  stitches: number
+  one_run: boolean
+}
+
+export interface Version { version: number, saved_by: string, saved_at: string, note: string }
+export interface Account { id: number, username: string, role: Role, active: boolean }
+
+/** A refusal from the backend: its status and the detail it sent, such as {error: 'required', field: 'quantity'}. */
+export class ApiError extends Error {
+  constructor(public status: number, public detail: { error?: string, field?: string, params?: Record<string, unknown> }) {
+    super(detail.error ?? `HTTP ${status}`)
+  }
+}
+
+async function call<T>(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, body?: unknown): Promise<T> {
+  const response = await fetch(path, {
+    method,
+    headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+    credentials: 'same-origin',
+  })
+  let answer: any = null
+  try {
+    answer = await response.json()
+  }
+  catch {
+    // An empty or non-JSON answer: the status below decides.
+  }
+  if (!response.ok)
+    throw new ApiError(response.status, answer?.detail ?? {})
+  return answer as T
+}
+
+/** An address for a link, such as a download; the browser fetches it with the same sign-in cookie. */
+function link(_method: 'GET', path: string, query: Record<string, string>) {
+  return `${path}?${new URLSearchParams(query)}`
+}
+
+export const api = {
+  me: () => call<Me>('GET', '/api/me'),
+  signIn: (username: string, password: string) => call<Me>('POST', '/api/session', { username, password }),
+  signOut: () => call<{ signed_in: false }>('DELETE', '/api/session'),
+  setMode: (mode: 'solo' | 'team', username?: string, password?: string) =>
+    call<{ mode: string }>('POST', '/api/mode', { mode, username, password }),
+  settings: () => call<Settings>('GET', '/api/settings'),
+  saveSettings: (body: { settings?: Record<string, unknown>, sources?: Record<string, string>, notes?: Record<string, string>, lists?: Lists, note?: string }) =>
+    call<{ version: number, changed: boolean }>('PUT', '/api/settings', body),
+  versions: () => call<Version[]>('GET', '/api/settings/versions'),
+  calculate: (body: RunBody, lang: Lang, units: Units) =>
+    call<ResultView>('POST', `/api/calculate?${new URLSearchParams({ lang, units })}`, body),
+  preview: (body: RunBody, lang: Lang, units: Units) =>
+    call<ResultView>('POST', `/api/preview?${new URLSearchParams({ lang, units })}`, body),
+  lastInputs: () => call<{ inputs: Partial<Inputs> | null }>('GET', '/api/last-inputs'),
+  results: () => call<ResultRow[]>('GET', '/api/results'),
+  result: (id: number, lang: Lang, units: Units) =>
+    call<ResultView>('GET', `/api/results/${id}?${new URLSearchParams({ lang, units })}`),
+  exportLink: (id: number, fmt: 'csv' | 'xlsx' | 'pdf' | 'json', query: Record<string, string>) =>
+    link('GET', `/api/results/${id}/export/${fmt}`, query),
+  users: () => call<Account[]>('GET', '/api/users'),
+  addUser: (username: string, password: string, role: Role) => call<Account>('POST', '/api/users', { username, password, role }),
+  changeUser: (id: number, change: { role?: Role, active?: boolean, password?: string }) =>
+    call<Account>('PATCH', `/api/users/${id}`, change),
+}

@@ -1,0 +1,4 @@
+# What the tests add. requirements-dev.txt is generated from this: see the README.
+-r requirements.in
+pytest==9.1.1
+httpx==0.29.0

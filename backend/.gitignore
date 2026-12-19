@@ -1,0 +1,5 @@
+.venv/
+__pycache__/
+.pytest_cache/
+# The settings store and saved results: this machine's data, never committed.
+data/

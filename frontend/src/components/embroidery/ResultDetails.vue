@@ -1,0 +1,126 @@
+<script setup lang="ts">
+import type { ColDef } from 'ag-grid-community'
+import type { ResultView } from '@/api'
+import type { Formula } from '@/lib/formula'
+import { IconAlertTriangle, IconListDetails, IconMathFunction, IconSettings, IconTable } from '@tabler/icons-vue'
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
+import FormulaLine from '@/components/calc/FormulaLine.vue'
+import MathStep from '@/components/calc/MathStep.vue'
+import DataGrid from '@/components/shared/DataGrid.vue'
+import { fieldName } from '@/store'
+
+// Under the answer: the inputs that took a default, the math behind every number (rule 16), the heads compared,
+// any warning, and the settings the result used (read-only to Creator and Reader, beside the result they shape).
+const props = defineProps<{ view: ResultView, mathId: string }>()
+const { t } = useI18n()
+
+function grid(columns: string[], rows: string[][], numeric: number[] = [], wide = 1) {
+  const defs: ColDef[] = columns.map((header, i) => ({
+    field: `c${i}`,
+    headerName: header,
+    sortable: false,
+    ...(numeric.includes(i) ? { type: 'rightAligned' } : {}),
+    ...(i === wide ? { flex: 1, minWidth: 240 } : {}),
+  }))
+  const data = rows.map((row, n) => Object.fromEntries([['id', n], ...row.map((cell, i) => [`c${i}`, cell])]))
+  return { defs, data }
+}
+
+const shown = computed(() => props.view.shown)
+const rows = computed(() => (shown.value ? grid(shown.value.columns, shown.value.rows, [2, 3]) : null))
+const heads = computed(() => (shown.value ? grid(shown.value.head_columns, shown.value.heads, [0, 1, 2, 3, 4, 5], -1) : null))
+const settings = computed(() => (shown.value ? grid(shown.value.settings_columns, shown.value.settings, [], 0) : null))
+const warnings = computed(() => shown.value?.warnings ?? [])
+
+// Each input that took a default, with the value it took, so a default is never mistaken for a typed value.
+const defaults = computed(() => {
+  const used = props.view.output.inputs_used
+  const lists: Record<string, { id: string, name: string }[]> = (props.view.lists as any) ?? {}
+  const listName: Record<string, string> = { hoop_id: 'hoops', thread_item_id: 'thread_items', machine_id: 'machines', bobbin_id: 'bobbins' }
+  return ((props.view.output.defaults_used ?? []) as string[]).map((name) => {
+    let value: unknown = used[name]
+    if (listName[name])
+      value = (lists[listName[name]] ?? []).find((row: { id: string }) => row.id === value)?.name ?? value
+    if (name === 'topping')
+      value = value ? t('defaults.yes') : t('defaults.no')
+    return { name, label: fieldName(name), value: String(value) }
+  })
+})
+const asFormula = (f: unknown) => f as Formula
+</script>
+
+<template>
+  <div class="details">
+    <section v-if="defaults.length" class="panel" aria-labelledby="defaults-heading" data-testid="defaults-used">
+      <div class="ph">
+        <h3 id="defaults-heading" class="hic"><IconListDetails class="ic" aria-hidden="true" />{{ t('defaults.title') }}</h3>
+        <span class="muted">{{ t('defaults.lead') }}</span>
+      </div>
+      <ul class="chips">
+        <li v-for="d in defaults" :key="d.name" class="dchip"><span>{{ d.label }}</span><b class="num">{{ d.value }}</b></li>
+      </ul>
+    </section>
+
+    <section v-if="view.math?.length" :id="mathId" class="panel" :aria-labelledby="`${mathId}-heading`" data-testid="math">
+      <div class="ph">
+        <h3 :id="`${mathId}-heading`" class="hic" tabindex="-1"><IconMathFunction class="ic" aria-hidden="true" />{{ t('calc.mathTitle') }}</h3>
+        <span class="muted">{{ t('calc.mathLead') }}</span>
+      </div>
+      <p class="mread">{{ t('calc.mathRead') }}</p>
+      <MathStep v-for="(step, i) in view.math" :key="step.key" :index="i + 1" :title="step.title" :result="step.result">
+        <FormulaLine v-for="f in step.formulas" :key="f.code" :formula="asFormula(f)" />
+      </MathStep>
+    </section>
+
+    <section v-if="heads" class="panel" aria-labelledby="heads-heading">
+      <div class="ph">
+        <h3 id="heads-heading" class="hic"><IconTable class="ic" aria-hidden="true" />{{ shown?.head_title }}</h3>
+        <span class="muted">{{ t('heads.lead') }}</span>
+      </div>
+      <DataGrid :rows="heads.data" :columns="heads.defs" data-testid="result-heads" />
+    </section>
+
+    <section v-if="warnings.length" class="panel warn" aria-labelledby="warnings-heading" data-testid="result-warnings">
+      <div class="ph">
+        <h3 id="warnings-heading" class="hic"><IconAlertTriangle class="ic" aria-hidden="true" />{{ t('result.warnings') }}</h3>
+      </div>
+      <ul class="wl">
+        <li v-for="(row, n) in warnings" :key="n">{{ row.join(': ') }}</li>
+      </ul>
+    </section>
+
+    <section v-if="rows" class="panel" aria-labelledby="rows-heading">
+      <div class="ph">
+        <h3 id="rows-heading" class="hic"><IconTable class="ic" aria-hidden="true" />{{ t('result.tables') }}</h3>
+      </div>
+      <DataGrid :rows="rows.data" :columns="rows.defs" data-testid="result-rows" />
+    </section>
+
+    <section v-if="settings" class="panel" aria-labelledby="settings-used-heading">
+      <div class="ph">
+        <h3 id="settings-used-heading" class="hic"><IconSettings class="ic" aria-hidden="true" />{{ t('result.settingsUsed') }}</h3>
+        <span class="muted">{{ t('result.settingsLead') }}</span>
+      </div>
+      <DataGrid :rows="settings.data" :columns="settings.defs" data-testid="result-settings" />
+    </section>
+  </div>
+</template>
+
+<style scoped>
+.details { display: flex; flex-direction: column; gap: 20px; padding-top: 28px; }
+.panel { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-xl); padding: 20px; min-width: 0; }
+.panel.warn { border-color: var(--warning-line); }
+.ph { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.ph h3 { font-size: 17px; font-weight: 700; }
+.hic { display: inline-flex; align-items: center; gap: 8px; }
+.hic :deep(svg) { color: var(--subtle-foreground); }
+.muted { color: var(--muted-foreground); font-size: 14px; }
+.mread { font-size: 14px; color: var(--muted-foreground); margin: 0 0 8px; max-width: 70ch; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.dchip { display: inline-flex; gap: 6px; align-items: baseline; border: 1px solid var(--border-strong); border-radius: 10px; padding: 4px 10px; font-size: 14px; color: var(--muted-foreground); }
+.dchip b { color: var(--foreground); font-weight: 600; }
+.wl { margin: 0; padding-left: 20px; font-size: 15px; }
+.wl li { margin: 4px 0; }
+@container (max-width: 700px) { .panel { padding: 14px; border-radius: var(--radius); } }
+</style>

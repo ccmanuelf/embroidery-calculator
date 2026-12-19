@@ -1,0 +1,6 @@
+# This machine's settings stay out of git; .env.example shows the names. See the README's Ports section.
+.env
+.env.*
+!.env.example
+# Private check files live outside the repo; a copy dropped here by mistake is never committed.
+private-checks/

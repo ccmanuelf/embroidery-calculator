@@ -1,0 +1,570 @@
+"""The math behind every number (visual standard rule 16; conventions note v1.3, section 8).
+
+Every result of a run is written as a named formula whose groups are all wrapped in parentheses (the outer and the
+redundant ones too, every name and number in its own), so a reader never has to remember operator order. Each formula
+is shown three ways from the same tree:
+
+- on screen and in the PDF: plain-word names, then a line with this run's numbers in it and the result;
+- in the XLSX: a live formula on code-style names, rounded the way the screen shows it;
+- as plain text, for tests.
+
+A result is worked out from the numbers as they are shown (rounded to their decimals), and the next formula uses that
+shown result, so anyone can redo the chain by hand, line by line, and land on the same numbers. Each formula carries
+the exact value the calculation produced, and the tests check that the two agree at the decimals shown.
+"""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass, field
+
+from app import threadmath as tm
+
+SQ_M_PER_SQ_IN = 0.00064516
+OZ_PER_SQ_YD_IN_G_PER_SQ_M = 33.906
+
+
+# ---------------------------------------------------------------- the tree
+
+@dataclass
+class Q:
+    """A named quantity: an input, a setting, a constant or an earlier result."""
+    code: str
+    label: str
+    value: float
+    decimals: int | None = None
+    src: str = ""  # where an input comes from: "input:<name>", "setting:<name>" or "list"
+
+
+@dataclass
+class Term:
+    kind: str  # "q", "group", "fn"
+    op: str = ""
+    terms: list = field(default_factory=list)
+    q: Q | None = None
+
+
+def _leaf(x) -> Term:
+    if isinstance(x, Term):
+        return x
+    if isinstance(x, Q):
+        return Term("q", q=x)
+    raise TypeError(x)
+
+
+def _group(op: str, terms) -> Term:
+    if len(terms) < 2:
+        raise ValueError(f"A {op} group needs two terms or more")
+    return Term("group", op=op, terms=[_leaf(t) for t in terms])
+
+
+def add(*t): return _group("+", t)
+def sub(a, b): return _group("−", (a, b))
+def mul(*t): return _group("×", t)
+def div(a, b): return _group("÷", (a, b))
+def round_up(t): return Term("fn", op="roundUp", terms=[_leaf(t)])
+def larger(*t): return Term("fn", op="larger", terms=[_leaf(x) for x in t])
+
+
+def shown(value: float, decimals: int | None) -> float:
+    return value if decimals is None else round(value, decimals)
+
+
+def show_number(value: float, decimals: int | None = None) -> str:
+    """As the page's showNumber: rounded to its decimals, no thousands separator, no trailing zeros."""
+    if not math.isfinite(value):
+        return "—"
+    v = shown(value, decimals)
+    if float(v).is_integer():
+        return str(int(v))
+    text = f"{v:.{decimals if decimals is not None else 10}f}".rstrip("0").rstrip(".")
+    return text
+
+
+def evaluate(term: Term) -> float:
+    if term.kind == "q":
+        return shown(term.q.value, term.q.decimals)
+    values = [evaluate(t) for t in term.terms]
+    if term.kind == "fn":
+        if term.op == "roundUp":
+            return float(math.ceil(values[0] - 1e-9))
+        return max(values) if term.op == "larger" else min(values)
+    if term.op == "+":
+        return sum(values)
+    if term.op == "−":
+        return values[0] - sum(values[1:])
+    if term.op == "×":
+        out = 1.0
+        for v in values:
+            out *= v
+        return out
+    out = values[0]
+    for v in values[1:]:
+        out /= v
+    return out
+
+
+FN_WORDS = {
+    "en": {"roundUp": "round up of", "larger": "larger of"},
+    "es": {"roundUp": "redondeo hacia arriba de", "larger": "el mayor de"},
+}
+
+
+def _render(term: Term, lang: str, numbers: bool) -> list[dict]:
+    if term.kind == "q":
+        q = term.q
+        return [{"type": "text", "text": "("},
+                {"type": "number", "text": show_number(q.value, q.decimals)} if numbers else {"type": "name", "text": q.label},
+                {"type": "text", "text": ")"}]
+    inner = [_render(t, lang, numbers) for t in term.terms]
+    joiner = {"type": "text", "text": f" {term.op} " if term.kind == "group" else ", "}
+    parts: list[dict] = [{"type": "text", "text": f"{FN_WORDS[lang][term.op]} (" if term.kind == "fn" else "("}]
+    for i, p in enumerate(inner):
+        if i:
+            parts.append(dict(joiner))
+        parts.extend(p)
+    parts.append({"type": "text", "text": ")"})
+    return parts
+
+
+def _merge(parts: list[dict]) -> list[dict]:
+    out: list[dict] = []
+    for p in parts:
+        if out and out[-1]["type"] == "text" and p["type"] == "text":
+            out[-1] = {"type": "text", "text": out[-1]["text"] + p["text"]}
+        else:
+            out.append(dict(p))
+    return out
+
+
+XL_OPS = {"+": "+", "−": "-", "×": "*", "÷": "/"}
+
+
+def excel(term: Term, names: dict[str, str]) -> str:
+    """The same tree as a spreadsheet formula. A quantity with a code in `names` is a reference to that named cell;
+    any other quantity is a constant written as its number."""
+    if term.kind == "q":
+        q = term.q
+        return f"({names[q.code]})" if q.code in names else f"({show_number(q.value, q.decimals)})"
+    inner = [excel(t, names) for t in term.terms]
+    if term.kind == "fn":
+        if term.op == "roundUp":
+            return f"ROUNDUP(ROUND({inner[0]},9),0)"
+        return f"MAX({','.join(inner)})"
+    return "(" + XL_OPS[term.op].join(inner) + ")"
+
+
+@dataclass
+class Formula:
+    code: str
+    label: str
+    term: Term
+    decimals: int | None
+    unit: str
+    exact: float  # what the calculation itself produced, before any rounding
+    value: float = 0.0
+
+    def __post_init__(self):
+        self.value = shown(evaluate(self.term), self.decimals)
+
+    @property
+    def result(self) -> Q:
+        return Q(self.code, self.label, self.value, self.decimals)
+
+    def parts(self, lang: str) -> dict:
+        return {
+            "code": self.code,
+            "formula": _merge([{"type": "name", "text": self.label}, {"type": "text", "text": " = "},
+                               *_render(self.term, lang, False)]),
+            "values": _merge([{"type": "text", "text": "= "}, *_render(self.term, lang, True),
+                              {"type": "text", "text": " = "},
+                              {"type": "number", "text": show_number(self.value, self.decimals)}]),
+            "unit": self.unit,
+            "value": self.value,
+            "decimals": self.decimals,
+            "exact": self.exact,
+        }
+
+
+def as_text(parts: list[dict]) -> str:
+    return "".join(p["text"] for p in parts)
+
+
+# ---------------------------------------------------------------- the words
+
+# Plain-word names (English, Spanish). Code-style names are the keys.
+N = {
+    "stitches": ("Stitches per logo", "Puntadas por logo"),
+    "item_stitches": ("Stitches in this thread item", "Puntadas de este hilo"),
+    "logos": ("Logos per piece", "Logos por pieza"),
+    "quantity": ("Order quantity", "Cantidad de la orden"),
+    "colors": ("Colors", "Colores"),
+    "trims": ("Trims", "Cortes de hilo"),
+    "per_hoop": ("Pieces per hoop", "Piezas por bastidor"),
+    "needle_mm": ("Needle thread per stitch (mm)", "Hilo de aguja por puntada (mm)"),
+    "waste": ("Thread waste (%)", "Desperdicio de hilo (%)"),
+    "tex": ("Thread tex", "Tex del hilo"),
+    "cone_m": ("Cone length (m)", "Largo del cono (m)"),
+    "mm_per_m": ("mm per m", "mm por m"),
+    "pct": ("Percent", "Por ciento"),
+    "one": ("One", "Uno"),
+    "m_per_yd": ("m per yd", "m por yd"),
+    "g_per_kg_m": ("1,000 m per tex", "1,000 m por tex"),
+    "g_per_lb": ("g per lb", "g por lb"),
+    "needle_m_piece": ("Needle thread per piece (m)", "Hilo de aguja por pieza (m)"),
+    "needle_m_order": ("Needle thread per order (m)", "Hilo de aguja por orden (m)"),
+    "needle_yd_order": ("Needle thread per order (yd)", "Hilo de aguja por orden (yd)"),
+    "needle_g_order": ("Needle thread per order (g)", "Hilo de aguja por orden (g)"),
+    "needle_lb_order": ("Needle thread per order (lb)", "Hilo de aguja por orden (lb)"),
+    "cones_exact": ("Cones, exact", "Conos, exacto"),
+    "cones_up": ("Cones to buy", "Conos a comprar"),
+    "cones_min": ("Cones to buy, at least one per color", "Conos a comprar, al menos uno por color"),
+    "bobbin_mm": ("Bobbin thread per stitch (mm)", "Hilo de bobina por puntada (mm)"),
+    "bobbin_waste": ("Bobbin thread waste (%)", "Desperdicio de hilo de bobina (%)"),
+    "bobbin_tex": ("Bobbin thread tex", "Tex del hilo de bobina"),
+    "bobbin_len": ("Bobbin length (m)", "Largo de la bobina (m)"),
+    "bobbin_m_piece": ("Bobbin thread per piece (m)", "Hilo de bobina por pieza (m)"),
+    "bobbin_m_order": ("Bobbin thread per order (m)", "Hilo de bobina por orden (m)"),
+    "bobbin_yd_order": ("Bobbin thread per order (yd)", "Hilo de bobina por orden (yd)"),
+    "bobbin_g_order": ("Bobbin thread per order (g)", "Hilo de bobina por orden (g)"),
+    "bobbin_lb_order": ("Bobbin thread per order (lb)", "Hilo de bobina por orden (lb)"),
+    "bobbins_exact": ("Bobbins, exact", "Bobinas, exacto"),
+    "bobbins_up": ("Bobbins to buy", "Bobinas a comprar"),
+    "bobbin_lasts": ("Stitches one bobbin lasts", "Puntadas que dura una bobina"),
+    "bobbin_typed": ("Stitches one bobbin lasts, typed", "Puntadas que dura una bobina, escritas"),
+    "hoop_len": ("Hoop length (in)", "Largo del bastidor (in)"),
+    "hoop_wid": ("Hoop width (in)", "Ancho del bastidor (in)"),
+    "margin": ("Cut margin per side (in)", "Margen de corte por lado (in)"),
+    "two": ("Two sides", "Dos lados"),
+    "cut_len": ("Cut length (in)", "Largo del corte (in)"),
+    "cut_wid": ("Cut width (in)", "Ancho del corte (in)"),
+    "layers": ("Layers", "Capas"),
+    "pieces_garment": ("Cut pieces per garment", "Cortes por prenda"),
+    "mat_waste": ("Waste (%)", "Desperdicio (%)"),
+    "sheets_exact": ("Sheets, exact", "Hojas, exacto"),
+    "sheets_up": ("Sheets to buy", "Hojas a comprar"),
+    "sheet_len": ("Sheet length (in)", "Largo de la hoja (in)"),
+    "sheet_wid": ("Sheet width (in)", "Ancho de la hoja (in)"),
+    "sqm_per_sqin": ("m² per in²", "m² por in²"),
+    "sheet_area": ("Sheet area (m²)", "Área de la hoja (m²)"),
+    "area_used": ("Area used per order (m²)", "Área usada por orden (m²)"),
+    "basis": ("Basis weight (oz/yd²)", "Gramaje (oz/yd²)"),
+    "g_per_oz": ("g/m² per oz/yd²", "g/m² por oz/yd²"),
+    "mat_grams": ("Weight per order (g)", "Peso por orden (g)"),
+    "across": ("Cuts across the roll", "Cortes a lo ancho del rollo"),
+    "along": ("Cut along the roll (in)", "Corte a lo largo del rollo (in)"),
+    "roll_in_piece": ("Roll length per cut piece (in)", "Largo de rollo por corte (in)"),
+    "m_per_in": ("m per in", "m por in"),
+    "roll_m_order": ("Roll length per order (m)", "Largo de rollo por orden (m)"),
+    "roll_yd": ("Roll length (yd)", "Largo del rollo (yd)"),
+    "rolls_exact": ("Rolls, exact", "Rollos, exacto"),
+    "rolls_up": ("Rolls to buy", "Rollos a comprar"),
+    "color_changes": ("Color changes", "Cambios de color"),
+    "cc_s": ("Color change (s)", "Cambio de color (s)"),
+    "trim_s": ("Trim (s)", "Corte de hilo (s)"),
+    "hoop_s": ("Hoop change (s)", "Cambio de bastidor (s)"),
+    "events_s": ("Events per cycle (s)", "Eventos por ciclo (s)"),
+    "bobbin_changes": ("Bobbin changes per cycle", "Cambios de bobina por ciclo"),
+    "bobbin_change_s": ("Bobbin change (s)", "Cambio de bobina (s)"),
+    "breaks": ("Thread breaks per cycle", "Roturas de hilo por ciclo"),
+    "break_every": ("Stitches between thread breaks", "Puntadas entre roturas"),
+    "break_s": ("Thread break (s)", "Rotura de hilo (s)"),
+    "cone_changes": ("Cone changes per cycle", "Cambios de cono por ciclo"),
+    "cone_change_s": ("Cone change (s)", "Cambio de cono (s)"),
+    "optional_s": ("Optional events per cycle (s)", "Eventos opcionales por ciclo (s)"),
+    "speed": ("Machine speed (stitches a minute)", "Velocidad de la máquina (puntadas por minuto)"),
+    "sew_min": ("Sewing time per cycle (min)", "Tiempo de costura por ciclo (min)"),
+    "s_per_min": ("Seconds per minute", "Segundos por minuto"),
+    "cycle_min": ("Cycle (min)", "Ciclo (min)"),
+    "heads": ("Heads", "Cabezas"),
+    "min_piece": ("Machine minutes per piece", "Minutos de máquina por pieza"),
+    "min_order": ("Machine minutes per order", "Minutos de máquina por orden"),
+    "hours_order": ("Machine hours per order", "Horas de máquina por orden"),
+    "min_per_hour": ("Minutes per hour", "Minutos por hora"),
+    "pieces_hour": ("Pieces per machine hour", "Piezas por hora de máquina"),
+    "hours_week": ("Machine hours per week", "Horas de máquina por semana"),
+    "pieces_week": ("Pieces per week", "Piezas por semana"),
+    "weeks_order": ("Weeks for the order", "Semanas para la orden"),
+    "row_heads": ("Heads in the row", "Cabezas de la fila"),
+    "row_min_piece": ("Machine minutes per piece in the row", "Minutos de máquina por pieza en la fila"),
+    "row_pieces_week": ("Pieces per week in the row", "Piezas por semana en la fila"),
+    "cone_price": ("Cone price", "Precio del cono"),
+    "cones_piece": ("Cones per piece", "Conos por pieza"),
+    "cost_piece": ("Thread cost per piece", "Costo de hilo por pieza"),
+    "cost_order": ("Thread cost per order", "Costo de hilo por orden"),
+    "cost_order_up": ("Thread cost on cones to buy", "Costo de hilo en conos a comprar"),
+}
+
+STEPS = {
+    "needle": ("Needle thread", "Hilo de aguja"),
+    "bobbin": ("Bobbin thread", "Hilo de bobina"),
+    "backing": ("Backing", "Entretela"),
+    "topping": ("Topping", "Cubridor"),
+    "machine": ("Machine time", "Tiempo de máquina"),
+    "capacity": ("Capacity", "Capacidad"),
+    "heads": ("Heads compared", "Cabezas comparadas"),
+    "cost": ("Thread cost", "Costo de hilo"),
+}
+
+UNITS = {
+    "m": ("m", "m"), "yd": ("yd", "yd"), "g": ("g", "g"), "lb": ("lb", "lb"), "in": ("in", "in"),
+    "m2": ("m²", "m²"), "cones": ("cones", "conos"), "bobbins": ("bobbins", "bobinas"), "sheets": ("sheets", "hojas"),
+    "rolls": ("rolls", "rollos"), "s": ("s", "s"), "min": ("min", "min"), "h": ("h", "h"),
+    "pieces": ("pieces", "piezas"), "weeks": ("weeks", "semanas"), "stitches": ("stitches", "puntadas"), "": ("", ""),
+    "pieces_h": ("pieces per hour", "piezas por hora"), "pieces_wk": ("pieces per week", "piezas por semana"),
+    "cuts": ("cut pieces", "cortes"),
+}
+
+
+class Builder:
+    """Collects the steps of one run. `L` gives a plain-word name; suffix tells items apart."""
+
+    def __init__(self, lang: str):
+        self.lang = lang
+        self.i = 0 if lang == "en" else 1
+        self.steps: list[dict] = []
+        self.inputs: dict[str, Q] = {}
+
+    def name(self, key: str, suffix: str = "") -> str:
+        base = N[key][self.i]
+        if not suffix:
+            return base
+        # "Needle thread per piece (m)" + "Thread item 1" -> "Needle thread per piece, Thread item 1 (m)"
+        if base.endswith(")") and " (" in base:
+            head, tail = base.rsplit(" (", 1)
+            return f"{head}, {suffix} ({tail}"
+        return f"{base}, {suffix}"
+
+    def q(self, key: str, value: float, decimals: int | None = None, suffix: str = "", code_suffix: str = "",
+          constant: bool = False, src: str = "") -> Q:
+        code = key + code_suffix
+        quantity = Q(code, self.name(key, suffix), float(value), decimals, src)
+        if not constant:
+            self.inputs.setdefault(code, quantity)
+        return quantity
+
+    def f(self, key: str, term: Term, decimals: int | None, unit: str, exact: float, suffix: str = "",
+          code_suffix: str = "") -> Formula:
+        return Formula(key + code_suffix, self.name(key, suffix), term, decimals, UNITS[unit][self.i], exact)
+
+    def step(self, key: str, formulas: list[Formula], result: Formula):
+        self.steps.append({"key": key, "title": STEPS[key][self.i], "formulas": formulas, "result": result})
+
+
+def build(view: dict, lang: str, units: str) -> Builder:
+    """Every result of one run as named formulas, in the order the calculation works them out."""
+    out = view["output"]
+    iu = out["inputs_used"]
+    values = view["settings_values"]
+    lists = view["lists"]
+    us = units != "metric"
+    b = Builder(lang)
+    C = lambda key, v: b.q(key, v, constant=True)  # noqa: E731  a constant written as its number
+
+    qty = b.q("quantity", iu["quantity"], 0, src="input:quantity")
+    logos = b.q("logos", iu["logos"], 0, src="input:logos")
+    stitches = b.q("stitches", iu["stitches"], 0, src="input:stitches")
+    needle_mm = b.q("needle_mm", values["needle_mm_per_stitch"], src="setting:needle_mm_per_stitch")
+    MM, PCT, ONE = C("mm_per_m", 1000), C("pct", 100), C("one", 1)
+
+    # 1. Needle thread, per thread item
+    n = out["needle"]
+    many = len(n["items"]) > 1
+    fs: list[Formula] = []
+    cones_exact_r, cones_up_r, piece_m_r = [], [], []
+    for k, item in enumerate(n["items"], start=1):
+        sfx, cs = (item["name"], f"_{k}") if many else ("", "")
+        st = b.q("item_stitches", item["stitches"], 0, sfx, cs, src="input:stitches_per_color") if many else stitches
+        waste = b.q("waste", item["waste_percent"], None, sfx, cs, src="list")
+        piece = b.f("needle_m_piece", mul(div(mul(st, logos, needle_mm), MM), add(ONE, div(waste, PCT))), 6, "m",
+                    item["per_piece_m"], sfx, cs)
+        order = b.f("needle_m_order", mul(piece.result, qty), 6, "m", item["per_order_m"], sfx, cs)
+        fs += [piece, order]
+        if us:
+            fs.append(b.f("needle_yd_order", div(order.result, C("m_per_yd", tm.METERS_PER_YARD)), 2, "yd",
+                          tm.yards_from_meters(item["per_order_m"]), sfx, cs))
+        grams = b.f("needle_g_order", div(mul(order.result, b.q("tex", item["tex"], None, sfx, cs, src="list")), MM), 3, "g",
+                    item["per_order_g"], sfx, cs)
+        pounds = b.f("needle_lb_order", div(grams.result, C("g_per_lb", tm.GRAMS_PER_POUND)), 4, "lb",
+                     item["per_order_lb"], sfx, cs)
+        cone = b.q("cone_m", item["cone_length_m"], None, sfx, cs, src="list")
+        exact = b.f("cones_exact", div(order.result, cone), 6, "cones", item["cones_exact"], sfx, cs)
+        fs += [grams, pounds, exact]
+        cones_exact_r.append(exact.result)
+        piece_m_r.append((piece.result, cone))
+        if n["counted_per_color"]:
+            up = b.f("cones_up", round_up(exact.result), 0, "cones", item["cones_up"], sfx, cs)
+            fs.append(up)
+            cones_up_r.append(up.result)
+    if many:
+        total_exact = b.f("cones_exact", add(*cones_exact_r), 6, "cones", n["cones_exact"])
+        fs.append(total_exact)
+    else:
+        total_exact = fs[-1] if not n["counted_per_color"] else fs[-2]
+    if n["counted_per_color"]:
+        cones_up = b.f("cones_up", add(*cones_up_r), 0, "cones", n["cones_up"]) if many else fs[-1]
+        if many:
+            fs.append(cones_up)
+        result = cones_up
+    else:
+        cones_up = b.f("cones_up", round_up(total_exact.result), 0, "cones", n["cones_up"])
+        cones_min = b.f("cones_min", larger(cones_up.result, b.q("colors", iu.get("colors", 1), 0, src="input:colors")), 0, "cones",
+                        n["cones_at_least_by_colors"])
+        fs += [cones_up, cones_min]
+        result = cones_up
+    b.step("needle", fs, result)
+
+    # 2. Bobbin thread
+    bo = out["bobbin"]
+    bobbin_mm = b.q("bobbin_mm", values["bobbin_mm_per_stitch"], src="setting:bobbin_mm_per_stitch")
+    bobbin_waste = b.q("bobbin_waste", values["bobbin_waste_percent"], src="setting:bobbin_waste_percent")
+    bpiece = b.f("bobbin_m_piece", mul(div(mul(stitches, logos, bobbin_mm), MM), add(ONE, div(bobbin_waste, PCT))),
+                 6, "m", bo["per_piece_m"])
+    border = b.f("bobbin_m_order", mul(bpiece.result, qty), 6, "m", bo["per_order_m"])
+    fs = [bpiece, border]
+    if us:
+        fs.append(b.f("bobbin_yd_order", div(border.result, C("m_per_yd", tm.METERS_PER_YARD)), 2, "yd",
+                      tm.yards_from_meters(bo["per_order_m"])))
+    bgrams = b.f("bobbin_g_order", div(mul(border.result, b.q("bobbin_tex", bo["tex"], src="setting:bobbin_tex")), MM), 3, "g", bo["per_order_g"])
+    blen = b.q("bobbin_len", bo["length_m"], src="list")
+    bexact = b.f("bobbins_exact", div(border.result, blen), 6, "bobbins", bo["per_order_each_exact"])
+    bup = b.f("bobbins_up", round_up(bexact.result), 0, "bobbins", bo["per_order_each_up"])
+    lasts = b.f("bobbin_lasts", div(blen, mul(div(bobbin_mm, MM), add(ONE, div(bobbin_waste, PCT)))), 1, "stitches",
+                out["cross_check"]["bobbin_lasts_stitches"])
+    fs += [bgrams, b.f("bobbin_lb_order", div(bgrams.result, C("g_per_lb", tm.GRAMS_PER_POUND)), 4, "lb",
+                       bo["per_order_lb"]), bexact, bup, lasts]
+    b.step("bobbin", fs, bup)
+
+    # 3. Backing and topping
+    hoop = next(h for h in lists["hoops"] if h["id"] == iu["hoop_id"])
+    per_hoop = b.q("per_hoop", iu["pieces_per_hoop"], 0, src="input:pieces_per_hoop")
+    margin = b.q("margin", values["cut_margin_in"], src="setting:cut_margin_in")
+    for key in ("backing", "topping"):
+        s = out.get(key)
+        if not s:
+            continue
+        prefix = "stabilizer" if key == "backing" else "topping"
+        cs = "_t" if key == "topping" else ""
+        cut_len = b.f("cut_len", add(b.q("hoop_len", hoop["length_in"], src="list"), mul(C("two", 2), margin)), 4, "in",
+                      s["cut_length_m"] / tm.METERS_PER_YARD * 36, code_suffix=cs)
+        cut_wid = b.f("cut_wid", add(b.q("hoop_wid", hoop["width_in"], src="list"), mul(C("two", 2), margin)), 4, "in",
+                      s["cut_width_m"] / tm.METERS_PER_YARD * 36, code_suffix=cs)
+        if key == "backing":
+            garment = b.f("pieces_garment", div(mul(b.q("layers", s["layers"], 0, src="input:layers"), logos), per_hoop), 9, "cuts",
+                          s["pieces_per_garment"], code_suffix=cs)
+        else:
+            garment = b.f("pieces_garment", div(mul(b.q("layers", 1, 0, code_suffix=cs, src="input:topping"), logos), per_hoop), 9, "cuts",
+                          s["pieces_per_garment"], code_suffix=cs)
+        waste = b.q("mat_waste", s["waste_percent"], code_suffix=cs, src=f"setting:{prefix}_waste_percent")
+        fs = [cut_len, cut_wid, garment]
+        if s["supply"] == "sheet":
+            exact = b.f("sheets_exact", mul(mul(garment.result, qty), add(ONE, div(waste, PCT))), 4, "sheets",
+                        s["sheets_per_order_exact"], code_suffix=cs)
+            up = b.f("sheets_up", round_up(exact.result), 0, "sheets", s["sheets_per_order_up"], code_suffix=cs)
+            fs += [exact, up]
+            if "grams_per_order" in s:
+                area_sheet = b.f("sheet_area", mul(mul(b.q("sheet_len", values[f"{prefix}_sheet_length_in"], code_suffix=cs, src=f"setting:{prefix}_sheet_length_in"),
+                                                        b.q("sheet_wid", values[f"{prefix}_sheet_width_in"], code_suffix=cs, src=f"setting:{prefix}_sheet_width_in")),
+                                                    C("sqm_per_sqin", SQ_M_PER_SQ_IN)), 8, "m2", s["sheet_area_m2"],
+                                 code_suffix=cs)
+                used = b.f("area_used", mul(exact.result, area_sheet.result), 6, "m2", s["area_used_per_order_m2"],
+                           code_suffix=cs)
+                grams = b.f("mat_grams", mul(used.result, mul(b.q("basis", values[f"{prefix}_basis_weight"], code_suffix=cs, src=f"setting:{prefix}_basis_weight"),
+                                                               C("g_per_oz", OZ_PER_SQ_YD_IN_G_PER_SQ_M))), 1, "g",
+                            s["grams_per_order"], code_suffix=cs)
+                fs += [area_sheet, used, grams]
+        else:
+            across = b.q("across", s["across"], 0, code_suffix=cs, src=f"setting:{prefix}_roll_width_in")
+            along_in = s["roll_length_per_piece_m"] / tm.METERS_PER_YARD * 36 * s["across"]
+            per_piece = b.f("roll_in_piece", div(b.q("along", along_in, 4, code_suffix=cs, src="list"), across), 4, "in",
+                            s["roll_length_per_piece_m"] / tm.METERS_PER_YARD * 36, code_suffix=cs)
+            order_m = b.f("roll_m_order", mul(mul(mul(per_piece.result, C("m_per_in", 0.0254)), garment.result, qty),
+                                              add(ONE, div(waste, PCT))), 3, "m", s["roll_length_per_order_m"],
+                          code_suffix=cs)
+            exact = b.f("rolls_exact", div(order_m.result, mul(b.q("roll_yd", values[f"{prefix}_roll_length_yd"],
+                                                                    code_suffix=cs, src=f"setting:{prefix}_roll_length_yd"), C("m_per_yd", tm.METERS_PER_YARD))),
+                        4, "rolls", s["rolls_exact"], code_suffix=cs)
+            up = b.f("rolls_up", round_up(exact.result), 0, "rolls", s["rolls_up"], code_suffix=cs)
+            fs += [per_piece, order_m, exact, up]
+        b.step(key, fs, up)
+
+    # 4. Machine time
+    m = out["machine"]
+    colors = b.q("colors", iu.get("colors", 1), 0, src="input:colors")
+    changes = b.f("color_changes", sub(colors, ONE), 0, "", m["color_changes"])
+    events = b.f("events_s", add(add(mul(changes.result, b.q("cc_s", values["color_change_s"], src="setting:color_change_s")),
+                                     mul(b.q("trims", iu["trims"], 0, src="input:trims"), b.q("trim_s", values["trim_s"], src="setting:trim_s"))),
+                                 b.q("hoop_s", values["hoop_change_s"], src="setting:hoop_change_s")), 4, "s", m["events_min"] * 60)
+    fs = [changes, events]
+    optional_r = []
+    for e in m["optional_events"]:
+        if e["event"] == "bobbin_change":
+            typed = iu.get("bobbin_stitches")
+            life = b.q("bobbin_typed", typed, 0, src="input:bobbin_stitches") if typed else lasts.result
+            count = b.f("bobbin_changes", div(stitches, life), 6, "", e["per_cycle"])
+            sec = b.q("bobbin_change_s", values["bobbin_change_s"], src="setting:bobbin_change_s")
+        elif e["event"] == "thread_break":
+            count = b.f("breaks", div(stitches, b.q("break_every", values["thread_break_every_st"], src="setting:thread_break_every_st")), 6, "", e["per_cycle"])
+            sec = b.q("break_s", values["thread_break_s"], src="setting:thread_break_s")
+        else:
+            per_cone = [div(div(p, logos), cone) for p, cone in piece_m_r]
+            count = b.f("cone_changes", add(*per_cone) if len(per_cone) > 1 else per_cone[0], 6, "", e["per_cycle"])
+            sec = b.q("cone_change_s", values["cone_change_s"], src="setting:cone_change_s")
+        fs.append(count)
+        optional_r.append(mul(count.result, sec))
+    if optional_r:
+        opt = b.f("optional_s", add(*optional_r) if len(optional_r) > 1 else optional_r[0], 4, "s", m["optional_min"] * 60)
+        fs.append(opt)
+        all_events = add(events.result, opt.result)
+    else:
+        all_events = events.result
+    sew = b.f("sew_min", div(stitches, b.q("speed", m["speed_spm"], 0, src="list")), 8, "min", m["sew_min"])
+    cycle = b.f("cycle_min", add(sew.result, div(all_events, C("s_per_min", 60))), 8, "min", m["cycle_min"])
+    heads = b.q("heads", m["heads"], 0, src="list")
+    per_piece = b.f("min_piece", div(mul(cycle.result, logos), mul(heads, per_hoop)), 8, "min", m["min_per_piece"])
+    order_min = b.f("min_order", mul(per_piece.result, qty), 4, "min", m["min_per_order"])
+    order_h = b.f("hours_order", div(order_min.result, C("min_per_hour", 60)), 4, "h", m["hours_per_order"])
+    fs += [sew, cycle, per_piece, order_min, order_h]
+    b.step("machine", fs, order_h)
+
+    # 5. Capacity, in pieces; hours stay as the working detail
+    c = out["capacity"]
+    hours_week = b.q("hours_week", c["machine_hours_per_week"], src="setting:machine_hours_per_week")
+    per_hour = b.f("pieces_hour", div(C("min_per_hour", 60), per_piece.result), 4, "pieces_h", c["pieces_per_machine_hour"])
+    per_week = b.f("pieces_week", mul(per_hour.result, hours_week), 1, "pieces_wk", c["pieces_per_week"])
+    weeks = b.f("weeks_order", div(order_h.result, hours_week), 4, "weeks", c["weeks_for_order"])
+    b.step("capacity", [per_hour, per_week, weeks], per_week)
+
+    # 6. Heads compared: every row is the same formula with its own number of heads; the last row is written out
+    rows = out.get("head_comparison", [])
+    if rows:
+        last = rows[-1]
+        row_heads = b.q("row_heads", last["heads"], 0, src="input:compare_heads")
+        row_min = b.f("row_min_piece", div(mul(cycle.result, logos), mul(row_heads, per_hoop)), 8, "min",
+                      last["min_per_piece"])
+        row_week = b.f("row_pieces_week", mul(div(C("min_per_hour", 60), row_min.result), hours_week), 1, "pieces_wk",
+                       last["pieces_per_week"])
+        b.step("heads", [row_min, row_week], row_week)
+
+    # 7. Thread cost, only where the view carries costs (PowerUser and Admin)
+    if view.get("shows_costs") and "cost" in out:
+        k = out["cost"]
+        price = b.q("cone_price", values["cone_price"], src="setting:cone_price")
+        per_cone = [div(p, cone) for p, cone in piece_m_r]
+        cpp = b.f("cones_piece", add(*per_cone) if len(per_cone) > 1 else per_cone[0], 8, "cones", n["cones_per_piece"])
+        fs = [cpp,
+              b.f("cost_piece", mul(cpp.result, price), 4, "", k["thread_per_piece"]),
+              b.f("cost_order", mul(total_exact.result, price), 2, "", k["thread_per_order_exact"]),
+              b.f("cost_order_up", mul(cones_up.result, price), 2, "", k["thread_per_order_up"])]
+        b.step("cost", fs, fs[-1])
+    return b
+
+
+def steps(view: dict, lang: str, units: str) -> list[dict]:
+    """The steps as the page and the PDF show them."""
+    b = build(view, lang, units)
+    return [{
+        "key": s["key"], "title": s["title"],
+        "result": f'{show_number(s["result"].value, s["result"].decimals)} {s["result"].unit}'.strip(),
+        "formulas": [f.parts(lang) for f in s["formulas"]],
+    } for s in b.steps]

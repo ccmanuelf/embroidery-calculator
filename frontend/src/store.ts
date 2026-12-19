@@ -1,0 +1,111 @@
+import type { Me, Role, Settings, Units } from '@/api'
+import { reactive } from 'vue'
+import { api, ApiError } from '@/api'
+import { i18n } from '@/i18n'
+
+const UNITS_KEY = 'units'
+const RANK: Record<Role, number> = { reader: 1, creator: 2, poweruser: 3, admin: 4 }
+
+function savedUnits(): Units {
+  try {
+    return localStorage.getItem(UNITS_KEY) === 'metric' ? 'metric' : 'us'
+  }
+  catch {
+    return 'us'
+  }
+}
+
+// What the whole page shares: who is signed in, the current settings and lists, and the unit switch.
+export const store = reactive({
+  me: null as Me | null,
+  settings: null as Settings | null,
+  units: savedUnits(),
+  // The result the Calculate tab shows, and the one the Saved results tab opened.
+  resultId: null as number | null,
+})
+
+export function setUnits(units: Units) {
+  store.units = units
+  try {
+    localStorage.setItem(UNITS_KEY, units)
+  }
+  catch {
+    // Storage can be blocked; the switch still works for this visit.
+  }
+}
+
+/** The caller's role: Admin in solo use, the account's role in team use. */
+export function role(): Role | null {
+  if (!store.me?.signed_in)
+    return null
+  return store.me.role ?? null
+}
+
+export function atLeast(wanted: Role): boolean {
+  const mine = role()
+  return mine !== null && RANK[mine] >= RANK[wanted]
+}
+
+export async function loadMe() {
+  store.me = await api.me()
+  store.settings = store.me.signed_in ? await api.settings() : null
+}
+
+export async function loadSettings() {
+  store.settings = await api.settings()
+}
+
+const JOB_FIELDS: Record<string, string> = {
+  stitches: 'job.stitches',
+  colors: 'job.colors',
+  trims: 'job.trims',
+  logos: 'job.logos',
+  pieces_per_hoop: 'job.piecesPerHoop',
+  quantity: 'job.quantity',
+  hoop_id: 'job.hoop',
+  layers: 'job.layers',
+  thread_item_id: 'job.threadItem',
+  machine_id: 'job.machine',
+  bobbin_id: 'job.bobbin',
+  compare_heads: 'job.compareHeads',
+  stitches_per_color: 'job.perColor',
+  username: 'signIn.username',
+  password: 'signIn.password',
+  role: 'accounts.role',
+}
+
+/** The name a person reads for a field the backend named, such as 'quantity' or 'machines.1.heads'. */
+export function fieldName(field: string | undefined): string {
+  if (!field)
+    return ''
+  const { t, locale } = i18n.global
+  const lang = locale.value as 'en' | 'es'
+  const settingWords = store.settings?.labels[lang].settings ?? {}
+  if (settingWords[field])
+    return settingWords[field]
+  if (JOB_FIELDS[field])
+    return t(JOB_FIELDS[field])
+  const color = /^stitches_per_color\.(\d+)\./.exec(field)
+  if (color)
+    return t('job.colorRow', { n: color[1] })
+  const row = /^(\w+)\.(\d+)(?:\.(\w+))?$/.exec(field)
+  if (row) {
+    const list = t(`settings.listNames.${row[1]}`)
+    const column = row[3] ? `, ${t(`settings.fields.${row[3]}`)}` : ''
+    return `${list} ${row[2]}${column}`
+  }
+  return field
+}
+
+/** A refusal in the reader's language, with the field named the way the page names it. */
+export function errorText(error: unknown): string {
+  const { t, te } = i18n.global
+  if (!(error instanceof ApiError))
+    return t('errors.offline')
+  const code = error.detail.error ?? ''
+  const params: Record<string, unknown> = { ...(error.detail.params ?? {}) }
+  if (Array.isArray(params.choices))
+    params.choices = params.choices.join(', ')
+  params.field = fieldName(error.detail.field)
+  return te(`errors.${code}`) ? t(`errors.${code}`, params) : t('errors.unknown', { status: error.status })
+}
