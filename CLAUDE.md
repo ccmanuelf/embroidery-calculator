@@ -392,12 +392,12 @@ Its publication check (*Publication check*, above, run by the reviewer agent) al
 ## Stack
 
 Follows Calculator conventions note v1.1. Its word-for-word copy, `docs/CONVENTIONS.md`, is added once the owner
-answers D4 in the SPEC; changes go to the master in personal-project first.
+answers D4 in the SPEC; changes go to the master in the owner's foundation repository first.
 
 - Backend: Python 3.13, FastAPI, SQLAlchemy over one SQLite file (no SQLite-only features), openpyxl for XLSX, fpdf2
   for PDF; pytest and httpx for tests. Pinned in `backend/requirements*.txt`, compiled from the `.in` files.
-- Page: the personal-project web starter (Vue 3, Vite, Tailwind, shadcn-vue, AG Grid Community, vue-i18n en and es,
-  Vitest, Playwright) and its visual standard.
+- Page: the web starter from the owner's foundation repository (Vue 3, Vite, Tailwind, shadcn-vue, AG Grid Community,
+  vue-i18n en and es, Vitest, Playwright) and its visual standard.
 - Ports 8712 (backend) and 5712 (page); the backend listens on 127.0.0.1 only.
 
 ## Commands

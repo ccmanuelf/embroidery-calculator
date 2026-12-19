@@ -1,6 +1,6 @@
 # Calculator conventions note v1.3
 
-*Public copy of the master note. Four changes from the master: where the private check is kept is written as "a private place outside every repository", the review the word list came from is not named, where the settled lists live is written as "a project folder outside the repositories", and the byline matches the README's author line.*
+*Public copy of the master note. Five changes from the master: the foundation repository is not named, where the private check is kept is written as "a private place outside every repository", the review the word list came from is not named, where the settled lists live is written as "a project folder outside the repositories", and the byline matches the README's author line.*
 
 Dec 16, 2026 · Manuel Campos, built with Claude Code
 
@@ -10,7 +10,7 @@ Dec 16, 2026 · Manuel Campos, built with Claude Code
 
 【M】 Every calculator serves BOM usage or capacity planning (CRP) (Dec 14). The aim, in your words: “not intended to be perfect, exact neither the whole truth but a very good approach for realistic estimates as long as these are flexible to be configurable, starting by good default values.”
 
-All four are built on the personal-project foundation: the app template (`CLAUDE.md`, `SPEC.md`), the web starter, the visual standard, the publication check, the Done means block and the docs-sources rule. This note does not repeat what those set. It adds only what the four calculators share. Where a calculator rule may clash with the foundation, it is a question in section 10.
+All four are built on the owner's foundation repository: the app template (`CLAUDE.md`, `SPEC.md`), the web starter, the visual standard, the publication check, the Done means block and the docs-sources rule. This note does not repeat what those set. It adds only what the four calculators share. Where a calculator rule may clash with the foundation, it is a question in section 10.
 
 【M】 The foundation’s rules are read by their scope and purpose, not word by word. Where a rule’s fit to the calculators is unclear, it goes to section 10 as a question rather than being assumed from its wording (Dec 16).
 
@@ -26,7 +26,7 @@ Not covered here: the sharing model you brainstormed on Dec 15 (owners, shared d
 
 - 【C】 The note’s version is two numbers, major.minor. This is 1.3; 1.0 was approved on Dec 16.
 - 【C】 A minor step adds or re-words a rule without making any repo wrong. A major step makes a repo out of date, for example a renamed field in the hand-off file (section 6).
-- 【C】 The master copy lives in personal-project, next to the app template, so a new calculator starts from the latest one. Each calculator repo keeps a word-for-word copy as `docs/CONVENTIONS.md`.
+- 【C】 The master copy lives in the owner's foundation repository, next to the app template, so a new calculator starts from the latest one. Each calculator repo keeps a word-for-word copy as `docs/CONVENTIONS.md`.
 - 【C】 A repo names the version it follows in three places: the first line of its copy, its SPEC’s *Stack and deployment* section (“Follows Calculator conventions note v1.3”), and the `conventions_version` field of every hand-off file it writes.
 - 【C】 A repo that needs to differ from the note lists the difference in its SPEC’s *Open questions*, in the template’s line format, until you decide.
 - 【C】 Changes go to the note first, then to each repo’s copy in that repo’s own pull request. No repo copy runs ahead of the master.
@@ -87,7 +87,7 @@ Changes: v0.2 (Dec 16) recorded your answers to questions 1 to 10 and 12 to 14. 
 
 【C】 What the calculators add on top:
 
-- **One private place for all four.** 【M】 A private place outside every repository, one subfolder per calculator, holding the real values and their known answers, never in personal-project, whose “No employer data, ever” rule stays as is (Dec 16, question 3, changed in 1.1). The specs had named three places: “his private files” (Emb), “a private repository” (Cut), and a project file outside the public repo (Har).
+- **One private place for all four.** 【M】 A private place outside every repository, one subfolder per calculator, holding the real values and their known answers, never in the foundation repository, whose “No employer data, ever” rule stays as is (Dec 16, question 3, changed in 1.1). The specs had named three places: “his private files” (Emb), “a private repository” (Cut), and a project file outside the public repo (Har).
 - **The same test, two sets of numbers.** The public repo’s known-answer test runs on the made-up example. The private check runs the same code against the real values, from the private place, and is never committed.
 - **A pre-push scan with a private word list**: a list of names that must never appear (company, client, people, internal hosts), kept in the same private place, outside every repo. The scan fails if the list is missing, and its findings never print the matched words.
 
@@ -96,7 +96,7 @@ Changes: v0.2 (Dec 16) recorded your answers to questions 1 to 10 and 12 to 14. 
 - It is never copied into any calculator repo, in whole or in part.
 - The private check reads it by path from outside the public repo.
 - The pre-push scan also blocks any file that comes from that folder.
-- The private place is never shared, and nothing from it goes into personal-project or any other repo.
+- The private place is never shared, and nothing from it goes into the foundation repository or any other repo.
 
 ## 6. The hand-off file
 
