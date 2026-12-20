@@ -26,7 +26,7 @@ The answer reads the way a supervisor plans a job: the rate, then the time, then
 
 The rate leads: pieces an hour for one head, the big number, then a shift. The table under it gives the same two for one operator's heads together and for the whole job, every head of the machine. A shift is 8 hours unless a PowerUser changes Shift length.
 
-Time to finish gives the order's machine hours, its shifts and its weeks; the bar fills with the share of one week the order takes. With a due date, a line says whether the order fits, with the hours to spare or short (Due date, below).
+Time to finish gives the order's machine hours, its shifts and its weeks. With a due date, a line says whether the order fits, with the hours to spare or short, and the next line gives the heads and people that would finish it by then (Due date, below). The bar measures the order against the machine hours to the due date, and turns amber only for the hours short of it; with no due date it measures against one week, as a yardstick only. The words under the bar say which.
 
 People and heads gives the people the machine needs, whole people, beside its heads, then what limits the pace and how long a head waits for its operator (Operators and people, below). Capacity is stated in pieces; each reduction is one named setting, applied once, never a stack of percentages.
 
@@ -53,9 +53,9 @@ Bobbin: Type L
 => Cones to buy, Per order: 22 cones
 => Bobbin thread (Type L), bobbins to buy, Per order: 450 each
 => Backing, sheets to buy, Per order: 1575 pieces
-=> Cycle (Machine 2, 6 heads), Per piece: 13.667 min
+=> Cycle (Machine 2, 6 heads), Per period: 13.667 min
 => Machine minutes, Per order: 3,416.7 min
-=> Pieces per week, Per piece: 1,211.7 pieces
+=> Pieces per week, Per period: 1,211.7 pieces
 ```
 
 ## Operators and people
@@ -71,13 +71,13 @@ Order quantity (pieces): 1000
 Stitch count per logo: 2000
 Colors: 3
 Machine: Machine 1
-=> Cycle (Machine 1, 1 head), Per piece: 2.733 min
+=> Cycle (Machine 1, 1 head), Per period: 2.733 min
 => Head minutes per piece (limited by the operator), Per piece: 10.000 min
 => Machine minutes, Per order: 10,000.0 min
-=> Pieces per shift, per head, Per piece: 48.0 pieces
-=> Pieces per shift, per operator, Per piece: 192.0 pieces
+=> Pieces per shift, per head, Per period: 48.0 pieces
+=> Pieces per shift, per operator, Per period: 192.0 pieces
 => Head waiting per piece, Per piece: 4.77 min
-=> Pieces per operator per week, Per piece: 1,104.0 pieces
+=> Pieces per operator per week, Per period: 1,104.0 pieces
 ```
 
 Here the head sews for 5.23 minutes, handling included, then waits 4.77 for its operator. With fewer heads on the machine than one operator tends, the operator is taken to tend the rest on other machines: one head at 4 heads per operator gets a quarter of an operator, and the result still shows one whole person.
@@ -135,7 +135,7 @@ A result keeps the settings and lists it was run with. Changing a setting later 
 
 ## Exports and the hand-off file
 
-Each saved result exports as PDF, XLSX or CSV, in English or Spanish, in the units the page shows. The PDF is a report, in the same order as the screen. Its cover gives one line for each answer, Rate, Time to finish, People and heads, Logo and order, Materials and Cost, each linking to its section. Each section stands on its own, so it can be printed or sent by itself: the question it answers, the conditions it used (with the defaults and estimates marked), the answer and a chart. The math behind every number follows the sections, and the full tables come last. The XLSX has the same sections, one sheet each, then a Math sheet with every formula live on named cells; the Inputs sheet holds the values they start from, so changing one there recalculates every section, its sentences and its chart included. Cost rows appear only for PowerUser and Admin.
+Each saved result exports as PDF, XLSX or CSV, in English or Spanish, in the units the page shows. The PDF is a report, in the same order as the screen. Its cover gives one line for each answer, Rate, Time to finish, People and heads, Logo and order, Materials and Cost, each linking to its section. Each section stands on its own, so it can be printed or sent by itself: the question it answers, the conditions it used (with the defaults and estimates marked), the answer and a chart. The math behind every number follows the sections, and the full tables come last. The XLSX has the same sections, one sheet each, then a Math sheet with every formula live on named cells; the Inputs sheet holds the values they start from, so changing one there recalculates every section, its sentences and its chart included. Each formula also keeps its calculated value, so a quick-look preview that does not calculate still shows the numbers. Cost rows appear only for PowerUser and Admin.
 
 The hand-off file is a JSON file for another app, such as a planning or costing app. Pick BOM usage or Capacity planning as its purpose. It carries the order, the quantities in fixed units (pounds, cones, bobbins, sheets and machine minutes) and the settings version, and never a rate or a cost. The file format is documented in the repository's README.
 

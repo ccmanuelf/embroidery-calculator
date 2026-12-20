@@ -200,7 +200,13 @@ result names the inputs that used one (*Filled with defaults*), on screen and in
 - **The answer leads, in the floor's order (【M】 Dec 20):** the rate (pieces an hour, then a shift; per head, per
   operator, then the whole job), then the time to finish (machine hours, shifts, weeks, and the due date when there
   is one), then the people and heads needed, what limits the pace and how long a head waits; the materials to buy
-  sit beside it. The slim bar a scrolled page keeps at the top holds the rate and the people needed.
+  sit beside it. The slim bar a scrolled page keeps at the top holds the rate and the people needed. The time bar
+  measures the order against the machine hours to the due date, and turns amber only for hours short of it; with no
+  due date it measures against one week as a yardstick, with no warning color, and the words under it say which.
+- **Tables:** each row gives its value per piece, per order, or per period (an hour, a shift, a week or a cycle), in
+  that column, with its unit.
+- **XLSX:** every formula also stores its calculated value, so a previewer that does not calculate shows the numbers
+  and sentences; a spreadsheet program recalculates on open.
 - **The math:** every result is a named formula in plain words, every group in parentheses, followed by the same
   formula with this run's numbers. Each formula uses the shown numbers of the one before it, so it can be redone by
   hand. The backend builds it once (`backend/app/mathview.py`) for the screen, the PDF and the XLSX;
@@ -244,7 +250,7 @@ result names the inputs that used one (*Filled with defaults*), on screen and in
 | AC8 | The hand-off file carries no rate or cost, whoever exports it | `test_api.py`, `examples/handoff-example.json` |
 | AC9 | Every page call reaches a backend route, and every route has a caller | `backend/tests/test_no_orphans.py` |
 | AC10 | The User Guide's worked examples run through the API and match | `backend/tests/test_guide.py` |
-| AC12 | Every formula in the math view evaluates to the number shown, and the XLSX formulas recalculate to it | `backend/tests/test_mathview.py`, `backend/tests/test_report.py` |
+| AC12 | Every formula in the math view evaluates to the number shown, and the XLSX formulas recalculate to it and store that value | `backend/tests/test_mathview.py`, `backend/tests/test_report.py` |
 | AC13 | Capacity is the slower of machine and operator; the people needed, the operators per heads row and the operators' minutes come from the same calculation on the screen, the exports and the hand-off file | `backend/tests/test_operator.py`, `test_api.py::test_heads_per_operator_is_an_everyday_input_named_when_it_takes_its_default`, `test_report.py`, e2e `calculator.spec.ts` |
 | AC14 | The answer, the PDF and the XLSX follow the floor's order (rate, time, people; per head, per operator, whole job; an hour, then a shift), and the inputs the order a job arrives | `backend/tests/test_report.py`, `frontend/tests/unit/answer-people.test.ts`, e2e `calculator.spec.ts` |
 | AC15 | A due date says whether the order fits, with the hours to spare or short, and the heads and people that would finish it by then; a date of today or earlier stops with its name | `backend/tests/test_face.py`, `test_api.py::test_a_due_date_reaches_the_answer_the_tables_and_the_report`, the guide's third worked example |

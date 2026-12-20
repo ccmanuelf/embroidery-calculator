@@ -352,8 +352,8 @@ def test_heads_per_operator_is_an_everyday_input_named_when_it_takes_its_default
     # the people the machine needs and the heads table's operators reach the page as the backend works them out
     shown = solo.get(f"/api/results/{view['id']}?lang=en&units=us").json()["shown"]
     assert shown["head_columns"][-1] == "Operators" and shown["heads"][-1][-1] == "0.25"
-    assert ["Capacity planning", "People needed", "", "1", ""] in shown["rows"]
-    assert ["Capacity planning", "Operator hours", "", "41.67", "h"] in shown["rows"]
+    assert ["Capacity planning", "People needed", "", "1", "", ""] in shown["rows"]
+    assert ["Capacity planning", "Operator hours", "", "41.67", "", "h"] in shown["rows"]
     assert any(r[1] == "Hooping: on the machine, the head stands still while each piece is handled" for r in shown["rows"])
     bad = solo.post("/api/calculate", json={"inputs": {**single, "heads_per_operator": "0"}})
     assert bad.status_code == 422 and bad.json()["detail"]["field"] == "heads_per_operator"
@@ -371,12 +371,12 @@ def test_a_due_date_reaches_the_answer_the_tables_and_the_report(solo):
     assert out["due"]["heads_needed"] == 2 and out["due"]["people_needed"] == 1
     assert out["inputs_used"]["due_date"] == due
     rows = solo.get(f"/api/results/{view['id']}?lang=en&units=us").json()["shown"]["rows"]
-    assert ["Capacity planning", f"Due date: {due}", "", "", ""] in rows
-    assert ["Capacity planning", "Hours to spare (short when below 0)", "", "-74.67", "h"] in rows
-    assert ["Capacity planning", "Heads to finish by the due date", "", "2", "heads"] in rows
-    assert ["Capacity planning", "Pieces per shift, per head", "48.0", "", "pieces"] in rows
-    assert ["Capacity planning", "Pieces per shift, per operator", "192.0", "", "pieces"] in rows
-    assert ["Capacity planning", "Head waiting per piece", "4.77", "", "min"] in rows
+    assert ["Capacity planning", f"Due date: {due}", "", "", "", ""] in rows
+    assert ["Capacity planning", "Hours to spare (short when below 0)", "", "-74.67", "", "h"] in rows
+    assert ["Capacity planning", "Heads to finish by the due date", "", "2", "", "heads"] in rows
+    assert ["Capacity planning", "Pieces per shift, per head", "", "", "48.0", "pieces"] in rows
+    assert ["Capacity planning", "Pieces per shift, per operator", "", "", "192.0", "pieces"] in rows
+    assert ["Capacity planning", "Head waiting per piece", "4.77", "", "", "min"] in rows
     steps = {s["key"]: s for s in view["math"]}
     assert steps["due"]["result"] == "1 person" and steps["rate"]["result"] == "6 pieces per hour"
     # the last inputs keep the due date, so a returning person finds it
@@ -432,11 +432,11 @@ def test_the_metric_switch_shows_meters(solo):
     rows = list(csv.reader(io.StringIO(
         solo.get(f"/api/results/{view['id']}/export/csv?units=metric").content.decode("utf-8-sig"))))
     needle = next(r for r in rows if len(r) > 4 and r[1].endswith("length") and r[1].startswith("Needle"))
-    assert needle[2:] == ["72.00", "108,000.00", "m"]
+    assert needle[2:] == ["72.00", "108,000.00", "", "m"]
     rows = list(csv.reader(io.StringIO(
         solo.get(f"/api/results/{view['id']}/export/csv").content.decode("utf-8-sig"))))
     needle = next(r for r in rows if len(r) > 4 and r[1].endswith("length") and r[1].startswith("Needle"))
-    assert needle[2:] == ["78.74", "118,110.24", "yd"]
+    assert needle[2:] == ["78.74", "118,110.24", "", "yd"]
 
 
 def test_the_hand_off_file_carries_quantities_and_minutes_never_a_rate_or_cost(solo):
@@ -608,8 +608,8 @@ def test_the_page_shows_the_same_rows_the_exports_write(solo):
             for row in shown["rows"] + shown["settings"]:
                 assert row in rows
     es = solo.get(f"/api/results/{view['id']}?lang=es").json()["shown"]
-    assert ["Planeación de capacidad", "Ciclo (Machine 2, 6 cabezas)", "13.667", "", "min"] in es["rows"]
-    assert any(r[4] == "conos" for r in es["rows"])
+    assert ["Planeación de capacidad", "Ciclo (Machine 2, 6 cabezas)", "", "", "13.667", "min"] in es["rows"]
+    assert any(r[5] == "conos" for r in es["rows"])
 
 
 def test_a_reader_sees_the_result_rows_without_cost(app):

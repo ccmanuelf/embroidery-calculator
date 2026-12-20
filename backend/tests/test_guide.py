@@ -78,4 +78,4 @@ def test_every_worked_example_matches_the_calculator(app, lang):
             rows = [r for r in shown["rows"] if r[1] == item]
             assert len(rows) == 1, f"{lang}: '{item}' is not one row of the result table"
             row = rows[0]
-            assert f"{row[columns.index(column)]} {row[4]}" == value, f"{lang}: {label}"
+            assert f"{row[columns.index(column)]} {row[-1]}" == value, f"{lang}: {label}"

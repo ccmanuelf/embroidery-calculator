@@ -142,6 +142,58 @@ def test_the_settings_table_shows_the_hours_a_run_used_when_the_setting_is_left_
     assert row[1] == "46" and "2027" in row[3]
 
 
+@pytest.mark.parametrize("inputs", [SAMPLE, {**JOB, "machine_id": "machine-1", "due_date": None}],
+                         ids=["sample", "single head with a due date"])
+def test_every_formula_stores_its_value_for_a_previewer_that_does_not_calculate(app, tmp_path, inputs):
+    """A file browser's or a mail program's quick look shows stored values only: each formula carries one."""
+    import datetime
+    if "due_date" in inputs:
+        inputs = {**inputs, "due_date": (datetime.date.today() + datetime.timedelta(days=14)).isoformat()}
+    c = local(app)
+    view = c.post("/api/calculate", json={"inputs": inputs}).json()
+    for lang in ("en", "es"):
+        path = tmp_path / f"{lang}.xlsx"
+        path.write_bytes(c.get(f"/api/results/{view['id']}/export/xlsx?lang={lang}&units=us").content)
+        formulas, values = load_workbook(path), load_workbook(path, data_only=True)
+        empty = [(ws.title, cell.coordinate) for ws in formulas.worksheets for row in ws.iter_rows() for cell in row
+                 if cell.data_type == "f" and values[ws.title][cell.coordinate].value is None]
+        count = sum(cell.data_type == "f" for ws in formulas.worksheets for row in ws.iter_rows() for cell in row)
+        assert count > 100 and empty == [], empty[:5]
+        assert values.worksheets[0]["B7"].value == pytest.approx(view["output"]["rate"]["per_head_hour"], abs=0.05)
+
+
+@pytest.mark.skipif(shutil.which("soffice") is None, reason="LibreOffice is not installed here")
+def test_the_stored_values_are_the_ones_a_spreadsheet_program_calculates(app, tmp_path):
+    """Strip the stored values, let LibreOffice calculate every formula, and compare: the stored ones are the same."""
+    import datetime
+    c = local(app)
+    due = (datetime.date.today() + datetime.timedelta(days=14)).isoformat()
+    view = c.post("/api/calculate", json={"inputs": {**SAMPLE, "due_date": due}}).json()
+    source = tmp_path / "stored.xlsx"
+    source.write_bytes(c.get(f"/api/results/{view['id']}/export/xlsx?lang=es&units=us").content)
+    stored = load_workbook(source, data_only=True)
+    bare = tmp_path / "bare.xlsx"
+    load_workbook(source).save(bare)  # openpyxl saves the formulas without their values
+    out = tmp_path / "out"
+    subprocess.run(["soffice", "--headless", "--calc", "--convert-to", "xlsx", "--outdir", str(out), str(bare)],
+                   check=True, capture_output=True, timeout=180)
+    calculated = load_workbook(out / "bare.xlsx", data_only=True)
+    formulas = load_workbook(source)
+    checked = 0
+    for ws in formulas.worksheets:
+        for row in ws.iter_rows():
+            for cell in row:
+                if cell.data_type != "f":
+                    continue
+                mine, theirs = stored[ws.title][cell.coordinate].value, calculated[ws.title][cell.coordinate].value
+                if isinstance(mine, str):
+                    assert mine == theirs, (ws.title, cell.coordinate)
+                else:
+                    assert mine == pytest.approx(theirs, abs=1e-6), (ws.title, cell.coordinate)
+                checked += 1
+    assert checked > 100
+
+
 @pytest.mark.skipif(shutil.which("soffice") is None, reason="LibreOffice is not installed here")
 @pytest.mark.parametrize("inputs", [SAMPLE, {**JOB, "topping": True}], ids=["sample", "worked example"])
 def test_a_spreadsheet_program_lands_on_the_same_numbers_as_the_page(app, tmp_path, inputs):

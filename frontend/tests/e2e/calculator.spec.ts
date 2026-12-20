@@ -188,5 +188,5 @@ test('a typed bobbin life is used and marked as typed', async ({ page }) => {
   await expect(page.getByTestId('exports')).toBeVisible()
   const href = await page.getByTestId('exports').getByRole('link', { name: 'CSV' }).getAttribute('href')
   const csv = await (await page.request.get(href!)).text()
-  expect(csv).toContain('Bobbin changes counted every (typed),,"25,000",stitches')
+  expect(csv).toContain('Bobbin changes counted every (typed),,"25,000",,stitches')
 })

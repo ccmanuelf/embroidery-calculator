@@ -308,7 +308,7 @@ const threadOptions = computed(() => withDefault(lists.value.thread_items.map(ro
 const colorItemOptions = computed(() => lists.value.thread_items.map(row => ({ value: row.id, label: threadLabel(row) })))
 const machineOptions = computed(() => withDefault(lists.value.machines.map(row => ({
   value: row.id,
-  label: `${row.name}: ${t('job.machineLine', { heads: row.heads, speed: row.speed_spm })}`,
+  label: `${row.name}: ${t('job.machineLine', { heads: row.heads, speed: row.speed_spm }, Number(row.heads))}`,
 }))))
 const bobbinOptions = computed(() => withDefault(lists.value.bobbins.map(row => ({ value: row.id, label: row.name }))))
 const machineHeads = computed(() => (lists.value.machines.find(row => row.id === job.machine_id) ?? lists.value.machines[0])?.heads)

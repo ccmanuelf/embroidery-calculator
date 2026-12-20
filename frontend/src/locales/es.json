@@ -105,14 +105,14 @@
     "threadItem": "Hilo de aguja",
     "machine": "Máquina",
     "bobbin": "Bobina",
-    "machineLine": "{heads} cabezas, {speed} puntadas por minuto",
+    "machineLine": "{heads} cabeza, {speed} puntadas por minuto | {heads} cabezas, {speed} puntadas por minuto",
     "compareHeads": "Cabezas comparadas, hasta (1 a 24)",
     "headsPerOperator": "Cabezas por operador",
     "headsPerOperatorHint": "Predeterminado: {value}, de los ajustes",
     "bobbinStitches": "Puntadas que dura una bobina",
     "bobbinCalculated": "Calculado: {value}",
     "bobbinCalculatedPlain": "Calculado con la bobina",
-    "compareHeadsEmpty": "Déjelo vacío para las {heads} cabezas de la máquina.",
+    "compareHeadsEmpty": "Déjelo vacío para la cabeza de la máquina. | Déjelo vacío para las {heads} cabezas de la máquina.",
     "perColor": "Puntadas por color (opcional)",
     "perColorHint": "Agregue una fila por color para contar conos por color. Déjelo vacío para un total de hilo.",
     "addColor": "Agregar fila de color",
@@ -174,7 +174,7 @@
     "crp": "Planeación de capacidad",
     "handoff": "Archivo de entrega (JSON)",
     "empty": "Haz un cálculo para ver su resultado aquí.",
-    "settingsLead": "aquí solo se leen; PowerUser y Admin los cambian en Ajustes y listas"
+    "settingsLead": "aquí solo se leen; PowerUser y Admin los cambian en Configuración y listas"
   },
   "results": {
     "title": "Resultados guardados",
@@ -319,7 +319,6 @@
     "headWord": "cabeza | cabezas",
     "timeTitle": "Tiempo para terminar",
     "time": "{hours} horas de máquina · {shifts} turnos de {shift} h · {weeks} semanas",
-    "week": "Una semana son {hours} horas de máquina en {machine}, {heads} cabeza | Una semana son {hours} horas de máquina en {machine}, {heads} cabezas",
     "dueFits": "Entrega {due}: quedan {days} días, {available} horas de máquina. La orden alcanza, con {spare} h de sobra.",
     "dueShort": "Entrega {due}: quedan {days} días, {available} horas de máquina. A la orden le faltan {short} h.",
     "peopleTitle": "Personas y cabezas",
@@ -333,11 +332,14 @@
     "hoopingFrames": "Embastado en bastidores de repuesto mientras las cabezas bordan: la máquina solo se detiene para el cambio de bastidor",
     "limitOperator": "el operador",
     "limitMachine": "la máquina",
-    "shared": "Un operador atiende {per} cabezas: las {heads} de aquí y {rest} en otras máquinas, así que a esta máquina le toca {operators} de un operador, y cada pieza espera la vuelta del operador",
+    "shared": "Un operador atiende {per} cabezas: {here} y {rest} en otras máquinas, así que a esta máquina le toca {operators} de un operador, y cada pieza espera la vuelta del operador",
     "modelOff": "El modelo de operador está apagado: solo la máquina marca el ritmo",
-    "duePeople": "Para terminar al {due}: {heads} {headWord} de este tipo y {people} {peopleWord}",
-    "dueHeads": "Para terminar al {due}: {heads} {headWord} de este tipo",
-    "personWord": "persona | personas"
+    "duePeople": "Para tenerla lista para el {due}: {heads} {headWord} de este tipo y {people} {peopleWord}",
+    "dueHeads": "Para tenerla lista para el {due}: {heads} {headWord} de este tipo",
+    "sharedHere": "la de aquí | las {heads} de aquí",
+    "personWord": "persona | personas",
+    "barDue": "La barra: las {hours} h de la orden contra las {available} horas de máquina hasta el {due}",
+    "barWeek": "La barra: las {hours} h de la orden contra una semana, {week} horas de máquina en {machine}, {heads} cabeza | La barra: las {hours} h de la orden contra una semana, {week} horas de máquina en {machine}, {heads} cabezas"
   },
   "materials": {
     "title": "Materiales a comprar",

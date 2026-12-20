@@ -28,7 +28,7 @@ function grid(columns: string[], rows: string[][], numeric: number[] = [], wide 
 }
 
 const shown = computed(() => props.view.shown)
-const rows = computed(() => (shown.value ? grid(shown.value.columns, shown.value.rows, [2, 3]) : null))
+const rows = computed(() => (shown.value ? grid(shown.value.columns, shown.value.rows, [2, 3, 4]) : null))
 const heads = computed(() => (shown.value ? grid(shown.value.head_columns, shown.value.heads, shown.value.head_columns.map((_, i) => i), -1) : null))
 const settings = computed(() => (shown.value ? grid(shown.value.settings_columns, shown.value.settings, [], 0) : null))
 const warnings = computed(() => shown.value?.warnings ?? [])

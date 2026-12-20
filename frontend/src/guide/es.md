@@ -26,7 +26,7 @@ La respuesta se lee como un supervisor planea una orden: el ritmo, luego el tiem
 
 El ritmo va primero: piezas por hora de una cabeza, el número grande, y luego por turno. La tabla debajo da los mismos dos para las cabezas de un operador juntas y para todo el trabajo, todas las cabezas de la máquina. Un turno es de 8 horas salvo que un PowerUser cambie Duración del turno.
 
-Tiempo para terminar da las horas de máquina de la orden, sus turnos y sus semanas; la barra se llena con la parte de una semana que toma la orden. Con fecha de entrega, una línea dice si la orden alcanza, con las horas de sobra o las que faltan (Fecha de entrega, abajo).
+Tiempo para terminar da las horas de máquina de la orden, sus turnos y sus semanas. Con fecha de entrega, una línea dice si la orden alcanza, con las horas de sobra o las que faltan, y la siguiente da las cabezas y personas que la terminarían a tiempo (Fecha de entrega, abajo). La barra mide la orden contra las horas de máquina hasta la fecha de entrega, y se pone ámbar solo por las horas que faltan; sin fecha de entrega la mide contra una semana, solo como referencia. El texto bajo la barra dice cuál.
 
 Personas y cabezas da las personas que necesita la máquina, personas enteras, junto a sus cabezas, luego qué limita el ritmo y cuánto espera una cabeza a su operador (Operadores y personas, abajo). La capacidad se expresa en piezas; cada reducción es un ajuste con nombre, aplicado una sola vez, nunca una pila de porcentajes.
 
@@ -53,16 +53,16 @@ Bobina: Type L
 => Conos a comprar, Por orden: 22 conos
 => Hilo de bobina (Type L), bobinas a comprar, Por orden: 450 piezas
 => Entretela, hojas a comprar, Por orden: 1575 piezas
-=> Ciclo (Machine 2, 6 cabezas), Por pieza: 13.667 min
+=> Ciclo (Machine 2, 6 cabezas), Por periodo: 13.667 min
 => Minutos de máquina, Por orden: 3,416.7 min
-=> Piezas por semana, Por pieza: 1,211.7 piezas
+=> Piezas por semana, Por periodo: 1,211.7 piezas
 ```
 
 ## Operadores y personas
 
 Una cabeza hace una pieza no más rápido de lo que la máquina la borda o el operador la atiende, lo que sea más lento. El operador dedica el tiempo de manejo a cada pieza: embastar, cargar, descargar, cortar hilos, revisar y doblar. Un operador atiende varias cabezas, así que cada cabeza recibe una pieza nueva cada tiempo de manejo × cabezas por operador; ese es el lado operador. El lado máquina es el ciclo, más el manejo en una cabeza sencilla embastada en la máquina, que se detiene mientras se maneja. El lado más lento fija el ritmo, y el resultado dice cuál, junto con las personas que necesita la máquina (personas enteras, con la parte exacta del tiempo de un operador) y las piezas que hace un operador por semana.
 
-Las cabezas por operador se fijan para cada orden en Cabezas por operador; vacío, toma el ajuste. El tiempo de manejo viene como estimado: tómelo en su propio piso y fíjelo en Ajustes y listas, o apague el modelo de operador para ver la máquina sola. Una cabeza más lenta para el operador no cuesta producción mientras el operador fija el ritmo. Cada fila de Cabezas comparadas conserva el embastado de la máquina elegida.
+Las cabezas por operador se fijan para cada orden en Cabezas por operador; vacío, toma el ajuste. El tiempo de manejo viene como estimado: tómelo en su propio piso y fíjelo en Configuración y listas, o apague el modelo de operador para ver la máquina sola. Una cabeza más lenta para el operador no cuesta producción mientras el operador fija el ritmo. Cada fila de Cabezas comparadas conserva el embastado de la máquina elegida.
 
 Un logo chico en una máquina de una cabeza, con los 2.5 minutos de manejo y las 4 cabezas por operador predeterminados: la cabeza borda en 2.7 minutos, pero el operador la atiende cada 10.
 
@@ -71,13 +71,13 @@ Cantidad de la orden (piezas): 1000
 Puntadas por logo: 2000
 Colores: 3
 Máquina: Machine 1
-=> Ciclo (Machine 1, 1 cabeza), Por pieza: 2.733 min
+=> Ciclo (Machine 1, 1 cabeza), Por periodo: 2.733 min
 => Minutos por cabeza por pieza (limitado por el operador), Por pieza: 10.000 min
 => Minutos de máquina, Por orden: 10,000.0 min
-=> Piezas por turno, por cabeza, Por pieza: 48.0 piezas
-=> Piezas por turno, por operador, Por pieza: 192.0 piezas
+=> Piezas por turno, por cabeza, Por periodo: 48.0 piezas
+=> Piezas por turno, por operador, Por periodo: 192.0 piezas
 => Espera de la cabeza por pieza, Por pieza: 4.77 min
-=> Piezas por operador por semana, Por pieza: 1,104.0 piezas
+=> Piezas por operador por semana, Por periodo: 1,104.0 piezas
 ```
 
 Aquí la cabeza borda 5.23 minutos, con el manejo incluido, y luego espera 4.77 a su operador. Con menos cabezas en la máquina de las que atiende un operador, se toma que el operador atiende las demás en otras máquinas: una cabeza a 4 cabezas por operador recibe la cuarta parte de un operador, y el resultado aún muestra una persona entera.
@@ -135,7 +135,7 @@ Un resultado conserva los ajustes y las listas con que se corrió. Cambiar un aj
 
 ## Exportaciones y el archivo de entrega
 
-Cada resultado guardado se exporta como PDF, XLSX o CSV, en inglés o español, en las unidades que muestra la página. El PDF es un reporte, en el mismo orden que la pantalla. Su portada da una línea por respuesta, Ritmo, Tiempo para terminar, Personas y cabezas, Logo y orden, Materiales y Costo, cada una con liga a su sección. Cada sección se sostiene sola, así que puede imprimirse o enviarse por separado: la pregunta que responde, las condiciones que usó (con los valores predeterminados y los estimados marcados), la respuesta y una gráfica. El cálculo detrás de cada número sigue a las secciones, y las tablas completas van al final. El XLSX tiene las mismas secciones, una hoja cada una, y luego una hoja Cálculo con cada fórmula viva sobre celdas con nombre; la hoja Entradas tiene los valores de los que parten, así que cambiar uno ahí recalcula todas las secciones, con sus frases y su gráfica. Las filas de costo aparecen solo para PowerUser y Admin.
+Cada resultado guardado se exporta como PDF, XLSX o CSV, en inglés o español, en las unidades que muestra la página. El PDF es un reporte, en el mismo orden que la pantalla. Su portada da una línea por respuesta, Ritmo, Tiempo para terminar, Personas y cabezas, Logo y orden, Materiales y Costo, cada una con liga a su sección. Cada sección se sostiene sola, así que puede imprimirse o enviarse por separado: la pregunta que responde, las condiciones que usó (con los valores predeterminados y los estimados marcados), la respuesta y una gráfica. El cálculo detrás de cada número sigue a las secciones, y las tablas completas van al final. El XLSX tiene las mismas secciones, una hoja cada una, y luego una hoja Cálculo con cada fórmula viva sobre celdas con nombre; la hoja Entradas tiene los valores de los que parten, así que cambiar uno ahí recalcula todas las secciones, con sus frases y su gráfica. Cada fórmula guarda también su valor calculado, así que una vista previa que no calcula muestra igual los números. Las filas de costo aparecen solo para PowerUser y Admin.
 
 El archivo de entrega es un archivo JSON para otra aplicación, como una de planeación o de costos. Elija Consumo para BOM o Planeación de capacidad como su propósito. Lleva la orden, las cantidades en unidades fijas (libras, conos, bobinas, hojas y minutos de máquina) y la versión de ajustes, y nunca una tarifa ni un costo. El formato del archivo está en el README del repositorio.
 

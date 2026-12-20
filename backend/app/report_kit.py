@@ -114,7 +114,7 @@ class Answer:
     value: str
     unit: str
     lines: list[str] = field(default_factory=list)
-    ticks: tuple[float, float] | None = None         # (used, available): the tick bar under the number
+    ticks: tuple[float, float, bool] | None = None   # (used, available, warn): the tick bar under the number
     live_lines: list[Live | None] = field(default_factory=list)
 
 
@@ -298,13 +298,36 @@ class _Draw:
         return w
 
     def runs(self, parts: list[dict], size: float, name_style: str, base: str, strong: str, line_h: float):
-        """Write a formula line: names (or numbers) heavier, the rest lighter, wrapping inside the margins."""
+        """Write a formula line: names (or numbers) heavier, the rest lighter, wrapping inside the margins. It wraps
+        only between words: a word, with any bracket glued to it from the next run, moves whole to the next line
+        rather than being cut, which fpdf's own wrap does when a word starts a new run near the edge."""
         pdf = self.pdf
-        for p in parts:
+
+        def style(p: dict) -> tuple[str, str]:
             heavy = p["type"] in ("name", "number")
-            pdf.set_font("Sans", name_style if heavy else "", size)
-            self.ink(strong if heavy else base)
-            pdf.write(line_h, p["text"])
+            return (name_style if heavy else "", strong if heavy else base)
+
+        words: list[list[tuple[tuple[str, str], str]]] = [[]]
+        for p in parts:
+            for piece in re.split(r"(\s+)", p["text"]):
+                if not piece:
+                    continue
+                words[-1].append((style(p), piece))
+                if piece.isspace():
+                    words.append([])
+        right = pdf.w - pdf.r_margin
+        for word in words:
+            ink = 0.0
+            for (st, _), text in word:
+                pdf.set_font("Sans", st, size)
+                if not text.isspace():
+                    ink += pdf.get_string_width(text)
+            if pdf.get_x() + ink > right - 2 * pdf.c_margin and pdf.get_x() > pdf.l_margin + 0.5:
+                pdf.ln(line_h)
+            for (st, color), text in word:
+                pdf.set_font("Sans", st, size)
+                self.ink(color)
+                pdf.write(line_h, text)
         pdf.ln(line_h)
 
     # the pieces
@@ -492,10 +515,12 @@ class _Draw:
                 for k, text in enumerate(value_lines):
                     pdf.set_xy(x + label_w, y + 1.2 + k * line_h)
                     pdf.cell(room_w, line_h, text)
-                vw = pdf.get_string_width(value_lines[0]) if value_lines else 0
+                # The tags follow the value's last line, so a wrapped value is never split by its own tag.
+                last = len(value_lines) - 1
+                vw = pdf.get_string_width(value_lines[last]) if value_lines else 0
                 cx = x + label_w + vw + 1.5
                 for tag in c.tags:
-                    cx += self.chip(cx, y + 1.2, tag, warn=c.warn and tag == c.tags[-1]) + 1.2
+                    cx += self.chip(cx, y + 1.2 + max(last, 0) * line_h, tag, warn=c.warn and tag == c.tags[-1]) + 1.2
             y += heights[line]
         pdf.set_y(y0 + total + 3.5)
 
@@ -538,19 +563,27 @@ class _Draw:
             ly += 0.6
         pdf.set_y(y + h + 2.5)
 
-    def tick_bar(self, x: float, y: float, width: float, used: float, available: float, ticks: int = 48):
-        """The answer card's tick bar: how much of the available time the answer fills, amber past it."""
+    def tick_bar(self, x: float, y: float, width: float, used: float, available: float, warn: bool = True,
+                 ticks: int = 48):
+        """The answer card's tick bar, drawn as the screen draws it: the share of the available time the answer fills.
+        Past the available time the ticks rescale so it sits at a line, and the ticks past it turn amber, or stay in
+        the filled color when warn is off (a yardstick such as one week, with no due date to miss)."""
         pdf = self.pdf
         gap = 0.7
         tw = (width - gap * (ticks - 1)) / ticks
-        share = used / available if available else 0
-        filled = min(ticks, round(share * ticks))
+        if available > 0 and used <= available:
+            filled, line = round(used / available * ticks), None
+        elif available > 0:
+            filled = line = min(ticks - 1, max(1, round(available / used * ticks)))
+        else:
+            filled, line = 0, None
         for k in range(ticks):
-            color = PRIMARY if k < filled else TICK
-            if share > 1 and k == ticks - 1:
-                color = WARN_LINE
+            color = PRIMARY if k < filled else (WARN_LINE if warn else PRIMARY) if line is not None else TICK
             pdf.set_fill_color(*rgb(color))
             pdf.rect(x + k * (tw + gap), y, tw, 3.4, style="F", round_corners=True, corner_radius=0.5)
+        if line is not None:
+            pdf.set_fill_color(*rgb(INK))
+            pdf.rect(x + line * (tw + gap) - gap / 2 - 0.35, y - 0.9, 0.7, 5.2, style="F")
 
     def tiles(self, items: list[Tile]):
         pdf = self.pdf

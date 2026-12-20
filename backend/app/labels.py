@@ -106,7 +106,7 @@ WORDS = {
     "en": {
         "title": "Embroidery calculator: saved result",
         "result": "Result", "run_by": "Run by", "run_at": "Run at", "settings_version": "Settings version",
-        "section": "Section", "item": "Item", "per_piece": "Per piece", "per_order": "Per order", "unit": "Unit",
+        "section": "Section", "item": "Item", "per_piece": "Per piece", "per_order": "Per order", "per_time": "Per period", "unit": "Unit",
         "bom": "BOM usage", "crp": "Capacity planning", "cost": "Cost (PowerUser and Admin only)",
         "needle": "Needle thread", "bobbin": "Bobbin thread", "backing": "Backing", "topping": "Topping",
         "length": "Length", "weight": "Weight", "cones_exact": "Cones, exact", "cones_up": "Cones to buy",
@@ -152,7 +152,7 @@ WORDS = {
         "title": "Calculadora de bordado: resultado guardado",
         "result": "Resultado", "run_by": "Calculado por", "run_at": "Calculado el",
         "settings_version": "Versión de la configuración",
-        "section": "Sección", "item": "Concepto", "per_piece": "Por pieza", "per_order": "Por orden",
+        "section": "Sección", "item": "Concepto", "per_piece": "Por pieza", "per_order": "Por orden", "per_time": "Por periodo",
         "unit": "Unidad", "bom": "Consumo para la lista de materiales", "crp": "Planeación de capacidad",
         "cost": "Costo (solo PowerUser y Admin)",
         "needle": "Hilo de aguja", "bobbin": "Hilo de bobina", "backing": "Entretela", "topping": "Cubridor",
@@ -336,9 +336,9 @@ SECTIONS = {
         "cycle_label": "Minutes per machine cycle",
         "cycle_line": "{per_piece} machine minutes per piece: one cycle sews {pieces} {piece_word} on {heads} {head_word}",
         "cycle_split": "Sewing {sew} min · stops {stops} min",
-        "week_ticks": "; the bar shows the order's {hours} h against that week",
         "chart_heads": "Pieces a week by number of heads",
-        "chart_heads_caption": "The same cycle on 1 to {n} heads. The cobalt bar is {machine} with its {heads} heads, "
+        "chart_heads_caption_one": "The cycle on {machine}, 1 head, the answer above.",
+        "chart_heads_caption": "The same cycle on 1 to {n} {n_word}. The cobalt bar is {machine}, {heads} {head_word}, "
                                "the answer above.",
         "heads_axis": "Heads", "pieces_axis": "Pieces a week",
         "chart_cycle": "Where a cycle's time goes",
@@ -411,13 +411,17 @@ SECTIONS = {
         "c_due": "Due date", "c_shift": "Shift length", "c_handling": "Handling per piece",
         "chart_due": "The order against the time to the due date",
         "chart_due_caption": "Machine hours from today to the due date, at the machine hours a week above.",
-        "order_hours": "Order", "to_spare": "To spare", "short": "Short",
+        "order_needs": "The order needs", "hours_to_due": "Machine hours to {due}", "hours_to_due_plain": "Machine hours to the due date",
+        "to_spare": "To spare", "short": "Short",
+        "bar_due": "The bar: the order's {hours} h against the {available} machine hours to {due}",
+        "bar_week": "The bar: the order's {hours} h against one week, {week} machine hours on {machine}, {heads} {head_word}",
         "people_label": "People needed", "unit_people": "people", "unit_person": "person",
         "heads_label": "Heads on the machine", "unit_heads": "heads",
         "people_ops": "{operators} operators for {heads} {head_word}, {per} {per_word} each",
         "wait_line": "Each head waits {wait} min a piece for its operator, after it sews",
         "wait_none": "Heads don't wait: the machine sets the pace, so the operator has time to spare",
-        "shared_line": "One operator tends {per} heads: the {heads} here and {rest} on other machines, so this "
+        "shared_here_one": "the one here", "shared_here": "the {heads} here",
+        "shared_line": "One operator tends {per} heads: {here} and {rest} on other machines, so this "
                        "machine gets {operators} of an operator, and each piece waits for the operator's round",
         "due_people": "To finish by {due}: {heads} {head_word} of this kind and {people} {people_word}",
         "due_heads": "To finish by {due}: {heads} {head_word} of this kind",
@@ -445,8 +449,8 @@ SECTIONS = {
         "standalone": "Cada sección se sostiene sola: la pregunta que responde, las condiciones que usó, la "
                       "respuesta y una gráfica, así que cualquiera puede imprimirse o enviarse por separado. El "
                       "cálculo detrás de cada número y las tablas completas van al final.",
-        "meta": "Corrido por {by} el {at} · versión de configuración {version} · {units}",
-        "meta_solo": "Corrido en esta computadora el {at} · versión de configuración {version} · {units}",
+        "meta": "Calculado por {by} el {at} · versión de configuración {version} · {units}",
+        "meta_solo": "Calculado en esta computadora el {at} · versión de configuración {version} · {units}",
         "units_us": "yardas y pulgadas", "units_metric": "métrico",
         "capacity": "Capacidad", "cycle": "Tiempo de ciclo", "materials": "Materiales", "cost": "Costo",
         "q_capacity": "¿Cuántas piezas a la semana puede hacer {machine} de este diseño, y cuánto tarda la orden de "
@@ -464,10 +468,10 @@ SECTIONS = {
         "cycle_line": "{per_piece} minutos de máquina por pieza: un ciclo borda {pieces} {piece_word} en {heads} "
                       "{head_word}",
         "cycle_split": "Costura {sew} min · paros {stops} min",
-        "week_ticks": "; la barra muestra las {hours} h de la orden contra esa semana",
         "chart_heads": "Piezas a la semana por número de cabezas",
-        "chart_heads_caption": "El mismo ciclo en 1 a {n} cabezas. La barra cobalto es {machine} con sus {heads} "
-                               "cabezas, la respuesta de arriba.",
+        "chart_heads_caption_one": "El ciclo en {machine}, 1 cabeza, la respuesta de arriba.",
+        "chart_heads_caption": "El mismo ciclo en 1 a {n} {n_word}. La barra cobalto es {machine}, {heads} {head_word}, "
+                               "la respuesta de arriba.",
         "heads_axis": "Cabezas", "pieces_axis": "Piezas a la semana",
         "chart_cycle": "En qué se va el tiempo de un ciclo",
         "chart_cycle_caption": "La costura corre a {speed} puntadas por minuto. Los paros son los cambios de color, "
@@ -525,7 +529,7 @@ SECTIONS = {
         "q_time_due": "¿Cuánto tarda la orden de {quantity} piezas en {machine}, y alcanza antes del {due}?",
         "q_people": "¿Cuántas personas necesita {machine} para este trabajo, y qué lado marca el ritmo?",
         "q_people_due": "¿Cuántas personas necesita {machine} para este trabajo, qué lado marca el ritmo, y qué haría "
-                        "falta para terminarlo al {due}?",
+                        "falta para terminarlo para el {due}?",
         "q_logo": "¿Qué toma este logo en la máquina: cuánto dura un ciclo, y cuánto es costura y cuánto son paros?",
         "rate_label": "Piezas por hora, por cabeza", "unit_hour": "piezas por hora",
         "rate_head": "Por cabeza: {hour} por hora · {shift} por turno de {shift_h} h",
@@ -545,16 +549,20 @@ SECTIONS = {
         "chart_due": "La orden contra el tiempo a la fecha de entrega",
         "chart_due_caption": "Horas de máquina de hoy a la fecha de entrega, a las horas de máquina por semana de "
                              "arriba.",
-        "order_hours": "Orden", "to_spare": "De sobra", "short": "Faltan",
+        "order_needs": "La orden necesita", "hours_to_due": "Horas de máquina hasta el {due}",
+        "hours_to_due_plain": "Horas de máquina hasta la fecha de entrega", "to_spare": "De sobra", "short": "Faltan",
+        "bar_due": "La barra: las {hours} h de la orden contra las {available} horas de máquina hasta el {due}",
+        "bar_week": "La barra: las {hours} h de la orden contra una semana, {week} horas de máquina en {machine}, {heads} {head_word}",
         "people_label": "Personas necesarias", "unit_people": "personas", "unit_person": "persona",
         "heads_label": "Cabezas en la máquina", "unit_heads": "cabezas",
         "people_ops": "{operators} operadores para {heads} {head_word}, {per} {per_word} cada uno",
         "wait_line": "Cada cabeza espera {wait} min por pieza a su operador, después de bordar",
         "wait_none": "Las cabezas no esperan: la máquina marca el ritmo, así que al operador le sobra tiempo",
-        "shared_line": "Un operador atiende {per} cabezas: las {heads} de aquí y {rest} en otras máquinas, así que a "
+        "shared_here_one": "la de aquí", "shared_here": "las {heads} de aquí",
+        "shared_line": "Un operador atiende {per} cabezas: {here} y {rest} en otras máquinas, así que a "
                        "esta máquina le toca {operators} de un operador, y cada pieza espera la vuelta del operador",
-        "due_people": "Para terminar al {due}: {heads} {head_word} de este tipo y {people} {people_word}",
-        "due_heads": "Para terminar al {due}: {heads} {head_word} de este tipo",
+        "due_people": "Para tenerla lista para el {due}: {heads} {head_word} de este tipo y {people} {people_word}",
+        "due_heads": "Para tenerla lista para el {due}: {heads} {head_word} de este tipo",
         "model_off": "El modelo de operador está apagado: solo la máquina marca el ritmo",
         "cover_rate": "{shift} por turno por cabeza · todo el trabajo {job} por hora, {job_shift} por turno",
         "cover_rate_op": "{shift} por turno por cabeza · por operador {op} por hora · todo el trabajo {job} por hora, {job_shift} por turno",

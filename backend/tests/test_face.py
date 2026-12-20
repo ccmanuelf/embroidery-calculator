@@ -129,3 +129,88 @@ def test_a_result_saved_before_the_rate_existed_gets_it_from_its_own_numbers():
     # with the shift length its settings carry
     assert calc.with_face(old, {"shift_hours": 12})["rate"]["per_head_shift"] == pytest.approx(72, abs=1e-9)
     assert calc.with_face(out, {"shift_hours": 12}) is out
+
+
+# ------------------------------------------------------------------ the hands-on check's findings (Dec 20)
+
+@pytest.fixture
+def saved_result(app):
+    """Run a job through the app and return the exports module with the saved result's view, as the exports use it."""
+    from app import exports
+    from test_api import local
+    client = local(app)
+
+    def make(inputs):
+        view = client.post("/api/calculate", json={"inputs": inputs}).json()
+        return exports, client.get(f"/api/results/{view['id']}?lang=en&units=us").json()
+    return make
+
+
+def test_the_due_date_chart_names_each_bar_for_what_it_is(saved_result):
+    exports, view = saved_result({**SMALL_LOGO, "due_date": (date.today() + timedelta(days=14)).isoformat()})
+    time = next(s for s in exports.pdf_report(view, "en", "us").sections if s.key == "time")
+    split = time.visuals[0]
+    labels = [label for label, *_ in split.parts]
+    assert labels[0].startswith("Machine hours to ") and labels[1] == "Short"
+    assert split.parts[0][2] == "92.00 h" and split.breakdown == [("The order needs", "166.67 h")]
+    # The tick bar measures the order against the hours to the due date, and says so; amber marks the shortfall
+    assert time.answer.ticks == (pytest.approx(166.6667, abs=1e-3), 92.0, True)
+    assert any(line.startswith("The bar: the order's 166.67 h against the 92.00 machine hours to") for line in time.answer.lines)
+    # The heads and people that would finish by then sit beside the due line
+    assert any(line.startswith("To finish by") and "2 heads of this kind and 1 person" in line for line in time.answer.lines)
+
+
+def test_with_no_due_date_the_bar_is_a_week_yardstick_not_a_warning(saved_result):
+    exports, view = saved_result(SMALL_LOGO)
+    time = next(s for s in exports.pdf_report(view, "en", "us").sections if s.key == "time")
+    assert time.visuals == []
+    assert time.answer.ticks[2] is False
+    assert any(line.startswith("The bar: the order's 166.67 h against one week, 46.0 machine hours on Machine 1, 1 head")
+               for line in time.answer.lines)
+
+
+def test_rates_sit_in_the_per_period_column_not_under_per_piece(saved_result):
+    exports, view = saved_result(EXAMPLE)
+    columns = exports.screen_tables(view, "en", "us")["columns"]
+    assert columns[2:] == ["Per piece", "Per order", "Per period", "Unit"]
+    rows = {r[1]: r for r in exports.table_rows(view, "en", "us")}
+    for item in ("Pieces per week", "Pieces per machine hour", "Pieces per shift, per head", "Pieces per operator per week"):
+        assert rows[item][2] == "" and rows[item][4] != "", item
+
+
+def test_spanish_and_singular_wording_for_one_head(saved_result):
+    exports, view = saved_result({**SMALL_LOGO, "due_date": (date.today() + timedelta(days=14)).isoformat()})
+    layout = exports.pdf_report(view, "es", "us")
+    text = " ".join([layout.meta] + [line for s in layout.sections if s.answer for line in s.answer.lines]
+                    + [v.caption for s in layout.sections for v in s.visuals])
+    assert "Calculado en esta computadora" in text and "Corrido" not in text
+    assert "la de aquí" in text and "las 1 de aquí" not in text
+    assert "Para tenerla lista para el" in text and "terminar al" not in text
+    assert "sus 1 cabezas" not in text and "1 a 1 cabezas" not in text
+    english = exports.pdf_report(view, "en", "us")
+    words = " ".join(v.caption for s in english.sections for v in s.visuals)
+    assert "1 heads" not in words and "1 to 1" not in words
+
+
+def test_a_math_line_wraps_between_words_never_inside_one():
+    """fpdf's own wrap cut a word that started a new run near the edge ("(Minut" / "es per hour)"): each word is now
+    written whole, so no write call wraps by itself, and every line break comes before a word."""
+    import re
+    from app import report_kit as K
+    draw = K._Draw(K.Report("App", "T", "m", K.Words(*["x"] * 15), [], [], [], []))
+    draw.pdf.add_page()
+    writes: list[tuple[float, float, str]] = []
+    write = draw.pdf.write
+
+    def recorded(h, text, *a, **k):
+        before = draw.pdf.get_y()
+        result = write(h, text, *a, **k)
+        writes.append((before, draw.pdf.get_y(), text))
+        return result
+    draw.pdf.write = recorded
+    formula = "((Desperdicio de hilo de bobina (%)) ÷ (Por ciento)) × ((Uno) + ((Minutes per hour)))  " * 6
+    pieces = [p for p in re.split(r"(\(+|\)+|\s[÷×+]\s)", formula) if p]
+    draw.runs([{"type": "name" if p[0].isalpha() else "text", "text": p} for p in pieces], 9, "B", "777777",
+              "111111", 4.2)
+    assert len({y for y, _, _ in writes}) > 3                     # the line did wrap, several times
+    assert [text for before, after, text in writes if after != before] == []

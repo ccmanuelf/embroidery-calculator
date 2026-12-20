@@ -10,6 +10,7 @@ from __future__ import annotations
 import csv
 import io
 import json
+import math
 import re
 import string
 from datetime import datetime
@@ -115,14 +116,14 @@ def table_rows(view: dict, lang: str, units: str) -> list[list[str]]:
 
     m = out["machine"]
     c = out["capacity"]
-    rows.append([w["crp"], f'{w["cycle"]} ({m["name"]}, {m["heads"]} {w["head"] if m["heads"] == 1 else w["heads"]})', _num(m["cycle_min"], 3), "", w["minutes"]])
+    rows.append([w["crp"], f'{w["cycle"]} ({m["name"]}, {m["heads"]} {w["head"] if m["heads"] == 1 else w["heads"]})', "", "", _num(m["cycle_min"], 3), w["minutes"]])
     rows.append([w["crp"], w["machine_minutes"], _num(m["min_per_piece"], 3), _num(m["min_per_order"], 1), w["minutes"]])
     rows.append([w["crp"], w["machine_hours"], "", _num(m["hours_per_order"], 2), w["hours"]])
-    rows.append([w["crp"], w["pieces_per_hour"], _num(c["pieces_per_machine_hour"], 2), "", w["pieces"]])
+    rows.append([w["crp"], w["pieces_per_hour"], "", "", _num(c["pieces_per_machine_hour"], 2), w["pieces"]])
     hours_note = w["legal_max"] if c["hours_source"] == "legal_max" else w["entered"]
     rows.append([w["crp"], f'{w["hours_per_week"]} ({hours_note}, {c["plan_year"]})',
-                 _num(c["machine_hours_per_week"], 1), "", w["hours"]])
-    rows.append([w["crp"], w["pieces_per_week"], _num(c["pieces_per_week"], 1), "", w["pieces"]])
+                 "", "", _num(c["machine_hours_per_week"], 1), w["hours"]])
+    rows.append([w["crp"], w["pieces_per_week"], "", "", _num(c["pieces_per_week"], 1), w["pieces"]])
     op = out.get("operator")
     if op:
         limit = w["limit_operator"] if op["limited_by"] == "operator" else w["limit_machine"]
@@ -136,20 +137,20 @@ def table_rows(view: dict, lang: str, units: str) -> list[list[str]]:
         rows.append([w["crp"], w["heads_per_operator"], "", str(op["heads_per_operator"]), ""])
         rows.append([w["crp"], w["operators_on_machine"], "", _num(op["operators_exact"], 2), ""])
         rows.append([w["crp"], w["people_needed"], "", str(op["people_needed"]), ""])
-        rows.append([w["crp"], w["pieces_per_operator_hour"], _num(op["pieces_per_operator_hour"], 2), "", w["pieces"]])
-        rows.append([w["crp"], w["pieces_per_operator_week"], _num(op["pieces_per_operator_week"], 1), "", w["pieces"]])
+        rows.append([w["crp"], w["pieces_per_operator_hour"], "", "", _num(op["pieces_per_operator_hour"], 2), w["pieces"]])
+        rows.append([w["crp"], w["pieces_per_operator_week"], "", "", _num(op["pieces_per_operator_week"], 1), w["pieces"]])
         rows.append([w["crp"], w["operator_hours"], "", _num(op["operator_hours_per_order"], 2), w["hours"]])
 
     # The floor's own answers (owner, Dec 20): the rate per hour and per shift, the shifts for the order, how long a
     # head waits for its operator, and the due date when there is one.
     rt = out.get("rate")
     if rt:
-        rows.append([w["crp"], w["rate_head_hour"], _num(rt["per_head_hour"], 2), "", w["pieces"]])
-        rows.append([w["crp"], f'{w["shift_length"]}', _num(rt["shift_hours"], 1), "", w["hours"]])
-        rows.append([w["crp"], w["rate_head_shift"], _num(rt["per_head_shift"], 1), "", w["pieces"]])
+        rows.append([w["crp"], w["rate_head_hour"], "", "", _num(rt["per_head_hour"], 2), w["pieces"]])
+        rows.append([w["crp"], w["shift_length"], "", "", _num(rt["shift_hours"], 1), w["hours"]])
+        rows.append([w["crp"], w["rate_head_shift"], "", "", _num(rt["per_head_shift"], 1), w["pieces"]])
         if rt["per_operator_shift"] is not None:
-            rows.append([w["crp"], w["rate_operator_shift"], _num(rt["per_operator_shift"], 1), "", w["pieces"]])
-        rows.append([w["crp"], w["rate_job_shift"], _num(rt["per_job_shift"], 1), "", w["pieces"]])
+            rows.append([w["crp"], w["rate_operator_shift"], "", "", _num(rt["per_operator_shift"], 1), w["pieces"]])
+        rows.append([w["crp"], w["rate_job_shift"], "", "", _num(rt["per_job_shift"], 1), w["pieces"]])
         rows.append([w["crp"], w["shifts_for_order"], "", _num(rt["shifts_for_order"], 2), w["shifts"]])
     if op and "head_wait_min" in op:
         rows.append([w["crp"], w["head_wait"], _num(op["head_wait_min"], 2), "", w["minutes"]])
@@ -174,6 +175,9 @@ def table_rows(view: dict, lang: str, units: str) -> list[list[str]]:
         k = out["cost"]
         rows.append([w["cost"], w["thread_cost"], _num(k["thread_per_piece"], 4), _num(k["thread_per_order_exact"], 2), ""])
         rows.append([w["cost"], w["thread_cost_up"], "", _num(k["thread_per_order_up"], 2), ""])
+    # A row is section, item, per piece, per order, per hour/shift/week, unit; a rate or a weekly or shift figure is
+    # neither per piece nor per order, so it sits in its own column. Rows written with five cells get that column empty.
+    rows = [row if len(row) == 6 else [*row[:4], "", *row[4:]] for row in rows]
     return rows
 
 
@@ -201,7 +205,7 @@ def screen_tables(view: dict, lang: str, units: str) -> dict:
     """What the page shows for a saved result: the same rows the exports write, so the two never differ."""
     w = WORDS[lang]
     return {
-        "columns": [w["section"], w["item"], w["per_piece"], w["per_order"], w["unit"]],
+        "columns": [w["section"], w["item"], w["per_piece"], w["per_order"], w["per_time"], w["unit"]],
         "rows": table_rows(view, lang, units),
         "settings_columns": [w["setting"], w["value"], w["unit"], w["source"], w["flags"]],
         "settings": settings_rows(view, lang),
@@ -277,7 +281,7 @@ def to_csv(view: dict, lang: str, units: str) -> bytes:
     for row in _header(view, lang):
         out.writerow(_safe(row))
     out.writerow([])
-    out.writerow([w["section"], w["item"], w["per_piece"], w["per_order"], w["unit"]])
+    out.writerow([w["section"], w["item"], w["per_piece"], w["per_order"], w["per_time"], w["unit"]])
     out.writerows(map(_safe, table_rows(view, lang, units)))
     out.writerow([])
     out.writerow([w["head_comparison"]])
@@ -445,6 +449,16 @@ def to_xlsx(view: dict, lang: str, units: str) -> bytes:
         names[code] = code
         wb.defined_names[code] = DefinedName(code, attr_text=f"'{ws.title}'!$D${row}")
 
+    # The words each live text formula stands for, kept to store beside it as its last calculated value.
+    statics: dict[tuple[str, str], str] = {}
+
+    def text_cell(ws, row: int, col: int, live, static: str):
+        formula = K.live_formula(live, known)
+        cell = ws.cell(row, col, formula or _cell(static))
+        if formula and re.search(r'&|"|FIXED\(', formula):  # text; a bare number is calculated below
+            statics[(ws.title, cell.coordinate)] = static
+        return cell
+
     summary = wb.active
     summary.title = r["summary"][:31]
     sheets = {s.key: wb.create_sheet(s.title[:31]) for s in layout.sections}
@@ -494,7 +508,7 @@ def to_xlsx(view: dict, lang: str, units: str) -> bytes:
         for cond in section.conditions:
             row += 1
             ws.cell(row, 2, cond.label).font = body
-            ws.cell(row, 3, K.live_formula(cond.live, known) or _cell(cond.value)).font = strong
+            text_cell(ws, row, 3, cond.live, cond.value).font = strong
             tag = ws.cell(row, 5, ", ".join(cond.tags))
             tag.font = Font(name=sans, size=10, color=K.WARN if cond.warn else K.MUTED)
             if cond.warn:
@@ -517,7 +531,7 @@ def to_xlsx(view: dict, lang: str, units: str) -> bytes:
             ws.row_dimensions[row + 1].height = 30
             for k, text in enumerate(a.lines):
                 live_ = a.live_lines[k] if k < len(a.live_lines) else None
-                ws.cell(row + 2 + k, 2, K.live_formula(live_, known) or _cell(text)).font = Font(
+                text_cell(ws, row + 2 + k, 2, live_, text).font = Font(
                     name=sans, bold=k == 0, size=10.5, color=K.MUTED)
             row += 3 + len(a.lines)
         if section.key == "materials":
@@ -529,7 +543,7 @@ def to_xlsx(view: dict, lang: str, units: str) -> bytes:
                 ws.cell(row, 2, mat["label"]).font = body
                 ws.cell(row, 3, f'={mat["code"]}' if mat["code"] in math_codes(math) else mat["to_buy"]).font = strong
                 ws.cell(row, 4, f'={mat["exact_code"]}' if mat["exact_code"] in math_codes(math) else mat["exact"]).font = body
-                ws.cell(row, 5, K.live_formula(mat.get("live"), known) or _cell(mat["detail"])).font = muted
+                text_cell(ws, row, 5, mat.get("live"), mat["detail"]).font = muted
             row += 2
         # The chart, drawn by the spreadsheet program from cells on this sheet.
         chart = None
@@ -581,7 +595,8 @@ def to_xlsx(view: dict, lang: str, units: str) -> bytes:
             elif section.key == "time":
                 # The order against the hours to the due date: what it uses, then what is left or what it lacks.
                 title = x["chart_due"]
-                parts = [(x["order_hours"], "=MIN(hours_order,hours_available)"),
+                parts = [(f'{x["order_needs"]} / {x["hours_to_due_plain"]}',
+                          "=MIN(hours_order,hours_available)"),
                          (f'{x["to_spare"]} / {x["short"]}', "=ABS(hours_spare)")]
             else:
                 title = x["chart_cost"]
@@ -667,7 +682,7 @@ def to_xlsx(view: dict, lang: str, units: str) -> bytes:
         value.font = Font(name=display, bold=True, size=16, color=K.INK)
         value.number_format = NUMBER_FORMAT[cover.section]
         ws.cell(row, 3, cover.unit).font = muted
-        ws.cell(row, 4, K.live_formula(cover.live_detail, known) or _cell(cover.detail)).font = muted
+        text_cell(ws, row, 4, cover.live_detail, cover.detail).font = muted
         target = sheets[cover.section]
         link = ws.cell(row, 5, x["section_n"].format(n=keys.index(cover.section) + 1, sheet=target.title))
         link.hyperlink = Hyperlink(ref=link.coordinate, location=f"'{target.title}'!A1")
@@ -691,7 +706,7 @@ def to_xlsx(view: dict, lang: str, units: str) -> bytes:
 
     # Appendix: the full tables, as the PDF ends.
     rt = wb.create_sheet(w["result"][:31])
-    header_row(rt, 1, [w["section"], w["item"], w["per_piece"], w["per_order"], w["unit"]])
+    header_row(rt, 1, [w["section"], w["item"], w["per_piece"], w["per_order"], w["per_time"], w["unit"]])
     for row_ in table_rows(view, lang, units):
         _append_numbers(rt, row_)
     hc = wb.create_sheet(w["head_comparison"][:31])
@@ -712,9 +727,130 @@ def to_xlsx(view: dict, lang: str, units: str) -> bytes:
             sheet.column_dimensions[col[0].column_letter].width = min(max(10, width + 2), 70)
             for c in col[1:]:
                 c.font = body
+    # Every formula also stores its last calculated value, as a spreadsheet program saves it, so a previewer that
+    # does not calculate (a file browser's or a mail program's quick look) shows the numbers and sentences; a program
+    # that calculates recalculates on open.
+    wb.calculation.fullCalcOnLoad = True
+    cached = _cached_values(wb, statics)
     buf = io.BytesIO()
     wb.save(buf)
-    return buf.getvalue()
+    return _with_cached_values(buf.getvalue(), wb, cached)
+
+
+_XL_REF = re.compile(r'"(?:[^"]|"")*"|([A-Za-z_][A-Za-z0-9_.]*)(\s*\()?')
+
+
+def _xl_round(value: float, places: int) -> float:
+    """Excel's ROUND: halves away from zero."""
+    scale = 10 ** int(places)
+    return math.copysign(math.floor(abs(value) * scale + 0.5 + 1e-9), value) / scale
+
+
+def _cached_values(wb, statics: dict[tuple[str, str], str]) -> dict[tuple[str, str], float | str]:
+    """The value each formula cell shows, worked out here: a live sentence takes the words it stands for, and a
+    number is calculated from the named cells and cells it reads, with the few functions the workbook uses. A
+    formula this cannot work out is left without a stored value, and a spreadsheet program still calculates it."""
+    named = {}
+    for code, dn in wb.defined_names.items():
+        sheet, _, ref = dn.attr_text.rpartition("!")
+        named[code] = (sheet.strip("'"), ref.replace("$", ""))
+    functions = {"ROUND": "_round", "ROUNDUP": "_roundup", "MAX": "max", "MIN": "min", "ABS": "abs"}
+    memo: dict[tuple[str, str], float | None] = {}
+
+    def number(sheet: str, coord: str, depth: int = 0) -> float | None:
+        key = (sheet, coord)
+        if key in memo:
+            return memo[key]
+        memo[key] = None
+        value = wb[sheet][coord].value
+        if isinstance(value, bool) or value is None:
+            result = None
+        elif isinstance(value, (int, float)):
+            result = float(value)
+        elif isinstance(value, str) and value.startswith("=") and depth < 200:
+            result = evaluate(sheet, value[1:], depth + 1)
+        else:
+            result = None
+        memo[key] = result
+        return result
+
+    def evaluate(sheet: str, expr: str, depth: int) -> float | None:
+        out, ok = [], True
+
+        def swap(m: re.Match) -> str:
+            nonlocal ok
+            word, call = m.group(1), m.group(2)
+            if word is None:          # a string: not a number
+                ok = False
+                return ""
+            if call:
+                if word.upper() not in functions:
+                    ok = False
+                return functions.get(word.upper(), word) + "("
+            if word in named:
+                v = number(*named[word], depth)
+            elif re.fullmatch(r"[A-Z]{1,3}\d+", word):
+                v = number(sheet, word, depth)
+            else:
+                v = None
+            if v is None:
+                ok = False
+                return "0"
+            return repr(v)
+
+        text = _XL_REF.sub(swap, expr)
+        if not ok or "&" in text or '"' in text:
+            return None
+        try:
+            result = eval(text, {"__builtins__": {}, "max": max, "min": min, "abs": abs,  # noqa: S307
+                                 "_round": _xl_round,
+                                 "_roundup": lambda v, p: math.copysign(math.ceil(abs(v) * 10 ** int(p) - 1e-9),
+                                                                        v) / 10 ** int(p)})
+        except Exception:  # noqa: BLE001
+            return None
+        return float(result) if isinstance(result, (int, float)) else None
+
+    cached: dict[tuple[str, str], float | str] = {}
+    for ws in wb.worksheets:
+        for row in ws.iter_rows():
+            for cell in row:
+                if cell.data_type != "f":
+                    continue
+                key = (ws.title, cell.coordinate)
+                if key in statics:
+                    cached[key] = statics[key]
+                else:
+                    v = number(ws.title, cell.coordinate)
+                    if v is not None:
+                        cached[key] = v
+    return cached
+
+
+def _with_cached_values(data: bytes, wb, cached: dict[tuple[str, str], float | str]) -> bytes:
+    """Write each formula's stored value into the saved workbook, where openpyxl leaves it empty."""
+    import zipfile
+    from xml.sax.saxutils import escape
+
+    source = zipfile.ZipFile(io.BytesIO(data))
+    out = io.BytesIO()
+    target = zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED)
+    sheet_of = {f"xl/worksheets/sheet{i + 1}.xml": ws.title for i, ws in enumerate(wb.worksheets)}
+    cell_re = re.compile(r'<c r="([A-Z]+\d+)"([^>]*)><f>(.*?)</f><v\s*/></c>', re.S)
+    for item in source.infolist():
+        content = source.read(item.filename)
+        title = sheet_of.get(item.filename)
+        if title is not None:
+            def fill(m: re.Match) -> str:
+                value = cached.get((title, m.group(1)))
+                if value is None:
+                    return m.group(0)
+                if isinstance(value, str):
+                    return f'<c r="{m.group(1)}"{m.group(2)} t="str"><f>{m.group(3)}</f><v>{escape(value)}</v></c>'
+                return f'<c r="{m.group(1)}"{m.group(2)}><f>{m.group(3)}</f><v>{value!r}</v></c>'
+            content = cell_re.sub(fill, content.decode("utf-8")).encode("utf-8")
+        target.writestr(item, content)
+    target.close()
+    return out.getvalue()
 
 
 _NUMBER_TEXT = re.compile(r"^-?\d{1,3}(,\d{3})*(\.\d+)?$|^-?\d+(\.\d+)?$")
@@ -896,15 +1032,11 @@ def pdf_report(view: dict, lang: str, units: str) -> report_kit.Report:
     # 2. Time to finish, against the due date when there is one
     time_lines = [x["time_shifts"].format(shifts=_num(rt["shifts_for_order"], 2), shift_h=shift_h,
                                           weeks=_num(c["weeks_for_order"], 2),
-                                          hours_week=f'{c["machine_hours_per_week"]:g}'),
-                  rep["answer"]["week"] + x["week_ticks"].format(hours=_num(m["hours_per_order"], 2),
-                                                                 week=f'{c["machine_hours_per_week"]:g}')]
+                                          hours_week=f'{c["machine_hours_per_week"]:g}')]
     time_live = [L(x["time_shifts"], shifts=("shifts_order", 2), shift_h=("shift_h", None), weeks=("weeks_order", 2),
-                   hours_week=("hours_week", None)),
-                 K.Live([(r["answer_week"], {"hours": ("hours_week", 1), "machine": m["name"],
-                                             "heads": ("heads", None), "head_word": head_words("heads")}),
-                         (x["week_ticks"], {"hours": ("hours_order", 2), "week": ("hours_week", None)})])]
+                   hours_week=("hours_week", None))]
     time_visuals = []
+    due_finish = None
     if due:
         key = "due_fits" if due["fits"] else "due_short"
         time_lines.append(x[key].format(due=due_text, days=due["days_left"], available=_num(due["hours_available"], 2),
@@ -913,18 +1045,40 @@ def pdf_report(view: dict, lang: str, units: str) -> report_kit.Report:
             f'IF(hours_spare>=0,{_xl_text(x["due_fits"], due=due_text, days="days_left", available="hours_available", spare="hours_spare")},'
             f'{_xl_text(x["due_short"], due=due_text, days="days_left", available="hours_available", short="-hours_spare")})',
             None)))
-        order_h = m["hours_per_order"]
-        parts = ([(x["order_hours"], order_h, f'{_num(order_h, 2)} h', K.CHART_1),
-                  (x["to_spare"], due["hours_spare"], f'{_num(due["hours_spare"], 2)} h', K.CHART_2)] if due["fits"]
-                 else [(x["order_hours"], due["hours_available"], f'{_num(due["hours_available"], 2)} h', K.CHART_1),
-                       (x["short"], -due["hours_spare"], f'{_num(-due["hours_spare"], 2)} h', K.WARN_LINE)])
-        time_visuals.append(K.Split(x["chart_due"], x["chart_due_caption"], parts))
+        # The heads and people that would finish by then sit beside the due line, and again under People.
+        hw = head_word(due["heads_needed"])
+        due_finish = (x["due_people"].format(
+            due=due_text, heads=due["heads_needed"], head_word=hw, people=due["people_needed"],
+            people_word=x["unit_person"] if due["people_needed"] == 1 else x["unit_people"]) if op
+            else x["due_heads"].format(due=due_text, heads=due["heads_needed"], head_word=hw))
+        time_lines.append(due_finish)
+        time_live.append(None)
+        # The bar measures the order against the hours to the due date; each part is named for what it is.
+        order_h, avail = m["hours_per_order"], due["hours_available"]
+        if due["fits"]:
+            parts = [(x["order_needs"], order_h, f'{_num(order_h, 2)} h', K.CHART_1),
+                     (x["to_spare"], due["hours_spare"], f'{_num(due["hours_spare"], 2)} h', K.CHART_2)]
+            breakdown = [(x["hours_to_due"].format(due=due_text), f'{_num(avail, 2)} h')]
+        else:
+            parts = [(x["hours_to_due"].format(due=due_text), avail, f'{_num(avail, 2)} h', K.CHART_1),
+                     (x["short"], -due["hours_spare"], f'{_num(-due["hours_spare"], 2)} h', K.WARN_LINE)]
+            breakdown = [(x["order_needs"], f'{_num(order_h, 2)} h')]
+        time_visuals.append(K.Split(x["chart_due"], x["chart_due_caption"], parts, breakdown))
+        time_lines.append(x["bar_due"].format(hours=_num(order_h, 2), available=_num(avail, 2), due=due_text))
+        time_live.append(L(x["bar_due"], hours=("hours_order", 2), available=("hours_available", 2), due=due_text))
+        ticks = (order_h, avail, True)
+    else:
+        time_lines.append(x["bar_week"].format(hours=_num(m["hours_per_order"], 2), week=_num(c["machine_hours_per_week"], 1),
+                                               machine=m["name"], heads=m["heads"], head_word=head_word(m["heads"])))
+        time_live.append(L(x["bar_week"], hours=("hours_order", 2), week=("hours_week", 1), machine=m["name"],
+                           heads=("heads", None), head_word=head_words("heads")))
+        ticks = (m["hours_per_order"], c["machine_hours_per_week"], False)
     time = K.Section(
         "time", "clock", x["time"],
         (x["q_time_due"] if due else x["q_time"]).format(quantity=quantity, machine=m["name"], due=due_text),
         [quantity_condition, due_condition, machine_condition, hours_condition, shift_condition],
         answer=K.Answer(x["time_label"], _num(m["hours_per_order"], 2), x["unit_hours"], time_lines,
-                        ticks=(m["hours_per_order"], c["machine_hours_per_week"]), live_lines=time_live),
+                        ticks=ticks, live_lines=time_live),
         visuals=time_visuals,
     )
 
@@ -951,6 +1105,8 @@ def pdf_report(view: dict, lang: str, units: str) -> report_kit.Report:
         ]
         if m["heads"] < op["heads_per_operator"]:
             people_lines.append(x["shared_line"].format(per=op["heads_per_operator"], heads=m["heads"],
+                                                        here=(x["shared_here_one"] if m["heads"] == 1
+                                                              else x["shared_here"].format(heads=m["heads"])),
                                                         rest=op["heads_per_operator"] - m["heads"],
                                                         operators=_num(op["operators_exact"], 2)))
             people_live.append(None)
@@ -958,14 +1114,8 @@ def pdf_report(view: dict, lang: str, units: str) -> report_kit.Report:
     else:
         people_lines, people_live = [x["model_off"]], [None]
         people_answer = (x["heads_label"], str(m["heads"]), x["unit_heads"] if m["heads"] != 1 else x["head"])
-    if due:
-        hw = head_word(due["heads_needed"])
-        if op:
-            people_lines.append(x["due_people"].format(
-                due=due_text, heads=due["heads_needed"], head_word=hw, people=due["people_needed"],
-                people_word=x["unit_person"] if due["people_needed"] == 1 else x["unit_people"]))
-        else:
-            people_lines.append(x["due_heads"].format(due=due_text, heads=due["heads_needed"], head_word=hw))
+    if due_finish:
+        people_lines.append(due_finish)
         people_live.append(None)
     people = K.Section(
         "people", "users", x["people"],
@@ -975,7 +1125,9 @@ def pdf_report(view: dict, lang: str, units: str) -> report_kit.Report:
         answer=K.Answer(*people_answer, people_lines, live_lines=people_live),
         visuals=[K.BarChart(
             x["chart_heads"],
-            x["chart_heads_caption"].format(n=len(heads_rows), machine=m["name"], heads=m["heads"]),
+            (x["chart_heads_caption_one"] if len(heads_rows) == 1 else x["chart_heads_caption"]).format(
+                n=len(heads_rows), n_word=head_word(len(heads_rows)), machine=m["name"], heads=m["heads"],
+                head_word=head_word(m["heads"])),
             [str(row["heads"]) for row in heads_rows], [row["pieces_per_week"] for row in heads_rows],
             [_num(row["pieces_per_week"], 0) for row in heads_rows], picked, x["heads_axis"])],
     )
@@ -1191,8 +1343,8 @@ def pdf_report(view: dict, lang: str, units: str) -> report_kit.Report:
         K.Table(w["head_comparison"], head_columns(lang, view), head_rows(view, lang),
                 [12, 24, 28, 28, 30, 24, 22] if _with_operators(view) else [12, 26, 30, 30, 34, 26],
                 set(range(len(head_columns(lang, view))))),
-        K.Table(r["details"], [w["section"], w["item"], w["per_piece"], w["per_order"], w["unit"]],
-                table_rows(view, lang, units), [34, 74, 22, 24, 16], {2, 3}),
+        K.Table(r["details"], [w["section"], w["item"], w["per_piece"], w["per_order"], w["per_time"], w["unit"]],
+                table_rows(view, lang, units), [30, 64, 20, 22, 24, 16], {2, 3, 4}),
         K.Table(w["settings"], [w["setting"], w["value"], w["unit"], w["source"], w["flags"]],
                 settings_rows(view, lang), [52, 16, 16, 34, 52], {1}),
         K.Table(w["warnings"], [w["row"], w["message"]], warning_rows(view, lang) or [[w["none"], ""]], [50, 120]),

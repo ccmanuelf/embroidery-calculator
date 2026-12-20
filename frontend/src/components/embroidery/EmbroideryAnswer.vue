@@ -46,11 +46,12 @@ const time = computed(() => {
     shift: shiftHours.value,
     weeks: num.value(x.weeks, 2),
   })
-  let due: { text: string, fits: boolean } | null = null
+  let due: { text: string, fits: boolean, finish: string } | null = null
   if (x.due) {
     const d = x.due
     due = {
       fits: d.fits,
+      finish: dueFinish(d),
       text: t(d.fits ? 'answer.dueFits' : 'answer.dueShort', {
         due: d.due_date,
         days: num.value(d.days_left, 0),
@@ -60,8 +61,20 @@ const time = computed(() => {
       }),
     }
   }
-  return { line, due }
+  // The bar measures the order against the hours to the due date when there is one, and against one week otherwise.
+  const horizon = x.due ? x.due.hours_available : x.hoursPerWeek
+  const bar = x.due
+    ? t('answer.barDue', { hours: num.value(x.hours, 2), available: num.value(x.due.hours_available, 2), due: x.due.due_date })
+    : t('answer.barWeek', { hours: num.value(x.hours, 2), week: num.value(x.hoursPerWeek, 1), machine: x.machine, heads: x.heads }, x.heads)
+  return { line, due, horizon, bar }
 })
+
+// The heads and people that would finish by the due date, shown beside the due line and again under People.
+function dueFinish(d: NonNullable<NonNullable<ReturnType<typeof answerOf>>['due']>) {
+  return d.people_needed != null
+    ? t('answer.duePeople', { due: d.due_date, heads: d.heads_needed, headWord: headWord(d.heads_needed), people: d.people_needed, peopleWord: t('answer.personWord', d.people_needed) })
+    : t('answer.dueHeads', { due: d.due_date, heads: d.heads_needed, headWord: headWord(d.heads_needed) })
+}
 
 // The people the machine needs lead this part, beside its heads; then which side sets the pace, how long a head waits
 // for its operator, where it is hooped, and, on fewer heads than one operator tends, why one person still shows.
@@ -91,6 +104,7 @@ const people = computed(() => {
       lines.push(t('answer.shared', {
         per: op.heads_per_operator,
         heads: x.heads,
+        here: t('answer.sharedHere', { heads: x.heads }, x.heads),
         rest: op.heads_per_operator - x.heads,
         operators: num.value(op.operators_exact, 2),
       }))
@@ -101,10 +115,7 @@ const people = computed(() => {
     lines.push(t('answer.modelOff'))
   }
   if (x.due) {
-    const d = x.due
-    lines.push(d.people_needed != null
-      ? t('answer.duePeople', { due: d.due_date, heads: d.heads_needed, headWord: headWord(d.heads_needed), people: d.people_needed, peopleWord: t('answer.personWord', d.people_needed) })
-      : t('answer.dueHeads', { due: d.due_date, heads: d.heads_needed, headWord: headWord(d.heads_needed) }))
+    lines.push(dueFinish(x.due))
   }
   return { headline, lines }
 })
@@ -150,11 +161,10 @@ function seeTheMath() {
     <section v-if="time && a" class="part" data-testid="answer-time" aria-labelledby="answer-time-title">
       <h3 id="answer-time-title" class="pt"><IconClockHour4 class="ic" aria-hidden="true" />{{ t('answer.timeTitle') }}</h3>
       <p class="pl strong num">{{ time.line }}</p>
-      <TickBar :used="a.hours" :horizon="a.hoursPerWeek" />
-      <p class="meter-words num" data-testid="answer-week">
-        {{ t('answer.week', { hours: num(a.hoursPerWeek, 1), machine: a.machine, heads: a.heads }, a.heads) }}
-      </p>
       <p v-if="time.due" class="due num" :class="{ short: !time.due.fits }" data-testid="answer-due">{{ time.due.text }}</p>
+      <p v-if="time.due" class="pl num" data-testid="answer-due-finish">{{ time.due.finish }}</p>
+      <TickBar :used="a.hours" :horizon="time.horizon" :warn="!!time.due" />
+      <p class="meter-words num" data-testid="answer-week">{{ time.bar }}</p>
     </section>
     <section v-if="people" class="part" data-testid="answer-people" aria-labelledby="answer-people-title">
       <h3 id="answer-people-title" class="pt"><IconUsers class="ic" aria-hidden="true" />{{ t('answer.peopleTitle') }}</h3>

@@ -61,7 +61,7 @@ describe('the answer, in the floor\'s order', () => {
     const people = text('answer-people')
     expect(people).toContain('0.25 operators for 1 head, 4 heads each')
     expect(people).toContain('Each head waits 4.77 min a piece for its operator, after it sews')
-    expect(people).toContain('One operator tends 4 heads: the 1 here and 3 on other machines, so this machine gets 0.25 of an operator')
+    expect(people).toContain('One operator tends 4 heads: the one here and 3 on other machines, so this machine gets 0.25 of an operator')
     expect(people).not.toMatch(/\b1 (people|heads|operators)\b/)
     const es_ = await render('es', view(ONE, 1))
     expect(es_.text('answer-people-needed')).toBe('1 persona necesaria')
@@ -85,6 +85,23 @@ describe('the answer, in the floor\'s order', () => {
     expect(text('answer-people')).toContain('To finish by 2027-01-18: 2 heads of this kind and 1 person')
     const fits = { ...short, hours_available: 184, hours_spare: 17.33, fits: true, heads_needed: 1 }
     expect((await render('es', view(ONE, 1, { due: fits }))).text('answer-due')).toBe('Entrega 2027-01-18: quedan 14 días, 184.00 horas de máquina. La orden alcanza, con 17.33 h de sobra.')
+  })
+
+  it('measures the time bar against the due date, warns only when the order is short, and says what the bar shows', async () => {
+    const ticks = (host: HTMLElement) => [...host.querySelectorAll('[data-testid="tick-bar"] i')].map(i => i.className)
+    const short = { due_date: '2027-01-18', days_left: 14, hours_available: 92, hours_spare: -74.67, fits: false, heads_needed: 2, people_needed: 1 }
+    const late = await render('en', view(ONE, 1, { due: short }))
+    expect(late.text('answer-week')).toBe('The bar: the order\'s 166.67 h against the 92.00 machine hours to 2027-01-18')
+    expect(late.text('answer-due-finish')).toBe('To finish by 2027-01-18: 2 heads of this kind and 1 person')
+    expect(ticks(late.host).some(c => c.includes('over'))).toBe(true)
+    const fits = { ...short, hours_available: 258, hours_spare: 91.33, fits: true, heads_needed: 1 }
+    const early = await render('en', view(ONE, 1, { due: fits }))
+    expect(ticks(early.host).some(c => c.includes('over'))).toBe(false)
+    // With no due date the week is only a yardstick: past it is no warning, and the words say it is one week
+    const open = await render('en', view(ONE, 1))
+    expect(ticks(open.host).some(c => c.includes('over'))).toBe(false)
+    expect(open.text('answer-week')).toBe('The bar: the order\'s 166.67 h against one week, 46.0 machine hours on Machine 1, 1 head')
+    expect((await render('es', view(ONE, 1))).text('answer-week')).toContain('contra una semana, 46.0 horas de máquina en Machine 1, 1 cabeza')
   })
 
   it('with the operator model off, counts heads and has no operator rate', async () => {
