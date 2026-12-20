@@ -92,6 +92,9 @@ test('the form asks in the order a job arrives, and the answer reads rate, time,
   await firstVisit(page)
   const sections = await page.getByTestId('job-form').locator('section.step').evaluateAll(all => all.map(el => el.getAttribute('data-testid')))
   expect(sections).toEqual(['job-logo', 'job-order', 'job-floor'])
+  // The answer arrives from the backend a moment after the page opens; wait for all three parts before reading their order
+  for (const id of ['answer-rate', 'answer-time', 'answer-people'])
+    await expect(page.getByTestId('answer-card').getByTestId(id)).toBeVisible()
   const parts = await page.getByTestId('answer-card').locator('[data-testid^="answer-"]').evaluateAll(all => all.map(el => el.getAttribute('data-testid')))
   const order = ['answer-rate', 'answer-time', 'answer-people'].map(id => parts.indexOf(id))
   expect(order.every(i => i >= 0)).toBe(true)
