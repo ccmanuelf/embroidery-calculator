@@ -83,8 +83,9 @@ npm run test:browser-install
 npm run test:e2e
 ```
 
-`test:browser-install` downloads Playwright's Chromium into `frontend/node_modules`; the browser tests start the backend
-on a throwaway database of their own.
+`test:browser-install` downloads Playwright's Chromium into `frontend/node_modules`, so `npm ci` removes it;
+`npm run test:e2e` puts it back by itself before the tests start (a quick check when it is already there), so after
+`npm ci` no separate install step is needed. The browser tests start the backend on a throwaway database of their own.
 
 ## Exports and the hand-off file
 

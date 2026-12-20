@@ -258,7 +258,8 @@ Delivery rung: 1 user space, no admin (Python and Node run as the user).
 Licence: MIT (the owner's choice, 2026-12-17); see LICENSE.
 Interface language: English and Spanish.
 Platforms: Linux with Python 3.13 and Node 22, as run for this pull request; macOS not yet tried.
-Web interface: the personal-project web starter (Vue 3, Vite, Tailwind, AG Grid Community), with its visual standard.
+Web interface: the web starter from the owner's foundation repository (Vue 3, Vite, Tailwind, AG Grid Community),
+with its visual standard.
 
 Backend: FastAPI and one SQLite file through SQLAlchemy, with no SQLite-only features. Ports 8712 (backend) and 5712
 (page). Solo mode (no sign-in, the one person is Admin) and team mode (sign-in, four roles). Defaults ship as a seed
