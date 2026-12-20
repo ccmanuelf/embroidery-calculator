@@ -54,7 +54,7 @@ Bobbin: Type L
 
 A head makes a piece no faster than the machine sews it or the operator serves it, whichever is slower. The operator spends the handling time on every piece: hooping, loading, unloading, trimming, checking and folding. One operator tends a number of heads, so each head gets a new piece every handling time × heads per operator; that is the operator side. The machine side is the cycle, plus the handling on a single head hooped on the machine, which stands still while it is handled. The slower side sets the pace, and the result says which one, beside the people the machine needs (whole people, with the exact share of one operator's time) and the pieces one operator makes a week.
 
-Heads per operator is set for each job under Heads per operator; left empty it takes the setting. The handling time ships as an estimate: time it on your own floor and set it under Settings and lists, or switch the operator model off to see the machine alone. A head slowed down for the operator costs no output while the operator sets the pace.
+Heads per operator is set for each job under Heads per operator; left empty it takes the setting. The handling time ships as an estimate: time it on your own floor and set it under Settings and lists, or switch the operator model off to see the machine alone. A head slowed down for the operator costs no output while the operator sets the pace. Every row of Heads compared keeps the picked machine's hooping.
 
 A small logo on a single-head machine, with the default 2.5 minutes of handling and 4 heads per operator: the head sews in 2.7 minutes, but the operator serves it every 10.
 

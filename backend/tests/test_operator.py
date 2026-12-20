@@ -41,7 +41,7 @@ def test_four_heads_per_operator_make_48_a_head_and_192_an_operator_in_an_8_h_sh
     assert op["pieces_per_operator_hour"] * 8 == pytest.approx(192, abs=1e-9)
     # one single head takes a quarter of one operator; whole people: 1
     assert op["operators_exact"] == pytest.approx(0.25) and op["people_needed"] == 1
-    # the operators' time is the handling: 2.5 min a piece, 2,500 min for 1,000 pieces
+    # while the operator is the limit, the operators' time is the handling: 2.5 min a piece, 2,500 min for 1,000 pieces
     assert op["operator_min_per_piece"] == pytest.approx(2.5, abs=1e-9)
     assert op["operator_hours_per_order"] * 60 == pytest.approx(2500, abs=1e-6)
     # capacity follows: 6 pieces a machine hour, 276 a week at the 46 h of plan year 2027
@@ -108,7 +108,7 @@ def test_each_row_of_the_heads_table_keeps_the_head_pace_and_counts_its_operator
 
 
 def test_heads_per_operator_must_be_a_whole_number_of_one_or_more():
-    for bad, code in (("0", "at_least"), ("2.5", "whole_number")):
+    for bad, code in (("0", "at_least"), ("2.5", "whole_number"), ("101", "at_most")):
         with pytest.raises(calc.InputError) as err:
             run({"heads_per_operator": bad})
         assert err.value.code == code and err.value.field == "heads_per_operator"

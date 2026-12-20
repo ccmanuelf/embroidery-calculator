@@ -81,7 +81,7 @@ SETTINGS = {
         "operator_model_on": "Modelo de operador",
         "handling_min_per_piece": "Manejo por pieza",
         "heads_per_operator": "Cabezas por operador",
-        "single_head_hooping": "Embastado, 1 cabeza",
+        "single_head_hooping": "Cabeza sencilla embastada en",
     },
 }
 

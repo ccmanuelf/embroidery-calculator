@@ -128,7 +128,7 @@ estimated and flagged until verified. Lengths show in yards and inches by defaul
 | Color change, trim, hoop change | Configurator | 7 s, 5 s, 12 s | Estimate |
 | Bobbin change, thread break, cone change (optional) | Configurator | 60 s each time a bobbin runs out; 90 s every 20,000 st; 105 s | Estimate; bobbin interval 【M】 Dec 17 |
 | Heads per operator | Everyday, optional | the setting below (4) | How many heads one operator tends on this job; a staffing choice the planner changes per job 【M】 Dec 20 |
-| Operator model | Configurator | on | 【M】 Dec 20; off shows the machine alone |
+| Operator model | Configurator | on | The model 【M】 Dec 20; on by default 【C】 Dec 20, a proposal; off shows the machine alone |
 | Operator handling per piece | Configurator | 2.5 min, estimated | Hooping, loading, unloading, trimming, checking, folding; an estimate each shop times on its own floor 【M】 Dec 20 |
 | Heads per operator (the everyday default) | Configurator | 4 | 【M】 Dec 20 |
 | Single heads hooped on | Configurator | machine (or frames) | 【C】 Dec 20, a proposal: a single head is hooped on the machine unless the shop uses spare frames; a multi-head machine is taken as hooped on spare frames |
@@ -151,7 +151,7 @@ shown in yards and inches unless the metric switch is on (1 yd = 0.9144 m, 1 in 
   piece = cut length / across; per order = that x pieces per garment x quantity x (1 + waste).
 - Cycle (min) = stitches / speed + ((colors - 1) x color change + trims x trim + hoop change) / 60, plus optional
   events; machine minutes per piece = cycle x logos / (heads x pieces per hoop).
-- Operator model (【M】 Dec 20; on by default). With it on, the hoop change leaves the cycle of a single head hooped
+- Operator model (【M】 Dec 20; on by default, 【C】 a proposal). With it on, the hoop change leaves the cycle of a single head hooped
   on the machine, because its hooping is in the handling time (no double counting); a machine hooped on spare frames
   keeps the hoop change as its frame change (【C】 a proposal). Then, per head:
   machine side = cycle x logos / pieces per hoop, plus the handling when the head is hooped on the machine (it stands
@@ -165,7 +165,8 @@ shown in yards and inches unless the metric switch is on (1 yd = 0.9144 m, 1 in 
   machine minutes per piece = cycle x logos / (heads x pieces per hoop), with
   pieces per machine hour, pieces per week, machine hours for the order and weeks for the order, using the picked
   machine's speed. With the operator model on, every row keeps the head minutes per piece (minutes per piece = head
-  minutes / heads) and adds the operators those heads need (heads / heads per operator).
+  minutes / heads) and adds the operators those heads need (heads / heads per operator). Every row keeps the picked
+  machine's hooping (on the machine or on frames), since the table compares heads of that machine's kind.
 
 Only stitch count, colors and quantity are needed. Every other everyday input falls back to its default, and each
 result names the inputs that used one (*Filled with defaults*), on screen and in every export.

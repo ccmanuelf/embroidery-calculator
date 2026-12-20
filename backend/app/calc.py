@@ -55,6 +55,8 @@ class Warning_:
 INPUT_MAX = 100_000_000
 # Heads on one machine of the machine list, and the most rows the heads table can show (owner, Dec 17).
 MAX_HEADS = 24
+# Heads one operator tends, as the setting's own ceiling in the seed file.
+MAX_HEADS_PER_OPERATOR = 100
 # Inputs that take a default when left empty (SPEC 2): everything but stitches, colors and quantity.
 DEFAULTED_INPUTS = ("trims", "logos", "pieces_per_hoop", "layers", "hoop_id", "topping", "thread_item_id",
                     "machine_id", "bobbin_id", "compare_heads", "heads_per_operator")
@@ -210,6 +212,9 @@ def calculate(inputs: dict, settings: dict, lists: dict) -> dict:
             per_operator = _setting(settings, "heads_per_operator")
         else:
             per_operator = _require_int(inputs, "heads_per_operator", 1)
+            # the same ceiling as the setting it stands in for
+            if per_operator > MAX_HEADS_PER_OPERATOR:
+                raise InputError("at_most", "heads_per_operator", maximum=MAX_HEADS_PER_OPERATOR)
         handling = _setting(settings, "handling_min_per_piece")
     else:
         per_operator = None
@@ -458,7 +463,8 @@ def calculate(inputs: dict, settings: dict, lists: dict) -> dict:
     # Head comparison (SPEC 4): the same cycle, at the picked machine's speed, on 1 to compare_heads heads
     head_comparison = []
     for n_heads in range(1, compare_heads + 1):
-        # With the operator model on, each head keeps the same pace; more heads need more operators.
+        # With the operator model on, each head keeps the same pace, the picked machine's hooping included (the table
+        # compares heads of that machine's kind); more heads need more operators.
         per_piece = head_pace / n_heads if operator_on else cycle_min * logos / (n_heads * per_hoop)
         head_comparison.append({
             "heads": n_heads,

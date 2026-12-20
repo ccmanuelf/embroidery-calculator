@@ -54,7 +54,7 @@ Bobina: Type L
 
 Una cabeza hace una pieza no más rápido de lo que la máquina la borda o el operador la atiende, lo que sea más lento. El operador dedica el tiempo de manejo a cada pieza: embastar, cargar, descargar, cortar hilos, revisar y doblar. Un operador atiende varias cabezas, así que cada cabeza recibe una pieza nueva cada tiempo de manejo × cabezas por operador; ese es el lado operador. El lado máquina es el ciclo, más el manejo en una cabeza sencilla embastada en la máquina, que se detiene mientras se maneja. El lado más lento fija el ritmo, y el resultado dice cuál, junto con las personas que necesita la máquina (personas enteras, con la parte exacta del tiempo de un operador) y las piezas que hace un operador por semana.
 
-Las cabezas por operador se fijan para cada orden en Cabezas por operador; vacío, toma el ajuste. El tiempo de manejo viene como estimado: tómelo en su propio piso y fíjelo en Ajustes y listas, o apague el modelo de operador para ver la máquina sola. Una cabeza más lenta para el operador no cuesta producción mientras el operador fija el ritmo.
+Las cabezas por operador se fijan para cada orden en Cabezas por operador; vacío, toma el ajuste. El tiempo de manejo viene como estimado: tómelo en su propio piso y fíjelo en Ajustes y listas, o apague el modelo de operador para ver la máquina sola. Una cabeza más lenta para el operador no cuesta producción mientras el operador fija el ritmo. Cada fila de Cabezas comparadas conserva el embastado de la máquina elegida.
 
 Un logo chico en una máquina de una cabeza, con los 2.5 minutos de manejo y las 4 cabezas por operador predeterminados: la cabeza borda en 2.7 minutos, pero el operador la atiende cada 10.
 

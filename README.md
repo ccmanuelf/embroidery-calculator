@@ -95,7 +95,8 @@ npm run test:e2e
 ## Exports and the hand-off file
 
 Each saved result exports as CSV, XLSX or PDF, each a copy of the saved result, and as a JSON hand-off file for
-another app. The hand-off file carries quantities and minutes only, never a rate or a cost, whoever exports it. With
+another app. The hand-off file carries quantities and minutes only, never a rate or a cost, whoever exports it
+(`handoff()` in `backend/app/exports.py` writes none). With
 the operator model on, it has a second work line, the operators' minutes for the order. Its
 fields follow the Calculator conventions note v1.3 (`docs/CONVENTIONS.md`), section 6; an example is
 `examples/handoff-example.json`.

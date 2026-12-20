@@ -311,8 +311,9 @@ const machineOptions = computed(() => withDefault(lists.value.machines.map(row =
 const bobbinOptions = computed(() => withDefault(lists.value.bobbins.map(row => ({ value: row.id, label: row.name }))))
 const machineHeads = computed(() => (lists.value.machines.find(row => row.id === job.machine_id) ?? lists.value.machines[0])?.heads)
 
-const operatorOn = computed(() => Boolean(store.settings?.settings.operator_model_on?.value))
-const headsPerOperator = computed(() => store.settings?.settings.heads_per_operator?.value as number | undefined)
+// A one-run change of these settings counts, so the field follows what this run will use.
+const operatorOn = computed(() => Boolean('operator_model_on' in oneRun ? oneRun.operator_model_on : store.settings?.settings.operator_model_on?.value))
+const headsPerOperator = computed(() => ('heads_per_operator' in oneRun ? oneRun.heads_per_operator : store.settings?.settings.heads_per_operator?.value) as number | string | undefined)
 const bobbinLife = computed<number | null>(() => view.value?.output?.cross_check?.bobbin_lasts_stitches ?? null)
 const optional = computed(() => [
   { key: 'trims', label: t('job.trims'), placeholder: '0' },
