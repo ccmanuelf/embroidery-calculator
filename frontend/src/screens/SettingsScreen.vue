@@ -24,7 +24,7 @@ function copyLists(): Lists {
   return structuredClone(toRaw(store.settings!.lists))
 }
 
-const GROUPS = ['thread', 'stabilizer', 'topping', 'machine', 'capacity']
+const GROUPS = ['thread', 'stabilizer', 'topping', 'machine', 'operator', 'capacity']
 const LIST_NAMES = ['thread_items', 'hoops', 'machines', 'bobbins'] as const
 const NUMBER_FIELDS = new Set(['tex', 'waste_percent', 'cone_length_m', 'length_in', 'width_in', 'heads', 'speed_spm', 'length_m'])
 
@@ -147,13 +147,13 @@ async function save() {
         {{ t(`settings.groups.${g.group}`) }}
       </legend>
       <div v-for="name in g.names" :key="name" class="grid gap-2 md:grid-cols-[minmax(240px,1fr)_160px_minmax(200px,1fr)] md:items-end" :data-setting="name">
-        <Field v-slot="{ id }" :label="`${words.settings[name] ?? name}${s.settings[name].unit ? ` (${s.settings[name].unit})` : ''}`">
+        <Field v-slot="{ id }" :label="`${words.settings[name] ?? name}${s.settings[name].unit ? ` (${words.units[s.settings[name].unit] ?? s.settings[name].unit})` : ''}`">
           <NativeSelect
             v-if="s.settings[name].kind === 'choice'"
             :id="id"
             v-model="values[name] as string"
             :disabled="readOnly"
-            :options="(s.settings[name].choices ?? []).map(c => ({ value: c, label: c }))"
+            :options="(s.settings[name].choices ?? []).map(c => ({ value: c, label: words.choices[c] ?? c }))"
           />
           <input v-else-if="s.settings[name].kind === 'bool'" :id="id" v-model="values[name]" type="checkbox" class="size-4" :disabled="readOnly">
           <Input v-else :id="id" v-model="values[name] as string" :disabled="readOnly" inputmode="decimal" />
@@ -171,7 +171,7 @@ async function save() {
           <StatusChip v-if="s.settings[name].estimated" tone="warning" :label="t('settings.estimated')" />
           <StatusChip v-if="s.settings[name].differs_from_default" tone="neutral" :label="t('settings.differs')" />
           <span v-if="name === 'machine_hours_per_week'">{{ t('settings.legalMax', { hours: s.legal_max_hours }) }}</span>
-          <span v-if="s.settings[name].note">{{ s.settings[name].note }}</span>
+          <span v-if="s.settings[name].note">{{ words.notes[s.settings[name].note] ?? s.settings[name].note }}</span>
         </div>
       </div>
     </fieldset>

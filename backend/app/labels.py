@@ -37,6 +37,10 @@ SETTINGS = {
         "cone_change_s": "Cone change time",
         "plan_year": "Plan year",
         "machine_hours_per_week": "Machine hours per week",
+        "operator_model_on": "Operator model",
+        "handling_min_per_piece": "Handling per piece",
+        "heads_per_operator": "Heads per operator",
+        "single_head_hooping": "Single heads hooped on",
     },
     "es": {
         "needle_mm_per_stitch": "Hilo de aguja por puntada",
@@ -74,7 +78,26 @@ SETTINGS = {
         "cone_change_s": "Tiempo de cambio de cono",
         "plan_year": "Año del plan",
         "machine_hours_per_week": "Horas de máquina por semana",
+        "operator_model_on": "Modelo de operador",
+        "handling_min_per_piece": "Manejo por pieza",
+        "heads_per_operator": "Cabezas por operador",
+        "single_head_hooping": "Cabeza sencilla embastada en",
     },
+}
+
+# A setting's unit, note and choice values, in the reader's language (the seed file keeps the English).
+UNIT_WORDS = {
+    "en": {},
+    "es": {"heads": "cabezas", "stitches": "puntadas", "per cone": "por cono"},
+}
+NOTE_WORDS = {
+    "en": {},
+    "es": {"estimate; time it on your floor": "estimado; tómelo en su propio piso", "placeholder": "valor de muestra",
+           "no commercial source": "sin fuente comercial", "no free source": "sin fuente gratuita"},
+}
+CHOICE_WORDS = {
+    "en": {"machine": "on the machine", "frames": "on spare frames"},
+    "es": {"machine": "en la máquina", "frames": "en bastidores de repuesto"},
 }
 
 WORDS = {
@@ -105,6 +128,16 @@ WORDS = {
         "stitches": "stitches",
         "head_comparison": "Heads compared", "heads_col": "Heads", "hours_for_order": "Machine hours for the order",
         "weeks_for_order": "Weeks for the order", "waste": "Thread waste", "cone": "Cone length",
+        "operators_col": "Operators", "operator": "Operator", "hooping": "Hooping",
+        "hooping_machine": "on the machine, the head stands still while each piece is handled",
+        "hooping_frames": "on spare frames while the heads sew, the machine stops only for the frame change",
+        "heads_per_operator": "Heads per operator", "operator_hours": "Operator hours",
+        "handling": "Operator handling", "head_min_machine": "Head minutes, machine side",
+        "head_min_operator": "Head minutes, operator side", "head_min": "Head minutes per piece",
+        "limited_by": "Limited by", "limit_operator": "the operator", "limit_machine": "the machine",
+        "operators_on_machine": "Operators on this machine", "people_needed": "People needed",
+        "people": "people", "operator_minutes": "Operator minutes",
+        "pieces_per_operator_hour": "Pieces per operator hour", "pieces_per_operator_week": "Pieces per operator per week",
     },
     "es": {
         "title": "Calculadora de bordado: resultado guardado",
@@ -136,6 +169,18 @@ WORDS = {
         "head_comparison": "Cabezas comparadas", "heads_col": "Cabezas",
         "hours_for_order": "Horas de máquina para la orden", "weeks_for_order": "Semanas para la orden",
         "waste": "Desperdicio de hilo", "cone": "Longitud del cono",
+        "operators_col": "Operadores", "operator": "Operador", "hooping": "Embastado",
+        "hooping_machine": "en la máquina, la cabeza se detiene mientras se maneja cada pieza",
+        "hooping_frames": "en bastidores de repuesto mientras las cabezas bordan, la máquina solo se detiene para el "
+                          "cambio de bastidor",
+        "heads_per_operator": "Cabezas por operador", "operator_hours": "Horas de operador",
+        "handling": "Manejo del operador", "head_min_machine": "Minutos por cabeza, lado máquina",
+        "head_min_operator": "Minutos por cabeza, lado operador", "head_min": "Minutos por cabeza por pieza",
+        "limited_by": "Limitado por", "limit_operator": "el operador", "limit_machine": "la máquina",
+        "operators_on_machine": "Operadores en esta máquina", "people_needed": "Personas necesarias",
+        "people": "personas", "operator_minutes": "Minutos de operador",
+        "pieces_per_operator_hour": "Piezas por hora de operador",
+        "pieces_per_operator_week": "Piezas por operador por semana",
     },
 }
 
@@ -186,6 +231,7 @@ def screen_labels(shows_costs: bool, hidden_settings: set[str]) -> dict:
         "words": {k: v for k, v in WORDS[lang].items() if k not in hidden_words},
         "warnings": WARNINGS[lang],
         "sources": SOURCES[lang],
+        "units": UNIT_WORDS[lang], "notes": NOTE_WORDS[lang], "choices": CHOICE_WORDS[lang],
     } for lang in ("en", "es")}
 
 
@@ -304,6 +350,24 @@ SECTIONS = {
         "typed": "typed", "calculated": "calculated", "none": "none", "on": "on", "off": "off",
         "sheets": "sheets {l} × {w} in", "rolls": "rolls {w} in wide", "head": "head", "heads": "heads",
         "piece": "piece", "pieces_word": "pieces",
+        "c_per_operator": "Heads per operator",
+        "cycle_line_paced": "{per_piece} machine minutes per piece, at the pace {pace}; one cycle sews {pieces} "
+                            "{piece_word} on {heads} {head_word}",
+        "people_line": "People needed: {people} · operators on this machine: {operators} · heads per operator: "
+                       "{per_operator}",
+        "limit_line": "Limited by {limit} · pieces per operator a week: {per_operator_week}",
+        "limit_operator": "the operator", "limit_machine": "the machine",
+        "pace_operator": "of the operator", "pace_machine": "of the machine",
+        "c_hooping": "Hooping",
+        "hooping_machine": "on the machine", "hooping_frames": "on spare frames",
+        "hooping_machine_line": "Hooped on the machine: the head stands still while each piece is handled",
+        "hooping_frames_line": "Hooped on spare frames while the heads sew: the machine stops only for the frame change",
+        "frame_change": "Frame change (spare frames)",
+        "chart_cycle_caption_frames": "Sewing runs at {speed} stitches a minute. Stops are the color changes, trims, "
+                                      "the frame change and any events counted in the settings; the garments are "
+                                      "hooped on spare frames while the heads sew.",
+        "chart_cycle_caption_hooped": "Sewing runs at {speed} stitches a minute. Stops are the color changes, trims "
+                                      "and any events counted in the settings; hooping is in the operator's handling.",
     },
     "es": {
         "report": "Reporte", "inputs_sheet": "Entradas", "inputs_lead": "Cada fórmula de las hojas de sección parte de estas celdas con nombre. Cambie un valor de la columna D y todas las secciones se recalculan.", "condition": "Condición", "marks": "Marcas", "go_to_sheet": "Ir a", "section_n": "Sección {n}: {sheet}", "standalone_xlsx": "Cada sección tiene su propia hoja: la pregunta, las condiciones, la respuesta, una gráfica y su cálculo con fórmulas vivas. Siguen las tablas completas.", "answers": "Lo que responde este reporte", "section_of": "Sección {n} de {total}",
@@ -357,8 +421,8 @@ SECTIONS = {
         "materials_note": "Lo que se compra se redondea hacia arriba a conos, bobinas, hojas o rollos enteros; la "
                           "cantidad exacta va debajo de cada uno.",
         "c_quantity": "Cantidad de la orden", "c_machine": "Máquina", "c_heads": "Cabezas", "c_speed": "Velocidad",
-        "c_hours": "Horas de máquina por semana", "c_per_hoop": "Piezas por bastidor", "c_logos": "Logos por pieza",
-        "c_compare": "Cabezas comparadas, hasta", "c_stitches": "Puntadas por logo", "c_colors": "Colores",
+        "c_hours": "Horas por semana", "c_per_hoop": "Piezas por bastidor", "c_logos": "Logos por pieza",
+        "c_compare": "Comparar hasta", "c_stitches": "Puntadas por logo", "c_colors": "Colores",
         "c_trims": "Cortes de hilo", "c_thread": "Hilo de aguja", "c_thread_waste": "Desperdicio del hilo de aguja", "c_bobbin": "Bobina", "c_hoop": "Bastidor",
         "c_layers": "Capas de entretela", "c_topping": "Cubridor", "c_events": "Eventos contados",
         "c_bobbin_life": "Puntadas que dura una bobina", "c_cones": "Conos a comprar",
@@ -368,5 +432,26 @@ SECTIONS = {
         "one_run": "solo esta corrida", "typed": "escrito", "calculated": "calculado", "none": "ninguno",
         "on": "sí", "off": "no", "sheets": "hojas de {l} × {w} in", "rolls": "rollos de {w} in de ancho",
         "head": "cabeza", "heads": "cabezas", "piece": "pieza", "pieces_word": "piezas",
+        "c_per_operator": "Cabezas por operador",
+        "cycle_line_paced": "{per_piece} minutos de máquina por pieza, al ritmo {pace}; un ciclo borda {pieces} "
+                            "{piece_word} en {heads} {head_word}",
+        "people_line": "Personas necesarias: {people} · operadores en esta máquina: {operators} · cabezas por "
+                       "operador: {per_operator}",
+        "limit_line": "Limitado por {limit} · piezas por operador a la semana: {per_operator_week}",
+        "limit_operator": "el operador", "limit_machine": "la máquina",
+        "pace_operator": "del operador", "pace_machine": "de la máquina",
+        "c_hooping": "Embastado",
+        "hooping_machine": "en la máquina", "hooping_frames": "en bastidores de repuesto",
+        "hooping_machine_line": "Embastado en la máquina: la cabeza se detiene mientras se maneja cada pieza",
+        "hooping_frames_line": "Embastado en bastidores de repuesto mientras las cabezas bordan: la máquina solo se "
+                               "detiene para el cambio de bastidor",
+        "frame_change": "Cambio de bastidor (de repuesto)",
+        "chart_cycle_caption_frames": "La costura corre a {speed} puntadas por minuto. Los paros son los cambios de "
+                                      "color, los cortes, el cambio de bastidor y los eventos que cuenta la "
+                                      "configuración; las prendas se embastan en bastidores de repuesto mientras "
+                                      "las cabezas bordan.",
+        "chart_cycle_caption_hooped": "La costura corre a {speed} puntadas por minuto. Los paros son los cambios de "
+                                      "color, los cortes y los eventos que cuenta la configuración; el embastado va en "
+                                      "el manejo del operador.",
     },
 }

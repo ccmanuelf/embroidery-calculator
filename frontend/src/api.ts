@@ -32,6 +32,9 @@ export interface Labels {
   words: Record<string, string>
   warnings: Record<string, string>
   sources: Record<string, string>
+  units: Record<string, string>
+  notes: Record<string, string>
+  choices: Record<string, string>
 }
 
 export interface Settings {
@@ -65,6 +68,7 @@ export interface Inputs {
   bobbin_id: string
   compare_heads: string
   bobbin_stitches: string
+  heads_per_operator: string
   stitches_per_color?: ColorRow[]
 }
 

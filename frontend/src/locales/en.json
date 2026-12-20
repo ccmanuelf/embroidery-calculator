@@ -107,6 +107,8 @@
     "bobbin": "Bobbin",
     "machineLine": "{heads} heads, {speed} stitches a minute",
     "compareHeads": "Heads compared, up to (1 to 24)",
+    "headsPerOperator": "Heads per operator",
+    "headsPerOperatorHint": "Default: {value}, from the settings",
     "bobbinStitches": "Stitches one bobbin lasts",
     "bobbinCalculated": "Calculated: {value}",
     "bobbinCalculatedPlain": "Calculated from the bobbin",
@@ -189,7 +191,8 @@
       "stabilizer": "Backing",
       "topping": "Topping",
       "machine": "Machine time",
-      "capacity": "Capacity"
+      "capacity": "Capacity",
+      "operator": "Operators"
     },
     "source": "Source",
     "default": "Default {value}",
@@ -295,7 +298,13 @@
     "unit": "pieces a week",
     "empty": "Enter stitches, colors and quantity to see pieces per week",
     "second": "{quantity} pieces take {weeks} weeks · {hours} machine hours",
-    "week": "One week is {hours} machine hours on {machine}, {heads} head | One week is {hours} machine hours on {machine}, {heads} heads"
+    "week": "One week is {hours} machine hours on {machine}, {heads} head | One week is {hours} machine hours on {machine}, {heads} heads",
+    "people": "People needed: {people} · operators on this machine: {operators} · heads per operator: {per}",
+    "limit": "Limited by {limit} · pieces per operator a week: {perOperator}",
+    "hoopingMachine": "Hooped on the machine: the head stands still while each piece is handled",
+    "hoopingFrames": "Hooped on spare frames while the heads sew: the machine stops only for the frame change",
+    "limitOperator": "the operator",
+    "limitMachine": "the machine"
   },
   "materials": {
     "title": "Materials to buy",

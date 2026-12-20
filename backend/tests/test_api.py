@@ -315,6 +315,50 @@ def test_a_saved_bobbin_change_interval_is_dropped_because_changes_follow_the_bo
         assert latest.settings["bobbin_change_s"]["value"] == 60
 
 
+def test_settings_saved_before_the_operator_model_get_its_settings_in_one_new_version(tmp_path):
+    from app import db as store
+    from app.defaults import seed_lists, seed_settings
+
+    factory = store.make_sessionmaker(f"sqlite:///{tmp_path / 'old.sqlite'}")
+    with factory() as s:
+        settings = seed_settings()
+        for name in store.OPERATOR_SETTINGS:
+            settings.pop(name)
+        settings["hoop_change_s"] = {**settings["hoop_change_s"], "value": 20}
+        s.add(store.SettingsVersion(version=2, settings=settings, lists=seed_lists(), saved_by="Admin 1", note="old"))
+        s.commit()
+    factory = store.make_sessionmaker(f"sqlite:///{tmp_path / 'old.sqlite'}")
+    with factory() as s:
+        latest = store.latest_settings(s)
+        assert latest.version == 3 and latest.saved_by == "upgrade"
+        assert {name: latest.settings[name]["value"] for name in store.OPERATOR_SETTINGS} == {
+            "operator_model_on": True, "handling_min_per_piece": 2.5, "heads_per_operator": 4,
+            "single_head_hooping": "machine"}
+        # what the shop had set stays as it was
+        assert latest.settings["hoop_change_s"]["value"] == 20
+    factory = store.make_sessionmaker(f"sqlite:///{tmp_path / 'old.sqlite'}")
+    with factory() as s:
+        assert store.latest_settings(s).version == 3
+
+
+def test_heads_per_operator_is_an_everyday_input_named_when_it_takes_its_default(solo):
+    single = {"stitches": 2000, "colors": 3, "quantity": 1000, "machine_id": "machine-1"}
+    view = solo.post("/api/calculate", json={"inputs": single}).json()
+    assert "heads_per_operator" in view["output"]["defaults_used"]
+    assert view["output"]["operator"]["heads_per_operator"] == 4
+    six = solo.post("/api/calculate", json={"inputs": {**single, "heads_per_operator": "6"}}).json()["output"]
+    assert "heads_per_operator" not in six["defaults_used"]
+    assert six["operator"]["head_min_per_piece"] == pytest.approx(15)
+    # the people the machine needs and the heads table's operators reach the page as the backend works them out
+    shown = solo.get(f"/api/results/{view['id']}?lang=en&units=us").json()["shown"]
+    assert shown["head_columns"][-1] == "Operators" and shown["heads"][-1][-1] == "0.25"
+    assert ["Capacity planning", "People needed", "", "1", ""] in shown["rows"]
+    assert ["Capacity planning", "Operator hours", "", "41.67", "h"] in shown["rows"]
+    assert any(r[1] == "Hooping: on the machine, the head stands still while each piece is handled" for r in shown["rows"])
+    bad = solo.post("/api/calculate", json={"inputs": {**single, "heads_per_operator": "0"}})
+    assert bad.status_code == 422 and bad.json()["detail"]["field"] == "heads_per_operator"
+
+
 def test_the_metric_switch_shows_meters(solo):
     view = solo.post("/api/calculate", json={"inputs": JOB}).json()
     rows = list(csv.reader(io.StringIO(
@@ -577,6 +621,16 @@ def test_a_list_number_too_large_to_calculate_is_refused(solo):
     r = solo.put("/api/settings", json={"lists": lists})
     assert r.status_code == 422
     assert r.json()["detail"] == {**r.json()["detail"], "error": "at_most", "field": "thread_items.1.cone_length_m"}
+
+
+def test_a_mistyped_machine_speed_is_refused_with_the_field_and_the_ceiling(solo):
+    lists = solo.get("/api/settings").json()["lists"]
+    lists["machines"][2]["speed_spm"] = 650450
+    r = solo.put("/api/settings", json={"lists": lists})
+    assert r.status_code == 422
+    assert r.json()["detail"] == {"error": "at_most", "field": "machines.3.speed_spm", "params": {"maximum": 2000}}
+    lists["machines"][2]["speed_spm"] = 650
+    assert solo.put("/api/settings", json={"lists": lists}).status_code == 200
 
 
 def test_a_colour_row_that_is_not_a_row_is_refused(solo):

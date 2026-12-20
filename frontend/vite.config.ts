@@ -18,9 +18,13 @@ export default defineConfig({
   server: {
     // npm run dev serves the page on FRONTEND_PORT, and stops if that port is taken instead of moving to another one.
     // The API stays in the backend, which has to be running on BACKEND_PORT. Both come from ports.js.
+    // On the IPv4 loopback the README names; left to itself, Vite can listen on IPv6 only.
+    host: '127.0.0.1',
     port: ports.frontend,
     strictPort: true,
-    proxy: { '/api': `http://127.0.0.1:${ports.backend}` },
+    // The page's own Host header goes through (the shorthand string form rewrites it to the backend's), so the
+    // backend's same-site check sees one site, not two.
+    proxy: { '/api': { target: `http://127.0.0.1:${ports.backend}`, changeOrigin: false } },
   },
   resolve: {
     alias: {

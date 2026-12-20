@@ -200,7 +200,10 @@ def test_only_stitches_colors_and_quantity_are_needed_and_the_result_names_every
     assert out["inputs_used"]["hoop_id"] == "hoop-1" and out["inputs_used"]["machine_id"] == "machine-1"
     assert out["defaults_used"] == list(calc.DEFAULTED_INPUTS)
     typed = run()
-    assert set(typed["defaults_used"]) == {"topping", "thread_item_id", "compare_heads"}
+    assert set(typed["defaults_used"]) == {"topping", "thread_item_id", "compare_heads", "heads_per_operator"}
+    # with the operator model off, heads per operator is not used, so it is not named as a default
+    off = run(operator_model_on=False)
+    assert set(off["defaults_used"]) == {"topping", "thread_item_id", "compare_heads"}
 
 
 def test_a_cut_bigger_than_the_sheet_stops_with_a_message():
@@ -323,10 +326,15 @@ def test_two_layer_rule_doubles_backing_above_the_threshold():
 
 
 def test_gang_hooping_divides_machine_time_and_backing_per_piece():
-    r = run({"pieces_per_hoop": 2})
-    # 13.667 x 1 / (6 x 2) = 1.139 min; backing 1 x 1 / 2 = 0.5 pieces per garment
+    r = run({"pieces_per_hoop": 2}, operator_model_on=False)
+    # the machine alone: 13.667 x 1 / (6 x 2) = 1.139 min; backing 1 x 1 / 2 = 0.5 pieces per garment
     assert r["machine"]["min_per_piece"] == pytest.approx(13.6666667 / 12, abs=1e-6)
     assert r["backing"]["pieces_per_garment"] == 0.5
+    # with the operator model on, each head waits for the operator: 2.5 x 4 = 10 min a head beats 13.667 / 2,
+    # so 10 / 6 = 1.667 min per piece
+    on = run({"pieces_per_hoop": 2})
+    assert on["operator"]["limited_by"] == "operator"
+    assert on["machine"]["min_per_piece"] == pytest.approx(10 / 6, abs=1e-9)
 
 
 def test_optional_events_add_to_the_cycle():

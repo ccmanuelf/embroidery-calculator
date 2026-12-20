@@ -59,6 +59,12 @@ Reader's export carries no rate or cost. The JSON hand-off file carries quantiti
 - Thread waste outside 5 to 30% is warned, for each thread item and for the bobbin.
 - Stitches per color that do not add up to the stitch count are warned, by row.
 
+### S7 — The operator sets the pace (【M】 Dec 20)
+Given the default settings, when a small logo (2,000 stitches, 3 colors) runs on a single head hooped on the
+machine, then each head waits for its operator: 2.5 min of handling x 4 heads per operator = 10 min a piece, 48 a
+head and 192 an operator in an 8 h shift, with 0.25 operators and 1 person needed, limited by the operator. Slowing the
+head to 450 or 650 spm gives the same output; 6 heads per operator give 32 a head and the same 192 an operator.
+
 ## Expectations
 
 - 【M】 It estimates; it does not measure. mm per stitch is an effective average that moves with density, underlay,
@@ -118,9 +124,14 @@ estimated and flagged until verified. Lengths show in yards and inches by defaul
 | Roll width x length | Configurator | 20 in x 100 yd | Placeholder |
 | Basis weight | Configurator | blank (grams only when given) | 1 oz/yd² = 33.906 g/m² |
 | Stabilizer waste | Configurator | 5% (0 to 20%) | Placeholder |
-| Speed (per machine) | Configurator | 800 spm; 450 for an older machine | Estimate |
+| Speed (per machine) | Configurator | 800 spm; 450 for an older machine; at most 2,000 | Estimate; the ceiling refuses a mistyped speed by name (【C】 Dec 20) |
 | Color change, trim, hoop change | Configurator | 7 s, 5 s, 12 s | Estimate |
 | Bobbin change, thread break, cone change (optional) | Configurator | 60 s each time a bobbin runs out; 90 s every 20,000 st; 105 s | Estimate; bobbin interval 【M】 Dec 17 |
+| Heads per operator | Everyday, optional | the setting below (4) | How many heads one operator tends on this job; a staffing choice the planner changes per job 【M】 Dec 20 |
+| Operator model | Configurator | on | The model 【M】 Dec 20; on by default 【C】 Dec 20, a proposal; off shows the machine alone |
+| Operator handling per piece | Configurator | 2.5 min, estimated | Hooping, loading, unloading, trimming, checking, folding; an estimate each shop times on its own floor 【M】 Dec 20 |
+| Heads per operator (the everyday default) | Configurator | 4 | 【M】 Dec 20 |
+| Single heads hooped on | Configurator | machine (or frames) | 【C】 Dec 20, a proposal: a single head is hooped on the machine unless the shop uses spare frames; a multi-head machine is taken as hooped on spare frames |
 | Machine hours per week (per machine) | Configurator | legal weekly maximum in Mexico for the plan year; a PowerUser can lower it | 【M】 Dec 16, shared with the cutting room and harness calculators |
 
 ### Formulas
@@ -140,19 +151,31 @@ shown in yards and inches unless the metric switch is on (1 yd = 0.9144 m, 1 in 
   piece = cut length / across; per order = that x pieces per garment x quantity x (1 + waste).
 - Cycle (min) = stitches / speed + ((colors - 1) x color change + trims x trim + hoop change) / 60, plus optional
   events; machine minutes per piece = cycle x logos / (heads x pieces per hoop).
+- Operator model (【M】 Dec 20; on by default, 【C】 a proposal). With it on, the hoop change leaves the cycle of a single head hooped
+  on the machine, because its hooping is in the handling time (no double counting); a machine hooped on spare frames
+  keeps the hoop change as its frame change (【C】 a proposal). Then, per head:
+  machine side = cycle x logos / pieces per hoop, plus the handling when the head is hooped on the machine (it stands
+  still while it is handled; written as hooped on the machine = (larger of 0 and 2 − heads) x the setting's 1 or 0, so
+  the XLSX follows it when Heads changes); operator side = handling x heads per operator; head minutes per piece = the larger of
+  the two, and the result names which one limits; machine minutes per piece = head minutes per piece / heads.
+  Operators on the machine = heads / heads per operator; people needed = that rounded up; pieces per operator hour =
+  60 / head minutes per piece x heads per operator; operator hours per order = machine hours per order x operators.
 - Capacity: pieces per machine hour = 60 / machine minutes per piece; pieces per week = that x machine hours per
   week. No blended pool of hours; any reduction would be one named setting, and there is none.
 - Heads compared: for 1 head up to the heads the person picks (1 to 24; left empty, the picked machine's own heads),
   machine minutes per piece = cycle x logos / (heads x pieces per hoop), with
   pieces per machine hour, pieces per week, machine hours for the order and weeks for the order, using the picked
-  machine's speed.
+  machine's speed. With the operator model on, every row keeps the head minutes per piece (minutes per piece = head
+  minutes / heads) and adds the operators those heads need (heads / heads per operator). Every row keeps the picked
+  machine's hooping (on the machine or on frames), since the table compares heads of that machine's kind.
 
 Only stitch count, colors and quantity are needed. Every other everyday input falls back to its default, and each
 result names the inputs that used one (*Filled with defaults*), on screen and in every export.
 
 ### Outputs
 
-- **The answer leads:** pieces per week, with the order's weeks and machine hours under it; the materials to buy sit
+- **The answer leads:** pieces per week, with the order's weeks and machine hours under it and, with the operator
+  model on, the people the machine needs beside its heads and what limits the pace; the materials to buy sit
   beside it.
 - **The math:** every result is a named formula in plain words, every group in parentheses, followed by the same
   formula with this run's numbers. Each formula uses the shown numbers of the one before it, so it can be redone by
@@ -197,6 +220,7 @@ result names the inputs that used one (*Filled with defaults*), on screen and in
 | AC9 | Every page call reaches a backend route, and every route has a caller | `backend/tests/test_no_orphans.py` |
 | AC10 | The User Guide's worked examples run through the API and match | `backend/tests/test_guide.py` |
 | AC12 | Every formula in the math view evaluates to the number shown, and the XLSX formulas recalculate to it | `backend/tests/test_mathview.py`, `backend/tests/test_report.py` |
+| AC13 | Capacity is the slower of machine and operator; the people needed, the operators per heads row and the operators' minutes come from the same calculation on the screen, the exports and the hand-off file | `backend/tests/test_operator.py`, `test_api.py::test_heads_per_operator_is_an_everyday_input_named_when_it_takes_its_default`, `test_report.py`, e2e `calculator.spec.ts` |
 | AC11 | Solo mode binds to 127.0.0.1 only, and answers only this computer | README, `frontend/scripts/backend.js`, `backend/app/auth.py`, `test_solo_mode_answers_only_this_computer` |
 
 ## Known-answer checks
@@ -220,6 +244,10 @@ Inputs: one logo of 10,000 stitches, 5 colors, 6 trims, 1,500 pieces, 1 piece pe
 | Bobbin cross-check | an L bobbin lasts 33,333 stitches | exact | same |
 | Legal weekly hours by plan year | 2026 48, 2027 46, 2028 44, 2029 42, 2030 on 40 | exact | LFT reform, https://www.diputados.gob.mx/LeyesBiblio/ref/lft/LFT_ref52_01may26.pdf, retrieved 2026-12-16 |
 | Pieces per week, plan year 2027 | 26.34 x 46 = 1,211.7 | exact to the shown digits | the two rows above |
+| People, worked example (operator model on) | 6 heads / 4 per operator = 1.5 operators, 2 people; operator side 2.5 x 4 = 10 min against the machine's 13.667, so the machine limits and the rows above hold | exact | by hand from the defaults |
+| Small logo on one head (operator model on): 2,000 stitches, 3 colors, 1,000 pieces, Machine 1 | cycle 2.5 + 14 / 60 = 2.733 min (no hoop change); machine side 2.733 + 2.5 = 5.233 min; operator side 2.5 x 4 = 10 min, the limit; 48 pieces a head and 192 an operator in 8 h; 10,000 machine minutes; 1,104 pieces per operator a week at 46 h | exact to the shown digits | by hand from the defaults |
+| Same, at 450 or 650 spm | machine side 7.178 or 5.810 min, still under 10: the same 48 and 192 | exact to the shown digits | by hand |
+| Same, 6 heads per operator | 2.5 x 6 = 15 min a head: 32 a head, 192 an operator in 8 h | exact | by hand |
 
 ## Sources (retrieved 2026-12-14)
 
@@ -246,7 +274,8 @@ Nothing leaves the machine, as far as the backend's code paths (`backend/app/`) 
 
 ## Out of scope
 
-- 【M】 Pricing and quoting beyond thread cost; labor models and the single-head vs multi-head suggestion;
+- 【M】 Pricing and quoting beyond thread cost; labor cost (the operator model counts people and minutes, never a
+  rate, 【M】 Dec 20) and the single-head vs multi-head suggestion;
   reading EMB files; personalized names; stitch-count estimation from an image.
 - Any core-app connection beyond the JSON hand-off file.
 
@@ -288,4 +317,6 @@ written from that calculator's spec, run against the same known-answer tests. It
 
 ## Approval
 
-Waits on the owner's recorded approval. Changes after approval: —
+Waits on the owner's recorded approval. Changes after approval: 【M】 Dec 20, the operator model (handling time per
+piece, heads per operator, capacity the slower of machine and operator, people needed); its multi-head and frames
+rule is 【C】, a proposal.

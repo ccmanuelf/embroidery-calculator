@@ -120,6 +120,7 @@ def first_run(db: Session) -> None:
     db.commit()
     upgrade_thread_items(db)
     upgrade_bobbin_change(db)
+    upgrade_operator_model(db)
 
 
 def upgrade_thread_items(db: Session) -> None:
@@ -159,6 +160,27 @@ def upgrade_bobbin_change(db: Session) -> None:
     settings.pop("bobbin_change_every_st")
     db.add(SettingsVersion(version=current.version + 1, settings=settings, lists=copy.deepcopy(current.lists),
                            saved_by="upgrade", note="bobbin changes now counted when a bobbin runs out"))
+    db.commit()
+
+
+OPERATOR_SETTINGS = ("operator_model_on", "handling_min_per_piece", "heads_per_operator", "single_head_hooping")
+
+
+def upgrade_operator_model(db: Session) -> None:
+    """Settings saved before the operator model get one new version that adds its settings from the seed file.
+
+    From that version on, capacity counts the operator; results saved earlier keep the settings they used.
+    """
+    current = latest_settings(db)
+    missing = [name for name in OPERATOR_SETTINGS if name not in current.settings]
+    if not missing:
+        return
+    settings = copy.deepcopy(current.settings)
+    seed = seed_settings()
+    for name in missing:
+        settings[name] = seed[name]
+    db.add(SettingsVersion(version=current.version + 1, settings=settings, lists=copy.deepcopy(current.lists),
+                           saved_by="upgrade", note="operator model added: handling time and heads per operator"))
     db.commit()
 
 

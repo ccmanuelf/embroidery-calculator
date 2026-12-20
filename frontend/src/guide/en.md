@@ -20,13 +20,13 @@ To count cones per color, add one row per color with its stitches and thread ite
 
 ## Read the answer
 
-The answer leads with pieces per week: how many pieces the picked machine embroiders in one week of machine hours. Under it, the order's weeks and machine hours are the working detail, and the bar fills with the share of one week the order takes. Capacity is stated in pieces; each reduction is one named setting, applied once, never a stack of percentages.
+The answer leads with pieces per week: how many pieces the picked machine embroiders in one week of machine hours. Under it, the order's weeks and machine hours are the working detail, and the bar fills with the share of one week the order takes. With the operator model on, a line under it gives the people the machine needs and what limits the pace (Operators and people, below). Capacity is stated in pieces; each reduction is one named setting, applied once, never a stack of percentages.
 
 Materials to buy sits beside the answer: cones of needle thread, bobbins, and backing and topping as sheets or rolls. Each shows the whole number to buy first and the exact figure under it. PowerUser and Admin also see the thread cost.
 
 See the math opens the math behind every number. Each result is a named formula with every group in parentheses, then the same formula with this run's numbers in it, so anyone can redo it by hand. Each formula uses the numbers of the line before it as they are shown.
 
-The Heads compared table shows the same order on 1 head and up: minutes per piece, pieces per hour and per week, and the machine hours and weeks the order takes. It stops at the picked machine's own heads, so its last row is the result above; type a number from 1 to 24 in Heads compared, up to, to see more or fewer rows.
+The Heads compared table shows the same order on 1 head and up: minutes per piece, pieces per hour and per week, the machine hours and weeks the order takes, and the operators those heads need. It stops at the picked machine's own heads, so its last row is the result above; type a number from 1 to 24 in Heads compared, up to, to see more or fewer rows.
 
 The bobbin cross-check shows how many stitches one bobbin lasts. When the bobbin change event is on, machine time counts one change each time a bobbin runs out, so both numbers are the same. If you know how long your bobbins last, type it in Stitches one bobbin lasts: machine time then uses your number, and the result marks it as typed. Warnings sit under the math, each naming its row.
 
@@ -50,22 +50,23 @@ Bobbin: Type L
 => Pieces per week, Per piece: 1,211.7 pieces
 ```
 
-The same order on a single-head machine keeps the cycle and needs six times the machine minutes.
+## Operators and people
+
+A head makes a piece no faster than the machine sews it or the operator serves it, whichever is slower. The operator spends the handling time on every piece: hooping, loading, unloading, trimming, checking and folding. One operator tends a number of heads, so each head gets a new piece every handling time × heads per operator; that is the operator side. The machine side is the cycle, plus the handling on a single head hooped on the machine, which stands still while it is handled. The slower side sets the pace, and the result says which one, beside the people the machine needs (whole people, with the exact share of one operator's time) and the pieces one operator makes a week.
+
+Heads per operator is set for each job under Heads per operator; left empty it takes the setting. The handling time ships as an estimate: time it on your own floor and set it under Settings and lists, or switch the operator model off to see the machine alone. A head slowed down for the operator costs no output while the operator sets the pace. Every row of Heads compared keeps the picked machine's hooping.
+
+A small logo on a single-head machine, with the default 2.5 minutes of handling and 4 heads per operator: the head sews in 2.7 minutes, but the operator serves it every 10.
 
 ```example
-Order quantity (pieces): 1500
-Stitch count per logo: 10000
-Colors: 5
-Trims: 6
-Logos per piece: 1
-Pieces per hoop: 1
-Backing layers: 1
-Hoop: Hoop 1
+Order quantity (pieces): 1000
+Stitch count per logo: 2000
+Colors: 3
 Machine: Machine 1
-Bobbin: Type L
-=> Cycle (Machine 1, 1 head), Per piece: 13.667 min
-=> Machine minutes, Per order: 20,500.0 min
-=> Pieces per machine hour, Per piece: 4.39 pieces
+=> Cycle (Machine 1, 1 head), Per piece: 2.733 min
+=> Head minutes per piece (limited by the operator), Per piece: 10.000 min
+=> Machine minutes, Per order: 10,000.0 min
+=> Pieces per operator per week, Per piece: 1,104.0 pieces
 ```
 
 ## Every value you can change
@@ -74,7 +75,9 @@ The thread settings are needle thread per stitch, bobbin thread per stitch, the 
 
 The stabilizer settings are the supply form, sheet or roll, with the sheet size or the roll width and length, the cut margin around the hoop, the waste, the basis weight when you want grams, and the two-layer rule with its stitch threshold. Topping has the same settings of its own.
 
-The machine time settings are the seconds for a color change, a trim and a hoop change, and three events you can switch on: a bobbin change each time a bobbin runs out, a thread break every so many stitches, and a cone change. Each machine on the list has its heads, from 1 to 24, and its speed in stitches a minute.
+The machine time settings are the seconds for a color change, a trim and a hoop change, and three events you can switch on: a bobbin change each time a bobbin runs out, a thread break every so many stitches, and a cone change. Each machine on the list has its heads, from 1 to 24, and its speed in stitches a minute, up to 2,000.
+
+The operator settings are the operator model, on or off; the handling time per piece; the heads one operator tends, the default for Heads per operator; and where a single head is hooped, on the machine or on spare frames. A multi-head machine is taken as hooped on spare frames while it sews, so it stops only for the hoop change. Another shop sets its own handling time and heads per operator here.
 
 Capacity uses machine hours per week. Left empty, it is the legal weekly maximum for the plan year; a PowerUser can set a lower number, such as 40. The plan year is a setting too.
 
