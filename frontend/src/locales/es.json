@@ -107,6 +107,8 @@
     "bobbin": "Bobina",
     "machineLine": "{heads} cabezas, {speed} puntadas por minuto",
     "compareHeads": "Cabezas comparadas, hasta (1 a 24)",
+    "headsPerOperator": "Cabezas por operador",
+    "headsPerOperatorHint": "Predeterminado: {value}, de los ajustes",
     "bobbinStitches": "Puntadas que dura una bobina",
     "bobbinCalculated": "Calculado: {value}",
     "bobbinCalculatedPlain": "Calculado con la bobina",
@@ -189,7 +191,8 @@
       "stabilizer": "Entretela",
       "topping": "Cubridor",
       "machine": "Tiempo de máquina",
-      "capacity": "Capacidad"
+      "capacity": "Capacidad",
+      "operator": "Operadores"
     },
     "source": "Fuente",
     "default": "Inicial {value}",
@@ -295,7 +298,10 @@
     "unit": "piezas a la semana",
     "empty": "Escribe puntadas, colores y cantidad para ver las piezas por semana",
     "second": "{quantity} piezas toman {weeks} semanas · {hours} horas de máquina",
-    "week": "Una semana son {hours} horas de máquina en {machine}, {heads} cabeza | Una semana son {hours} horas de máquina en {machine}, {heads} cabezas"
+    "week": "Una semana son {hours} horas de máquina en {machine}, {heads} cabeza | Una semana son {hours} horas de máquina en {machine}, {heads} cabezas",
+    "people": "Personas necesarias: {people} ({operators} operadores a {per} cabezas cada uno) · limitado por {limit} · {perOperator} piezas por operador a la semana",
+    "limitOperator": "el operador",
+    "limitMachine": "la máquina"
   },
   "materials": {
     "title": "Materiales a comprar",

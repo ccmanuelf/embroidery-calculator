@@ -2,13 +2,18 @@
 
 A browser calculator that turns an embroidery job into estimates of needle thread, bobbin thread, backing and topping
 and machine run time, per piece and per order. Each output feeds one of two purposes: **BOM usage** (material
-quantities) or **capacity planning** (machine hours and pieces per week). The formulas and a worked example for each
+quantities) or **capacity planning** (machine hours, pieces per week and the people the machines need). The formulas and a worked example for each
 are in the app's own Guide tab and in [SPEC.md](SPEC.md).
 
 The answer leads: pieces per week, with the materials to buy beside it. *See the math* opens every result as a named
 formula with this run's numbers, so it can be checked by hand. Only the stitch count, colors and quantity are needed;
 every other input has a default, and the result names the ones it used. A first visit opens a sample order taken
 from a published textile study.
+
+Capacity counts the operator as well as the machine: each head makes a piece no faster than the machine sews it or
+the operator serves it, whichever is slower, and the answer says how many people the machine needs. The handling time
+per piece and the heads one operator tends are settings each shop sets for its own floor (the Guide's *Operators and
+people*); the operator model can be switched off to see the machine alone.
 
 Every rate and cost in this repository is a flat round placeholder. Set your own under *Settings and lists*.
 
@@ -90,7 +95,8 @@ npm run test:e2e
 ## Exports and the hand-off file
 
 Each saved result exports as CSV, XLSX or PDF, each a copy of the saved result, and as a JSON hand-off file for
-another app. The hand-off file carries quantities and minutes only, never a rate or a cost, whoever exports it. Its
+another app. The hand-off file carries quantities and minutes only, never a rate or a cost, whoever exports it. With
+the operator model on, it has a second work line, the operators' minutes for the order. Its
 fields follow the Calculator conventions note v1.3 (`docs/CONVENTIONS.md`), section 6; an example is
 `examples/handoff-example.json`.
 

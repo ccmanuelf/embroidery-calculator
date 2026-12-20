@@ -20,13 +20,13 @@ Para contar conos por color, agrega una fila por color con sus puntadas y su hil
 
 ## Lee la respuesta
 
-La respuesta empieza con las piezas por semana: cuántas piezas borda la máquina elegida en una semana de horas de máquina. Debajo, las semanas y las horas de máquina de la orden son el detalle de trabajo, y la barra se llena con la parte de una semana que toma la orden. La capacidad se expresa en piezas; cada reducción es un ajuste con nombre, aplicado una sola vez, nunca una pila de porcentajes.
+La respuesta empieza con las piezas por semana: cuántas piezas borda la máquina elegida en una semana de horas de máquina. Debajo, las semanas y las horas de máquina de la orden son el detalle de trabajo, y la barra se llena con la parte de una semana que toma la orden. Con el modelo de operador encendido, una línea debajo da las personas que necesita la máquina y qué limita el ritmo (Operadores y personas, abajo). La capacidad se expresa en piezas; cada reducción es un ajuste con nombre, aplicado una sola vez, nunca una pila de porcentajes.
 
 Materiales a comprar está junto a la respuesta: conos de hilo de aguja, bobinas, y entretela y cubridor en hojas o rollos. Cada uno muestra primero el número entero a comprar y debajo la cifra exacta. PowerUser y Admin también ven el costo del hilo.
 
 Ver el cálculo abre el cálculo detrás de cada número. Cada resultado es una fórmula con nombre y cada grupo entre paréntesis, y luego la misma fórmula con los números de esta corrida, para que cualquiera la rehaga a mano. Cada fórmula usa los números de la línea anterior tal como se muestran.
 
-La tabla Cabezas comparadas muestra la misma orden desde 1 cabeza: minutos por pieza, piezas por hora y por semana, y las horas de máquina y semanas que toma la orden. Llega hasta las cabezas de la máquina elegida, así que su última fila es el resultado de arriba; escribe un número de 1 a 24 en Cabezas comparadas, hasta, para ver más o menos filas.
+La tabla Cabezas comparadas muestra la misma orden desde 1 cabeza: minutos por pieza, piezas por hora y por semana, las horas de máquina y semanas que toma la orden, y los operadores que necesitan esas cabezas. Llega hasta las cabezas de la máquina elegida, así que su última fila es el resultado de arriba; escribe un número de 1 a 24 en Cabezas comparadas, hasta, para ver más o menos filas.
 
 La verificación de la bobina muestra cuántas puntadas dura una bobina. Cuando el cambio de bobina está activado, el tiempo de máquina cuenta un cambio cada vez que una bobina se acaba, así que los dos números son iguales. Si sabe cuánto duran sus bobinas, escríbalo en Puntadas que dura una bobina: el tiempo de máquina usa entonces su número, y el resultado lo marca como escrito. Las advertencias van debajo de las cuentas, cada una nombra su fila.
 
@@ -50,22 +50,23 @@ Bobina: Type L
 => Piezas por semana, Por pieza: 1,211.7 piezas
 ```
 
-La misma orden en una máquina de una cabeza conserva el ciclo y necesita seis veces los minutos de máquina.
+## Operadores y personas
+
+Una cabeza hace una pieza no más rápido de lo que la máquina la borda o el operador la atiende, lo que sea más lento. El operador dedica el tiempo de manejo a cada pieza: embastar, cargar, descargar, cortar hilos, revisar y doblar. Un operador atiende varias cabezas, así que cada cabeza recibe una pieza nueva cada tiempo de manejo × cabezas por operador; ese es el lado operador. El lado máquina es el ciclo, más el manejo en una cabeza sencilla embastada en la máquina, que se detiene mientras se maneja. El lado más lento fija el ritmo, y el resultado dice cuál, junto con las personas que necesita la máquina (personas enteras, con la parte exacta del tiempo de un operador) y las piezas que hace un operador por semana.
+
+Las cabezas por operador se fijan para cada orden en Cabezas por operador; vacío, toma el ajuste. El tiempo de manejo viene como estimado: tómelo en su propio piso y fíjelo en Ajustes y listas, o apague el modelo de operador para ver la máquina sola. Una cabeza más lenta para el operador no cuesta producción mientras el operador fija el ritmo.
+
+Un logo chico en una máquina de una cabeza, con los 2.5 minutos de manejo y las 4 cabezas por operador predeterminados: la cabeza borda en 2.7 minutos, pero el operador la atiende cada 10.
 
 ```example
-Cantidad de la orden (piezas): 1500
-Puntadas por logo: 10000
-Colores: 5
-Cortes de hilo: 6
-Logos por pieza: 1
-Piezas por bastidor: 1
-Capas de entretela: 1
-Bastidor: Hoop 1
+Cantidad de la orden (piezas): 1000
+Puntadas por logo: 2000
+Colores: 3
 Máquina: Machine 1
-Bobina: Type L
-=> Ciclo (Machine 1, 1 cabeza), Por pieza: 13.667 min
-=> Minutos de máquina, Por orden: 20,500.0 min
-=> Piezas por hora de máquina, Por pieza: 4.39 piezas
+=> Ciclo (Machine 1, 1 cabeza), Por pieza: 2.733 min
+=> Minutos por cabeza por pieza (limitado por el operador), Por pieza: 10.000 min
+=> Minutos de máquina, Por orden: 10,000.0 min
+=> Piezas por operador por semana, Por pieza: 1,104.0 piezas
 ```
 
 ## Todo valor que puedes cambiar
@@ -75,6 +76,8 @@ Los ajustes de hilo son el hilo de aguja por puntada, el hilo de bobina por punt
 Los ajustes de entretela son la forma de suministro, hoja o rollo, con el tamaño de la hoja o el ancho y largo del rollo, el margen de corte alrededor del bastidor, el desperdicio, el gramaje cuando quieres gramos, y la regla de dos capas con su límite de puntadas. El cubridor tiene los mismos ajustes propios.
 
 Los ajustes de tiempo de máquina son los segundos de un cambio de color, un corte de hilo y un cambio de bastidor, y tres eventos que puedes activar: un cambio de bobina cada vez que una bobina se acaba, una rotura de hilo cada cierto número de puntadas, y un cambio de cono. Cada máquina de la lista tiene sus cabezas, de 1 a 24, y su velocidad en puntadas por minuto.
+
+Los ajustes de operador son el modelo de operador, encendido o apagado; el tiempo de manejo por pieza; las cabezas que atiende un operador, el valor predeterminado de Cabezas por operador; y dónde se embasta una cabeza sencilla, en la máquina o en bastidores de repuesto. Una máquina de varias cabezas se toma como embastada en bastidores de repuesto mientras borda, así que solo se detiene para el cambio de bastidor. Otro taller fija aquí su propio tiempo de manejo y sus cabezas por operador.
 
 La capacidad usa las horas de máquina por semana. Vacío, es el máximo legal semanal del año del plan; un PowerUser puede poner un número menor, como 40. El año del plan también es un ajuste.
 

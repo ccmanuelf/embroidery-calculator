@@ -311,6 +311,8 @@ const machineOptions = computed(() => withDefault(lists.value.machines.map(row =
 const bobbinOptions = computed(() => withDefault(lists.value.bobbins.map(row => ({ value: row.id, label: row.name }))))
 const machineHeads = computed(() => (lists.value.machines.find(row => row.id === job.machine_id) ?? lists.value.machines[0])?.heads)
 
+const operatorOn = computed(() => Boolean(store.settings?.settings.operator_model_on?.value))
+const headsPerOperator = computed(() => store.settings?.settings.heads_per_operator?.value as number | undefined)
 const bobbinLife = computed<number | null>(() => view.value?.output?.cross_check?.bobbin_lasts_stitches ?? null)
 const optional = computed(() => [
   { key: 'trims', label: t('job.trims'), placeholder: '0' },
@@ -318,6 +320,10 @@ const optional = computed(() => [
   { key: 'pieces_per_hoop', label: t('job.piecesPerHoop'), placeholder: '1' },
   { key: 'layers', label: t('job.layers'), placeholder: '1' },
   { key: 'compare_heads', label: t('job.compareHeads'), placeholder: String(machineHeads.value ?? '') },
+  // Only while the operator model is on: how many heads one operator tends on this job (owner, Dec 20).
+  ...(operatorOn.value
+    ? [{ key: 'heads_per_operator', label: t('job.headsPerOperator'), placeholder: String(headsPerOperator.value ?? ''), hint: t('job.headsPerOperatorHint', { value: headsPerOperator.value }) }]
+    : []),
   // A typed bobbin life replaces the calculated one for bobbin change time, and the result marks it as typed.
   { key: 'bobbin_stitches', label: t('job.bobbinStitches'), hint: bobbinLife.value === null
     ? t('job.bobbinCalculatedPlain')

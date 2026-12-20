@@ -57,7 +57,7 @@ INPUT_MAX = 100_000_000
 MAX_HEADS = 24
 # Inputs that take a default when left empty (SPEC 2): everything but stitches, colors and quantity.
 DEFAULTED_INPUTS = ("trims", "logos", "pieces_per_hoop", "layers", "hoop_id", "topping", "thread_item_id",
-                    "machine_id", "bobbin_id", "compare_heads")
+                    "machine_id", "bobbin_id", "compare_heads", "heads_per_operator")
 
 
 def _require_int(inputs: dict, name: str, minimum: int, default=None) -> int:
@@ -202,9 +202,23 @@ def calculate(inputs: dict, settings: dict, lists: dict) -> dict:
         if compare_heads > MAX_HEADS:
             raise InputError("at_most", "compare_heads", maximum=MAX_HEADS)
 
+    # The operator model (owner, Dec 20): an operator tends a number of heads and spends handling minutes on each
+    # piece; a head makes a piece no faster than the machine sews it or the operator serves it, whichever is slower.
+    operator_on = bool(settings.get("operator_model_on"))
+    if operator_on:
+        if inputs.get("heads_per_operator") in (None, ""):
+            per_operator = _setting(settings, "heads_per_operator")
+        else:
+            per_operator = _require_int(inputs, "heads_per_operator", 1)
+        handling = _setting(settings, "handling_min_per_piece")
+    else:
+        per_operator = None
+        handling = None
+
     # The few values only the person knows are required; every other input falls back to a default, and the result
     # names the ones that did, so a default is never mistaken for a typed value.
-    defaults_used = [name for name in DEFAULTED_INPUTS if inputs.get(name) in (None, "")]
+    defaults_used = [name for name in DEFAULTED_INPUTS if inputs.get(name) in (None, "")
+                     and (operator_on or name != "heads_per_operator")]
 
     warnings: list[Warning_] = []
 
@@ -346,8 +360,13 @@ def calculate(inputs: dict, settings: dict, lists: dict) -> dict:
     t_cc = _setting(settings, "color_change_s")
     t_trim = _setting(settings, "trim_s")
     t_hoop = _setting(settings, "hoop_change_s")
+    # Where the garment is hooped (a proposal, changeable): a multi-head machine sews while spare frames are hooped
+    # off the machine, so it stops only for the frame change, the hoop change setting. A single head hooped on the
+    # machine stands still while its piece is handled, so with the operator model on, hooping lives in the handling
+    # time alone and the hoop change leaves the cycle (owner, Dec 20: no double counting).
+    hooped_on_machine = operator_on and heads == 1 and settings.get("single_head_hooping") == "machine"
     color_changes = colors - 1
-    events_s = color_changes * t_cc + trims * t_trim + t_hoop
+    events_s = color_changes * t_cc + trims * t_trim + (0 if hooped_on_machine else t_hoop)
     optional = []
     # A bobbin is changed when it runs out: the stitches one bobbin lasts, never a separate setting (owner, D3).
     bobbin_life = bobbin["length_m"] / tm.with_waste(bobbin_mm / 1000, bobbin_waste)
@@ -373,7 +392,15 @@ def calculate(inputs: dict, settings: dict, lists: dict) -> dict:
     optional_s = sum(e["seconds"] for e in optional)
     sew_min = stitches / speed
     cycle_min = sew_min + (events_s + optional_s) / 60
-    min_per_piece = cycle_min * logos / (heads * per_hoop)
+    if operator_on:
+        # Minutes one head spends per piece, seen from each side; the slower side sets the pace.
+        head_machine = cycle_min * logos / per_hoop + (handling if hooped_on_machine else 0)
+        head_operator = handling * per_operator
+        head_pace = max(head_machine, head_operator)
+        min_per_piece = head_pace / heads
+    else:
+        head_pace = cycle_min * logos / per_hoop
+        min_per_piece = cycle_min * logos / (heads * per_hoop)
     order_min = min_per_piece * quantity
     machine_out = {
         "machine_id": machine["id"],
@@ -409,10 +436,30 @@ def calculate(inputs: dict, settings: dict, lists: dict) -> dict:
         "weeks_for_order": order_min / 60 / hours_week,
     }
 
+    operator = None
+    if operator_on:
+        operators = heads / per_operator
+        operator = {
+            "handling_min": handling,
+            "heads_per_operator": per_operator,
+            "hooping": "machine" if hooped_on_machine else "frames",
+            "head_min_machine": head_machine,
+            "head_min_operator": head_operator,
+            "head_min_per_piece": head_pace,
+            "limited_by": "operator" if head_operator >= head_machine else "machine",
+            "operators_exact": operators,
+            "people_needed": tm.whole_up(operators),
+            "pieces_per_operator_hour": 60 / head_pace * per_operator,
+            "pieces_per_operator_week": 60 / head_pace * per_operator * hours_week,
+            "operator_min_per_piece": head_pace / per_operator,
+            "operator_hours_per_order": order_min / 60 * operators,
+        }
+
     # Head comparison (SPEC 4): the same cycle, at the picked machine's speed, on 1 to compare_heads heads
     head_comparison = []
     for n_heads in range(1, compare_heads + 1):
-        per_piece = cycle_min * logos / (n_heads * per_hoop)
+        # With the operator model on, each head keeps the same pace; more heads need more operators.
+        per_piece = head_pace / n_heads if operator_on else cycle_min * logos / (n_heads * per_hoop)
         head_comparison.append({
             "heads": n_heads,
             "min_per_piece": per_piece,
@@ -420,6 +467,7 @@ def calculate(inputs: dict, settings: dict, lists: dict) -> dict:
             "pieces_per_week": 60 / per_piece * hours_week,
             "hours_per_order": per_piece * quantity / 60,
             "weeks_for_order": per_piece * quantity / 60 / hours_week,
+            "operators": n_heads / per_operator if operator_on else None,
         })
 
     # Cost: needle thread only (SPEC 4), PowerUser and Admin see it
@@ -443,7 +491,7 @@ def calculate(inputs: dict, settings: dict, lists: dict) -> dict:
             "pieces_per_hoop": per_hoop, "quantity": quantity, "layers": layers,
             "hoop_id": hoop["id"], "thread_item_id": thread_item["id"], "machine_id": machine["id"],
             "bobbin_id": bobbin["id"], "topping": topping_on, "compare_heads": compare_heads,
-            "bobbin_stitches": bobbin_typed,
+            "bobbin_stitches": bobbin_typed, "heads_per_operator": per_operator,
             "stitches_per_color": [{"stitches": s, "thread_item_id": it["id"]} for it, s in rows] if per_color else [],
         },
         "defaults_used": defaults_used,
@@ -453,6 +501,7 @@ def calculate(inputs: dict, settings: dict, lists: dict) -> dict:
         "topping": topping,
         "machine": machine_out,
         "capacity": capacity,
+        "operator": operator,
         "head_comparison": head_comparison,
         "cost": cost,
         "cross_check": cross_check,

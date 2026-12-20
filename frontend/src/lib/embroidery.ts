@@ -29,6 +29,7 @@ export function blankInputs(): Inputs {
     bobbin_id: '',
     compare_heads: '',
     bobbin_stitches: '',
+    heads_per_operator: '',
   }
 }
 
@@ -85,5 +86,12 @@ export function answerOf(view: ResultView | null) {
     quantity: o.inputs_used.quantity as number,
     heads: o.machine.heads as number,
     machine: o.machine.name as string,
+    operator: (o.operator ?? null) as null | {
+      people_needed: number
+      operators_exact: number
+      heads_per_operator: number
+      limited_by: 'operator' | 'machine'
+      pieces_per_operator_week: number
+    },
   }
 }

@@ -288,6 +288,17 @@ N = {
     "row_heads": ("Heads in the row", "Cabezas de la fila"),
     "row_min_piece": ("Machine minutes per piece in the row", "Minutos de máquina por pieza en la fila"),
     "row_pieces_week": ("Pieces per week in the row", "Piezas por semana en la fila"),
+    "handling": ("Operator handling per piece (min)", "Manejo del operador por pieza (min)"),
+    "per_operator": ("Heads per operator", "Cabezas por operador"),
+    "head_min_machine": ("Head minutes per piece, machine side", "Minutos por cabeza por pieza, lado máquina"),
+    "head_min_operator": ("Head minutes per piece, operator side", "Minutos por cabeza por pieza, lado operador"),
+    "head_min": ("Head minutes per piece", "Minutos por cabeza por pieza"),
+    "operators": ("Operators on this machine", "Operadores en esta máquina"),
+    "people_needed": ("People needed", "Personas necesarias"),
+    "op_pieces_hour": ("Pieces per operator hour", "Piezas por hora de operador"),
+    "op_pieces_week": ("Pieces per operator per week", "Piezas por operador por semana"),
+    "op_hours_order": ("Operator hours per order", "Horas de operador por orden"),
+    "row_operators": ("Operators in the row", "Operadores de la fila"),
     "cone_price": ("Cone price", "Precio del cono"),
     "cones_piece": ("Cones per piece", "Conos por pieza"),
     "cost_piece": ("Thread cost per piece", "Costo de hilo por pieza"),
@@ -302,6 +313,7 @@ STEPS = {
     "topping": ("Topping", "Cubridor"),
     "machine": ("Machine time", "Tiempo de máquina"),
     "capacity": ("Capacity", "Capacidad"),
+    "operators": ("People", "Personas"),
     "heads": ("Heads compared", "Cabezas comparadas"),
     "cost": ("Thread cost", "Costo de hilo"),
 }
@@ -313,6 +325,7 @@ UNITS = {
     "pieces": ("pieces", "piezas"), "weeks": ("weeks", "semanas"), "stitches": ("stitches", "puntadas"), "": ("", ""),
     "pieces_h": ("pieces per hour", "piezas por hora"), "pieces_wk": ("pieces per week", "piezas por semana"),
     "cuts": ("cut pieces", "cortes"),
+    "operators": ("operators", "operadores"), "people": ("people", "personas"),
 }
 
 
@@ -492,9 +505,13 @@ def build(view: dict, lang: str, units: str) -> Builder:
     m = out["machine"]
     colors = b.q("colors", iu.get("colors", 1), 0, src="input:colors")
     changes = b.f("color_changes", sub(colors, ONE), 0, "", m["color_changes"])
-    events = b.f("events_s", add(add(mul(changes.result, b.q("cc_s", values["color_change_s"], src="setting:color_change_s")),
-                                     mul(b.q("trims", iu["trims"], 0, src="input:trims"), b.q("trim_s", values["trim_s"], src="setting:trim_s"))),
-                                 b.q("hoop_s", values["hoop_change_s"], src="setting:hoop_change_s")), 4, "s", m["events_min"] * 60)
+    op = out.get("operator")
+    hooped = bool(op) and op["hooping"] == "machine"
+    stops = add(mul(changes.result, b.q("cc_s", values["color_change_s"], src="setting:color_change_s")),
+                mul(b.q("trims", iu["trims"], 0, src="input:trims"), b.q("trim_s", values["trim_s"], src="setting:trim_s")))
+    # A single head hooped on the machine is hooped inside the operator's handling time, so no hoop change here.
+    events = b.f("events_s", stops if hooped else add(stops, b.q("hoop_s", values["hoop_change_s"], src="setting:hoop_change_s")),
+                 4, "s", m["events_min"] * 60)
     fs = [changes, events]
     optional_r = []
     for e in m["optional_events"]:
@@ -521,10 +538,24 @@ def build(view: dict, lang: str, units: str) -> Builder:
     sew = b.f("sew_min", div(stitches, b.q("speed", m["speed_spm"], 0, src="list")), 8, "min", m["sew_min"])
     cycle = b.f("cycle_min", add(sew.result, div(all_events, C("s_per_min", 60))), 8, "min", m["cycle_min"])
     heads = b.q("heads", m["heads"], 0, src="list")
-    per_piece = b.f("min_piece", div(mul(cycle.result, logos), mul(heads, per_hoop)), 8, "min", m["min_per_piece"])
+    fs += [sew, cycle]
+    if op:
+        # The operator model: each head's pace is the slower of the machine and the operator who serves it.
+        handling = b.q("handling", op["handling_min"], src="setting:handling_min_per_piece")
+        per_operator = b.q("per_operator", op["heads_per_operator"], 0, src="input:heads_per_operator")
+        machine_side = div(mul(cycle.result, logos), per_hoop)
+        head_machine = b.f("head_min_machine", add(machine_side, handling) if hooped else machine_side, 8, "min",
+                           op["head_min_machine"])
+        head_operator = b.f("head_min_operator", mul(handling, per_operator), 8, "min", op["head_min_operator"])
+        head_pace = b.f("head_min", larger(head_machine.result, head_operator.result), 8, "min",
+                        op["head_min_per_piece"])
+        per_piece = b.f("min_piece", div(head_pace.result, heads), 8, "min", m["min_per_piece"])
+        fs += [head_machine, head_operator, head_pace]
+    else:
+        per_piece = b.f("min_piece", div(mul(cycle.result, logos), mul(heads, per_hoop)), 8, "min", m["min_per_piece"])
     order_min = b.f("min_order", mul(per_piece.result, qty), 4, "min", m["min_per_order"])
     order_h = b.f("hours_order", div(order_min.result, C("min_per_hour", 60)), 4, "h", m["hours_per_order"])
-    fs += [sew, cycle, per_piece, order_min, order_h]
+    fs += [per_piece, order_min, order_h]
     b.step("machine", fs, order_h)
 
     # 5. Capacity, in pieces; hours stay as the working detail
@@ -535,16 +566,32 @@ def build(view: dict, lang: str, units: str) -> Builder:
     weeks = b.f("weeks_order", div(order_h.result, hours_week), 4, "weeks", c["weeks_for_order"])
     b.step("capacity", [per_hour, per_week, weeks], per_week)
 
+    # 5b. People: how many operators the machine needs, and what one operator makes
+    if op:
+        operators = b.f("operators", div(heads, per_operator), 4, "operators", op["operators_exact"])
+        people = b.f("people_needed", round_up(operators.result), 0, "people", op["people_needed"])
+        op_hour = b.f("op_pieces_hour", mul(div(C("min_per_hour", 60), head_pace.result), per_operator), 4, "pieces_h",
+                      op["pieces_per_operator_hour"])
+        op_week = b.f("op_pieces_week", mul(op_hour.result, hours_week), 1, "pieces_wk", op["pieces_per_operator_week"])
+        op_order = b.f("op_hours_order", mul(order_h.result, operators.result), 4, "h", op["operator_hours_per_order"])
+        b.step("operators", [operators, people, op_hour, op_week, op_order], people)
+
     # 6. Heads compared: every row is the same formula with its own number of heads; the last row is written out
     rows = out.get("head_comparison", [])
     if rows:
         last = rows[-1]
         row_heads = b.q("row_heads", last["heads"], 0, src="input:compare_heads")
-        row_min = b.f("row_min_piece", div(mul(cycle.result, logos), mul(row_heads, per_hoop)), 8, "min",
-                      last["min_per_piece"])
+        if op:
+            row_min = b.f("row_min_piece", div(head_pace.result, row_heads), 8, "min", last["min_per_piece"])
+        else:
+            row_min = b.f("row_min_piece", div(mul(cycle.result, logos), mul(row_heads, per_hoop)), 8, "min",
+                          last["min_per_piece"])
         row_week = b.f("row_pieces_week", mul(div(C("min_per_hour", 60), row_min.result), hours_week), 1, "pieces_wk",
                        last["pieces_per_week"])
-        b.step("heads", [row_min, row_week], row_week)
+        row_fs = [row_min, row_week]
+        if op:
+            row_fs.append(b.f("row_operators", div(row_heads, per_operator), 4, "operators", last["operators"]))
+        b.step("heads", row_fs, row_week)
 
     # 7. Thread cost, only where the view carries costs (PowerUser and Admin)
     if view.get("shows_costs") and "cost" in out:

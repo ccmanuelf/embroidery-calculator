@@ -26,7 +26,9 @@ async function workedJob(page: Page, compareHeads = '') {
 test('a first visit opens the sample order from a published study, with its answer and its note', async ({ page }) => {
   await firstVisit(page)
   await expect(page.getByTestId('sample-note')).toContainText('published textile study')
-  await expect(page.getByTestId('answer-value')).toHaveText('6,182.4')
+  // 21 heads at 4 heads per operator: the operator's 10 min a head sets the pace (owner, Dec 20)
+  await expect(page.getByTestId('answer-value')).toHaveText('5,796.0')
+  await expect(page.getByTestId('answer-people')).toContainText('People needed: 6 (5.25 operators at 4 heads each) · limited by the operator')
   await expect(page.getByTestId('guide-hint')).toContainText('sample order')
   // Any change makes the order the person's own, and the note says the system adapts to them
   await page.getByLabel('Order quantity (pieces)').fill('2000')
@@ -36,6 +38,8 @@ test('a first visit opens the sample order from a published study, with its answ
 test('a job answers while it is typed, names its defaults, and its saved result keeps the known answers', async ({ page }) => {
   await workedJob(page)
   await expect(page.getByTestId('answer-value')).toHaveText('1,211.7')
+  // 6 heads at 4 heads per operator: 1.5 operators, and the machine's 13.667 min cycle sets the pace
+  await expect(page.getByTestId('answer-people')).toContainText('People needed: 2 (1.50 operators at 4 heads each) · limited by the machine')
   await expect(page.getByTestId('tile-cones')).toContainText('22')
   await expect(page.getByTestId('tile-backing')).toContainText('1,575')
   await expect(page.getByTestId('defaults-used')).toContainText('Hoop 1')
@@ -68,7 +72,9 @@ test('the math behind every number shows each formula with this run\'s numbers',
   await workedJob(page)
   await page.getByRole('button', { name: 'See the math' }).click()
   const math = page.getByTestId('math')
-  await expect(math.getByTestId('math-step')).toHaveCount(7)
+  // eight steps: the operator model adds People after Capacity
+  await expect(math.getByTestId('math-step')).toHaveCount(8)
+  await expect(math).toContainText('Head minutes per piece = larger of ((Head minutes per piece, machine side), (Head minutes per piece, operator side))')
   await expect(math).toContainText('= ((((10000) × (1) × (6)) ÷ (1000)) × ((1) + ((20) ÷ (100)))) = 72')
   await expect(math).toContainText('Pieces per week = ((Pieces per machine hour) × (Machine hours per week))')
 })

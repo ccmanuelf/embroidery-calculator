@@ -24,7 +24,7 @@ function copyLists(): Lists {
   return structuredClone(toRaw(store.settings!.lists))
 }
 
-const GROUPS = ['thread', 'stabilizer', 'topping', 'machine', 'capacity']
+const GROUPS = ['thread', 'stabilizer', 'topping', 'machine', 'operator', 'capacity']
 const LIST_NAMES = ['thread_items', 'hoops', 'machines', 'bobbins'] as const
 const NUMBER_FIELDS = new Set(['tex', 'waste_percent', 'cone_length_m', 'length_in', 'width_in', 'heads', 'speed_spm', 'length_m'])
 

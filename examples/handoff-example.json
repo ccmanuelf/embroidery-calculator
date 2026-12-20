@@ -21,6 +21,16 @@
       "minutes_per_unit": 2.2777777777777777,
       "minutes": 3416.6666666666665,
       "source": "derived"
+    },
+    {
+      "area": "Embroidery",
+      "step": "Tend heads",
+      "resource": "Operator",
+      "driver": "pieces",
+      "count": 1500,
+      "minutes_per_unit": 3.4166666666666665,
+      "minutes": 5124.999999999999,
+      "source": "derived"
     }
   ],
   "material_lines": [
@@ -54,6 +64,6 @@
     }
   ],
   "flags": [
-    "Estimated until verified: Cut margin per side, Backing sheet length, Backing sheet width, Backing roll width, Backing roll length, Backing waste, Topping sheet length, Topping sheet width, Topping roll width, Topping roll length, Topping waste"
+    "Estimated until verified: Cut margin per side, Backing sheet length, Backing sheet width, Backing roll width, Backing roll length, Backing waste, Topping sheet length, Topping sheet width, Topping roll width, Topping roll length, Topping waste, Handling per piece"
   ]
 }

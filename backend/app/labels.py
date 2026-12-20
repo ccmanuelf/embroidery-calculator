@@ -37,6 +37,10 @@ SETTINGS = {
         "cone_change_s": "Cone change time",
         "plan_year": "Plan year",
         "machine_hours_per_week": "Machine hours per week",
+        "operator_model_on": "Operator model",
+        "handling_min_per_piece": "Handling per piece",
+        "heads_per_operator": "Heads per operator",
+        "single_head_hooping": "Single heads hooped on",
     },
     "es": {
         "needle_mm_per_stitch": "Hilo de aguja por puntada",
@@ -74,6 +78,10 @@ SETTINGS = {
         "cone_change_s": "Tiempo de cambio de cono",
         "plan_year": "Año del plan",
         "machine_hours_per_week": "Horas de máquina por semana",
+        "operator_model_on": "Modelo de operador",
+        "handling_min_per_piece": "Manejo por pieza",
+        "heads_per_operator": "Cabezas por operador",
+        "single_head_hooping": "Embastado, 1 cabeza",
     },
 }
 
@@ -105,6 +113,13 @@ WORDS = {
         "stitches": "stitches",
         "head_comparison": "Heads compared", "heads_col": "Heads", "hours_for_order": "Machine hours for the order",
         "weeks_for_order": "Weeks for the order", "waste": "Thread waste", "cone": "Cone length",
+        "operators_col": "Operators", "operator": "Operator",
+        "handling": "Operator handling", "head_min_machine": "Head minutes, machine side",
+        "head_min_operator": "Head minutes, operator side", "head_min": "Head minutes per piece",
+        "limited_by": "Limited by", "limit_operator": "the operator", "limit_machine": "the machine",
+        "operators_on_machine": "Operators on this machine", "people_needed": "People needed",
+        "people": "people", "operator_minutes": "Operator minutes",
+        "pieces_per_operator_hour": "Pieces per operator hour", "pieces_per_operator_week": "Pieces per operator per week",
     },
     "es": {
         "title": "Calculadora de bordado: resultado guardado",
@@ -136,6 +151,14 @@ WORDS = {
         "head_comparison": "Cabezas comparadas", "heads_col": "Cabezas",
         "hours_for_order": "Horas de máquina para la orden", "weeks_for_order": "Semanas para la orden",
         "waste": "Desperdicio de hilo", "cone": "Longitud del cono",
+        "operators_col": "Operadores", "operator": "Operador",
+        "handling": "Manejo del operador", "head_min_machine": "Minutos por cabeza, lado máquina",
+        "head_min_operator": "Minutos por cabeza, lado operador", "head_min": "Minutos por cabeza por pieza",
+        "limited_by": "Limitado por", "limit_operator": "el operador", "limit_machine": "la máquina",
+        "operators_on_machine": "Operadores en esta máquina", "people_needed": "Personas necesarias",
+        "people": "personas", "operator_minutes": "Minutos de operador",
+        "pieces_per_operator_hour": "Piezas por hora de operador",
+        "pieces_per_operator_week": "Piezas por operador por semana",
     },
 }
 
@@ -304,6 +327,14 @@ SECTIONS = {
         "typed": "typed", "calculated": "calculated", "none": "none", "on": "on", "off": "off",
         "sheets": "sheets {l} × {w} in", "rolls": "rolls {w} in wide", "head": "head", "heads": "heads",
         "piece": "piece", "pieces_word": "pieces",
+        "c_per_operator": "Heads per operator",
+        "cycle_line_paced": "{per_piece} machine minutes per piece, at the pace of {limit}; one cycle sews {pieces} "
+                            "{piece_word} on {heads} {head_word}",
+        "people_line": "People needed: {people} ({operators} operators at {per_operator} heads each) · limited by "
+                       "{limit} · {per_operator_week} pieces per operator a week",
+        "limit_operator": "the operator", "limit_machine": "the machine",
+        "chart_cycle_caption_hooped": "Sewing runs at {speed} stitches a minute. Stops are the color changes, trims "
+                                      "and any events counted in the settings; hooping is in the operator's handling.",
     },
     "es": {
         "report": "Reporte", "inputs_sheet": "Entradas", "inputs_lead": "Cada fórmula de las hojas de sección parte de estas celdas con nombre. Cambie un valor de la columna D y todas las secciones se recalculan.", "condition": "Condición", "marks": "Marcas", "go_to_sheet": "Ir a", "section_n": "Sección {n}: {sheet}", "standalone_xlsx": "Cada sección tiene su propia hoja: la pregunta, las condiciones, la respuesta, una gráfica y su cálculo con fórmulas vivas. Siguen las tablas completas.", "answers": "Lo que responde este reporte", "section_of": "Sección {n} de {total}",
@@ -368,5 +399,14 @@ SECTIONS = {
         "one_run": "solo esta corrida", "typed": "escrito", "calculated": "calculado", "none": "ninguno",
         "on": "sí", "off": "no", "sheets": "hojas de {l} × {w} in", "rolls": "rollos de {w} in de ancho",
         "head": "cabeza", "heads": "cabezas", "piece": "pieza", "pieces_word": "piezas",
+        "c_per_operator": "Cabezas por operador",
+        "cycle_line_paced": "{per_piece} minutos de máquina por pieza, al ritmo de {limit}; un ciclo borda {pieces} "
+                            "{piece_word} en {heads} {head_word}",
+        "people_line": "Personas necesarias: {people} ({operators} operadores a {per_operator} cabezas cada uno) · "
+                       "limitado por {limit} · {per_operator_week} piezas por operador a la semana",
+        "limit_operator": "el operador", "limit_machine": "la máquina",
+        "chart_cycle_caption_hooped": "La costura corre a {speed} puntadas por minuto. Los paros son los cambios de "
+                                      "color, los cortes y los eventos que cuenta la configuración; el embastado va en "
+                                      "el manejo del operador.",
     },
 }
