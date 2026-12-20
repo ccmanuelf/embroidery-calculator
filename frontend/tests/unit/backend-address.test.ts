@@ -10,7 +10,7 @@ const ports = readPorts()
 it('the dev proxy and the browser tests reach the backend on BACKEND_PORT, started the way the README starts it', () => {
   const { url, command, reuseExistingServer } = playwrightConfig.webServer as { url: string, command: string, reuseExistingServer: boolean }
   const addresses = {
-    proxy: new URL(viteConfig.server?.proxy?.['/api'] as string),
+    proxy: new URL((viteConfig.server?.proxy?.['/api'] as { target: string }).target),
     waitedOn: new URL(url),
     baseURL: new URL(playwrightConfig.use?.baseURL as string),
   }
@@ -25,6 +25,13 @@ it('the dev proxy and the browser tests reach the backend on BACKEND_PORT, start
 it('npm run dev serves the page on FRONTEND_PORT, and stops rather than move to another port', () => {
   expect(viteConfig.server?.port).toBe(ports.frontend)
   expect(viteConfig.server?.strictPort).toBe(true)
+})
+
+it('npm run dev listens on the IPv4 loopback the README names and passes the page\'s own host to the backend', () => {
+  // On an IPv6-only listen, http://127.0.0.1:FRONTEND_PORT is refused; with the host rewritten to the backend's, its
+  // same-site check sees another site and answers 403.
+  expect(viteConfig.server?.host).toBe('127.0.0.1')
+  expect((viteConfig.server?.proxy?.['/api'] as { changeOrigin?: boolean }).changeOrigin).toBe(false)
 })
 
 it('neither config writes a port number: both take it from ports.js', () => {

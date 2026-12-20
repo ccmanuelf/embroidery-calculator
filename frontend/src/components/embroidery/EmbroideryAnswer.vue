@@ -31,14 +31,15 @@ const second = computed(() => {
 const people = computed(() => {
   const op = a.value?.operator
   if (!op)
-    return ''
-  return t('answer.people', {
-    people: num.value(op.people_needed, 0),
-    operators: num.value(op.operators_exact, 2),
-    per: op.heads_per_operator,
-    limit: op.limited_by === 'operator' ? t('answer.limitOperator') : t('answer.limitMachine'),
-    perOperator: num.value(op.pieces_per_operator_week, 1),
-  })
+    return null
+  return [
+    t('answer.people', { people: num.value(op.people_needed, 0), operators: num.value(op.operators_exact, 2), per: op.heads_per_operator }),
+    t('answer.limit', {
+      limit: op.limited_by === 'operator' ? t('answer.limitOperator') : t('answer.limitMachine'),
+      perOperator: num.value(op.pieces_per_operator_week, 1),
+    }),
+    op.hooping === 'machine' ? t('answer.hoopingMachine') : t('answer.hoopingFrames'),
+  ]
 })
 
 function seeTheMath() {
@@ -63,9 +64,11 @@ function seeTheMath() {
         {{ t('answer.week', { hours: num(a.hoursPerWeek, 1), machine: a.machine, heads: a.heads }, a.heads) }}
       </p>
     </template>
-    <p v-if="people" class="people num" data-testid="answer-people">
-      {{ people }}
-    </p>
+    <div v-if="people" class="people num" data-testid="answer-people">
+      <p v-for="line in people" :key="line">
+        {{ line }}
+      </p>
+    </div>
     <slot />
     <template #actions>
       <button v-if="a && mathId" type="button" class="hbtn" @click="seeTheMath">
@@ -79,4 +82,5 @@ function seeTheMath() {
 <style scoped>
 .meter-words { font-size: 14px; color: var(--muted-foreground); margin: 0; }
 .people { font-size: 14px; color: var(--foreground); margin: 8px 0 0; }
+.people p { margin: 2px 0 0; }
 </style>

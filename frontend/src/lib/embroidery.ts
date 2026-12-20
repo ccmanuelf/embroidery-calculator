@@ -91,6 +91,7 @@ export function answerOf(view: ResultView | null) {
       operators_exact: number
       heads_per_operator: number
       limited_by: 'operator' | 'machine'
+      hooping: 'machine' | 'frames'
       pieces_per_operator_week: number
     },
   }

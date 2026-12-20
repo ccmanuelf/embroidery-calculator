@@ -28,7 +28,9 @@ test('a first visit opens the sample order from a published study, with its answ
   await expect(page.getByTestId('sample-note')).toContainText('published textile study')
   // 21 heads at 4 heads per operator: the operator's 10 min a head sets the pace (owner, Dec 20)
   await expect(page.getByTestId('answer-value')).toHaveText('5,796.0')
-  await expect(page.getByTestId('answer-people')).toContainText('People needed: 6 (5.25 operators at 4 heads each) · limited by the operator')
+  await expect(page.getByTestId('answer-people')).toContainText('People needed: 6 · operators on this machine: 5.25 · heads per operator: 4')
+  await expect(page.getByTestId('answer-people')).toContainText('Limited by the operator')
+  await expect(page.getByTestId('answer-people')).toContainText('Hooped on spare frames while the heads sew')
   await expect(page.getByTestId('guide-hint')).toContainText('sample order')
   // Any change makes the order the person's own, and the note says the system adapts to them
   await page.getByLabel('Order quantity (pieces)').fill('2000')
@@ -39,7 +41,8 @@ test('a job answers while it is typed, names its defaults, and its saved result 
   await workedJob(page)
   await expect(page.getByTestId('answer-value')).toHaveText('1,211.7')
   // 6 heads at 4 heads per operator: 1.5 operators, and the machine's 13.667 min cycle sets the pace
-  await expect(page.getByTestId('answer-people')).toContainText('People needed: 2 (1.50 operators at 4 heads each) · limited by the machine')
+  await expect(page.getByTestId('answer-people')).toContainText('People needed: 2 · operators on this machine: 1.50 · heads per operator: 4')
+  await expect(page.getByTestId('answer-people')).toContainText('Limited by the machine')
   await expect(page.getByTestId('tile-cones')).toContainText('22')
   await expect(page.getByTestId('tile-backing')).toContainText('1,575')
   await expect(page.getByTestId('defaults-used')).toContainText('Hoop 1')

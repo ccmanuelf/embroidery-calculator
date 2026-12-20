@@ -32,6 +32,9 @@ export interface Labels {
   words: Record<string, string>
   warnings: Record<string, string>
   sources: Record<string, string>
+  units: Record<string, string>
+  notes: Record<string, string>
+  choices: Record<string, string>
 }
 
 export interface Settings {

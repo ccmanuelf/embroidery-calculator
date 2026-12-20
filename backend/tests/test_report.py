@@ -53,9 +53,11 @@ def test_every_section_stands_alone_with_its_question_conditions_answer_chart_an
     assert [lines.count(f"Section {n} of 4 · {t} · Sample order") for n, t in enumerate(titles, start=1)] == [2, 2, 2, 1]
     capacity = lines[bounds[0][0]:bounds[0][1]]
     assert "Pieces a week by number of heads" in capacity and "5,796" in capacity
-    # 21 heads at 4 heads per operator: 5.25 operators, 6 people, and the operator sets the pace
-    assert "People needed: 6 (5.25 operators at 4 heads each) · limited by the operator · 1,104.0 pieces per " \
-           "operator a week" in capacity
+    # 21 heads at 4 heads per operator: 5.25 operators, 6 people, and the operator sets the pace; a multi-head machine
+    # is hooped on spare frames, and the report says so
+    assert "People needed: 6 · operators on this machine: 5.25 · heads per operator: 4" in capacity
+    assert "Limited by the operator · pieces per operator a week: 1,104.0" in capacity
+    assert "Hooped on spare frames while the heads sew: the machine stops only for the frame change" in capacity
     assert "Machine hours per week" in capacity and "legal max 2027" in capacity
     cycle = lines[bounds[1][0]:bounds[1][1]]
     assert "Where a cycle's time goes" in cycle and "9.18 min" in cycle
@@ -197,3 +199,67 @@ def test_a_changed_input_rewrites_the_xlsx_words_and_chart_as_a_fresh_run_would(
                 compared += want is not None
     assert compared > 100
     assert a["Cycle time"]["C7"].value == "9,000"
+
+
+def _named(book, code):
+    sheet, ref = next(iter(book.defined_names[code].destinations))
+    return book[sheet][ref.replace("$", "")].value
+
+
+@pytest.mark.skipif(shutil.which("soffice") is None, reason="LibreOffice is not installed here")
+def test_changing_heads_in_the_xlsx_follows_the_hooping_rule_as_the_app_does(app, tmp_path):
+    """A single head hooped on the machine, changed to 6 heads on the Inputs sheet, recalculates as a 6-head machine on
+    spare frames: the hoop change comes back into the cycle and the handling leaves the machine side."""
+    c = local(app)
+    single = {"stitches": "2000", "colors": "3", "quantity": "1000", "machine_id": "machine-1", "heads_per_operator": "1"}
+
+    def export(inputs, name):
+        view = c.post("/api/calculate", json={"name": "Heads", "inputs": inputs}).json()
+        path = tmp_path / f"{name}.xlsx"
+        path.write_bytes(c.get(f"/api/results/{view['id']}/export/xlsx?lang=en&units=us").content)
+        return view, path
+
+    _, edited = export(single, "edited")
+    book = load_workbook(edited)
+    inputs = book["Inputs"]
+    row = next(r for r in range(1, inputs.max_row + 1) if inputs.cell(r, 3).value == "heads")
+    inputs.cell(row, 4).value = 6
+    book.save(edited)
+    fresh_view, fresh = export({**single, "machine_id": "machine-2"}, "fresh")
+    out = tmp_path / "out"
+    for path in (edited, fresh):
+        subprocess.run(["soffice", "--headless", "--calc", "--convert-to", "xlsx", "--outdir", str(out), str(path)],
+                       check=True, capture_output=True, timeout=180)
+    a = load_workbook(out / "edited.xlsx", data_only=True)
+    b = load_workbook(out / "fresh.xlsx", data_only=True)
+    for code in ("on_machine", "events_s", "cycle_min", "head_min_machine", "head_min", "min_piece", "pieces_week",
+                 "operators", "people_needed", "op_pieces_week"):
+        assert _named(a, code) == pytest.approx(_named(b, code), abs=1e-9), code
+    # 6 heads, 1 per operator: the machine's 2.933 min a head limits; 60 / (2.9333 / 6) x 46 h = 5,645.5 a week
+    assert _named(a, "on_machine") == 0
+    assert _named(a, "pieces_week") == pytest.approx(round(fresh_view["output"]["capacity"]["pieces_per_week"], 1))
+
+
+def test_a_person_and_an_operator_read_in_the_singular(saved, app):
+    c = local(app)
+    view = c.post("/api/calculate", json={"inputs": {"stitches": "2000", "colors": "3", "quantity": "1000",
+                                                     "machine_id": "machine-1", "heads_per_operator": "1"}}).json()
+    steps = {s["key"]: s for s in view["math"]}
+    assert steps["operators"]["result"] == "1 person"
+    lines = pdf_text(c.get(f"/api/results/{view['id']}/export/pdf?lang=es&units=us").content).splitlines()
+    text = " ".join(lines)
+    assert "1 personas" not in text and "1 people" not in text and "1 heads" not in text
+    assert "Personas necesarias: 1 · operadores en esta máquina: 1.00 · cabezas por operador: 1" in text
+
+
+def test_the_spanish_pdf_reads_in_spanish(app):
+    c = local(app)
+    view = c.post("/api/calculate", json={"inputs": {"stitches": "2000", "colors": "3", "quantity": "1000",
+                                                     "machine_id": "machine-1"}}).json()
+    text = " ".join(pdf_text(c.get(f"/api/results/{view['id']}/export/pdf?lang=es&units=us").content).splitlines())
+    assert "al ritmo del operador" in text and "de el" not in text
+    assert "Embastado en la máquina: la cabeza se detiene mientras se maneja cada pieza" in text
+    assert "estimado; tómelo en su propio piso" in text and "time it on your floor" not in text
+    # the operator conditions read whole, and the labels shortened for them too
+    assert "Embastado en la máquina" in text and "Manejo por pieza 2.5 min" in text
+    assert "Horas por semana 46 h" in text and "Comparar hasta 1" in text

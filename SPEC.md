@@ -124,7 +124,7 @@ estimated and flagged until verified. Lengths show in yards and inches by defaul
 | Roll width x length | Configurator | 20 in x 100 yd | Placeholder |
 | Basis weight | Configurator | blank (grams only when given) | 1 oz/yd² = 33.906 g/m² |
 | Stabilizer waste | Configurator | 5% (0 to 20%) | Placeholder |
-| Speed (per machine) | Configurator | 800 spm; 450 for an older machine | Estimate |
+| Speed (per machine) | Configurator | 800 spm; 450 for an older machine; at most 2,000 | Estimate; the ceiling refuses a mistyped speed by name (【C】 Dec 20) |
 | Color change, trim, hoop change | Configurator | 7 s, 5 s, 12 s | Estimate |
 | Bobbin change, thread break, cone change (optional) | Configurator | 60 s each time a bobbin runs out; 90 s every 20,000 st; 105 s | Estimate; bobbin interval 【M】 Dec 17 |
 | Heads per operator | Everyday, optional | the setting below (4) | How many heads one operator tends on this job; a staffing choice the planner changes per job 【M】 Dec 20 |
@@ -155,7 +155,8 @@ shown in yards and inches unless the metric switch is on (1 yd = 0.9144 m, 1 in 
   on the machine, because its hooping is in the handling time (no double counting); a machine hooped on spare frames
   keeps the hoop change as its frame change (【C】 a proposal). Then, per head:
   machine side = cycle x logos / pieces per hoop, plus the handling when the head is hooped on the machine (it stands
-  still while it is handled); operator side = handling x heads per operator; head minutes per piece = the larger of
+  still while it is handled; written as hooped on the machine = (larger of 0 and 2 − heads) x the setting's 1 or 0, so
+  the XLSX follows it when Heads changes); operator side = handling x heads per operator; head minutes per piece = the larger of
   the two, and the result names which one limits; machine minutes per piece = head minutes per piece / heads.
   Operators on the machine = heads / heads per operator; people needed = that rounded up; pieces per operator hour =
   60 / head minutes per piece x heads per operator; operator hours per order = machine hours per order x operators.

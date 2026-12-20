@@ -75,7 +75,7 @@ Los ajustes de hilo son el hilo de aguja por puntada, el hilo de bobina por punt
 
 Los ajustes de entretela son la forma de suministro, hoja o rollo, con el tamaño de la hoja o el ancho y largo del rollo, el margen de corte alrededor del bastidor, el desperdicio, el gramaje cuando quieres gramos, y la regla de dos capas con su límite de puntadas. El cubridor tiene los mismos ajustes propios.
 
-Los ajustes de tiempo de máquina son los segundos de un cambio de color, un corte de hilo y un cambio de bastidor, y tres eventos que puedes activar: un cambio de bobina cada vez que una bobina se acaba, una rotura de hilo cada cierto número de puntadas, y un cambio de cono. Cada máquina de la lista tiene sus cabezas, de 1 a 24, y su velocidad en puntadas por minuto.
+Los ajustes de tiempo de máquina son los segundos de un cambio de color, un corte de hilo y un cambio de bastidor, y tres eventos que puedes activar: un cambio de bobina cada vez que una bobina se acaba, una rotura de hilo cada cierto número de puntadas, y un cambio de cono. Cada máquina de la lista tiene sus cabezas, de 1 a 24, y su velocidad en puntadas por minuto, hasta 2,000.
 
 Los ajustes de operador son el modelo de operador, encendido o apagado; el tiempo de manejo por pieza; las cabezas que atiende un operador, el valor predeterminado de Cabezas por operador; y dónde se embasta una cabeza sencilla, en la máquina o en bastidores de repuesto. Una máquina de varias cabezas se toma como embastada en bastidores de repuesto mientras borda, así que solo se detiene para el cambio de bastidor. Otro taller fija aquí su propio tiempo de manejo y sus cabezas por operador.
 

@@ -299,7 +299,10 @@
     "empty": "Escribe puntadas, colores y cantidad para ver las piezas por semana",
     "second": "{quantity} piezas toman {weeks} semanas · {hours} horas de máquina",
     "week": "Una semana son {hours} horas de máquina en {machine}, {heads} cabeza | Una semana son {hours} horas de máquina en {machine}, {heads} cabezas",
-    "people": "Personas necesarias: {people} ({operators} operadores a {per} cabezas cada uno) · limitado por {limit} · {perOperator} piezas por operador a la semana",
+    "people": "Personas necesarias: {people} · operadores en esta máquina: {operators} · cabezas por operador: {per}",
+    "limit": "Limitado por {limit} · piezas por operador a la semana: {perOperator}",
+    "hoopingMachine": "Embastado en la máquina: la cabeza se detiene mientras se maneja cada pieza",
+    "hoopingFrames": "Embastado en bastidores de repuesto mientras las cabezas bordan: la máquina solo se detiene para el cambio de bastidor",
     "limitOperator": "el operador",
     "limitMachine": "la máquina"
   },

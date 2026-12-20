@@ -299,7 +299,10 @@
     "empty": "Enter stitches, colors and quantity to see pieces per week",
     "second": "{quantity} pieces take {weeks} weeks · {hours} machine hours",
     "week": "One week is {hours} machine hours on {machine}, {heads} head | One week is {hours} machine hours on {machine}, {heads} heads",
-    "people": "People needed: {people} ({operators} operators at {per} heads each) · limited by {limit} · {perOperator} pieces per operator a week",
+    "people": "People needed: {people} · operators on this machine: {operators} · heads per operator: {per}",
+    "limit": "Limited by {limit} · pieces per operator a week: {perOperator}",
+    "hoopingMachine": "Hooped on the machine: the head stands still while each piece is handled",
+    "hoopingFrames": "Hooped on spare frames while the heads sew: the machine stops only for the frame change",
     "limitOperator": "the operator",
     "limitMachine": "the machine"
   },

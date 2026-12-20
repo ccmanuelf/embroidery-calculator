@@ -22,7 +22,7 @@ from pathlib import Path
 from app import __version__, mathview, report_kit
 from app.auth import SOLO_USER
 from app.defaults import cost_settings
-from app.labels import REPORT, SECTIONS, SETTINGS, SOURCES, WORDS, warning_text
+from app.labels import CHOICE_WORDS, NOTE_WORDS, REPORT, SECTIONS, SETTINGS, SOURCES, UNIT_WORDS, WORDS, warning_text
 
 CONVENTIONS_VERSION = "1.3"
 FORMAT_VERSION = 1
@@ -130,13 +130,14 @@ def table_rows(view: dict, lang: str, units: str) -> list[list[str]]:
         rows.append([w["crp"], w["head_min_operator"], _num(op["head_min_operator"], 3), "", w["minutes"]])
         rows.append([w["crp"], f'{w["head_min"]} ({w["limited_by"].lower()} {limit})', _num(op["head_min_per_piece"], 3),
                      "", w["minutes"]])
-        rows.append([w["crp"], f'{w["operators_on_machine"]} ({op["heads_per_operator"]} {w["heads"]} / {w["operator"].lower()})',
-                     "", _num(op["operators_exact"], 2), w["operators_col"].lower()])
-        rows.append([w["crp"], w["people_needed"], "", str(op["people_needed"]), w["people"]])
+        hooping = w["hooping_machine"] if op["hooping"] == "machine" else w["hooping_frames"]
+        rows.append([w["crp"], f'{w["hooping"]}: {hooping}', "", "", ""])
+        rows.append([w["crp"], w["heads_per_operator"], "", str(op["heads_per_operator"]), ""])
+        rows.append([w["crp"], w["operators_on_machine"], "", _num(op["operators_exact"], 2), ""])
+        rows.append([w["crp"], w["people_needed"], "", str(op["people_needed"]), ""])
         rows.append([w["crp"], w["pieces_per_operator_hour"], _num(op["pieces_per_operator_hour"], 2), "", w["pieces"]])
         rows.append([w["crp"], w["pieces_per_operator_week"], _num(op["pieces_per_operator_week"], 1), "", w["pieces"]])
-        rows.append([w["crp"], w["operator_minutes"], _num(op["operator_min_per_piece"], 3),
-                     _num(op["operator_hours_per_order"] * 60, 1), w["minutes"]])
+        rows.append([w["crp"], w["operator_hours"], "", _num(op["operator_hours_per_order"], 2), w["hours"]])
 
     x = out["cross_check"]
     rows.append([w["bobbin_cross_check"], w["bobbin_lasts"], "", _num(x["bobbin_lasts_stitches"], 0), w["stitches"]])
@@ -192,21 +193,23 @@ def settings_rows(view: dict, lang: str) -> list[list[str]]:
     for s in view["settings"]:
         flags = []
         if s["estimated"]:
-            flags.append(w["estimated"] + (f' ({s["note"]})' if s["note"] else ""))
+            note = NOTE_WORDS[lang].get(s["note"], s["note"]) if s["note"] else ""
+            flags.append(w["estimated"] + (f" ({note})" if note else ""))
         if s["differs_from_default"]:
             flags.append(w["differs"])
         if s["one_run"]:
             flags.append(w["one_run"])
         value = s["value"]
         shown = "" if value is None else (str(value).lower() if isinstance(value, bool) else f"{value:g}"
-                                          if isinstance(value, (int, float)) else str(value))
+                                          if isinstance(value, (int, float)) else CHOICE_WORDS[lang].get(value, str(value)))
         source = SOURCES[lang].get(s["source"], s["source"])
         if s["name"] == "machine_hours_per_week" and value is None:
             # Left empty, the setting takes the legal weekly maximum for the plan year: show the hours this run used.
             c = view["output"]["capacity"]
             shown = f'{c["machine_hours_per_week"]:g}'
             source = f'{w["legal_max"]} ({c["plan_year"]})'
-        rows.append([SETTINGS[lang].get(s["name"], s["name"]), shown, s["unit"], source, "; ".join(flags)])
+        rows.append([SETTINGS[lang].get(s["name"], s["name"]), shown, UNIT_WORDS[lang].get(s["unit"], s["unit"]), source,
+                     "; ".join(flags)])
     # Waste and cone length live on each thread item, so the items this result used are listed with them.
     for item in view["output"]["needle"]["items"]:
         name = f'{item["name"]} ({item["color"]})'
@@ -308,10 +311,13 @@ def report(view: dict, lang: str, units: str) -> dict:
     }
     op = out.get("operator")
     if op:
-        answer["people"] = SECTIONS[lang]["people_line"].format(
-            people=op["people_needed"], operators=_num(op["operators_exact"], 2), per_operator=op["heads_per_operator"],
-            limit=SECTIONS[lang]["limit_operator"] if op["limited_by"] == "operator" else SECTIONS[lang]["limit_machine"],
+        x_ = SECTIONS[lang]
+        answer["people"] = x_["people_line"].format(
+            people=op["people_needed"], operators=_num(op["operators_exact"], 2), per_operator=op["heads_per_operator"])
+        answer["limit"] = x_["limit_line"].format(
+            limit=x_["limit_operator"] if op["limited_by"] == "operator" else x_["limit_machine"],
             per_operator_week=_num(op["pieces_per_operator_week"], 1))
+        answer["hooping"] = x_["hooping_machine_line"] if op["hooping"] == "machine" else x_["hooping_frames_line"]
     n, b = out["needle"], out["bobbin"]
     length, lu = u.length(n["per_order_m"], 1)
     # The same details as XLSX formulas: a length in yards is the metres cell over metres per yard.
@@ -718,15 +724,16 @@ def pdf_report(view: dict, lang: str, units: str) -> report_kit.Report:
         label = SETTINGS[lang].get(name, name)
         if row is None:
             return K.Condition(label, value or "")
-        live_ = L("{v} " + row["unit"] if row["unit"] else "{v}", v=(code, None)) if code else None
+        unit = UNIT_WORDS[lang].get(row["unit"], row["unit"])
+        live_ = L("{v} " + unit if unit else "{v}", v=(code, None)) if code else None
         v = row["value"]
         if value is None:
             if isinstance(v, bool):
                 value = x["on"] if v else x["off"]
             elif isinstance(v, (int, float)):
-                value = f'{v:g} {row["unit"]}'.strip()
+                value = f'{v:g} {unit}'.strip()
             else:
-                value = str(v)
+                value = CHOICE_WORDS[lang].get(v, str(v))
         tags = []
         if row["one_run"]:
             tags.append(x["one_run"])
@@ -753,6 +760,12 @@ def pdf_report(view: dict, lang: str, units: str) -> report_kit.Report:
 
     # 1. Capacity
     op = out.get("operator")
+    # Where the garment is hooped, said in words on every run with the operator model on (live in the XLSX).
+    hooping_condition = None
+    if op:
+        hooping_condition = K.Condition(
+            x["c_hooping"], x["hooping_machine"] if op["hooping"] == "machine" else x["hooping_frames"],
+            live=L("{v}", v=(f'IF(on_machine=1,"{x["hooping_machine"]}","{x["hooping_frames"]}")', None)))
     operator_conditions = []
     answer_lines, answer_live = [], []
     if op:
@@ -760,13 +773,16 @@ def pdf_report(view: dict, lang: str, units: str) -> report_kit.Report:
             setting("handling_min_per_piece", code="handling"),
             inp(x["c_per_operator"], "heads_per_operator", str(op["heads_per_operator"]),
                 L("{v}", v=("per_operator", None))),
-        ] + ([setting("single_head_hooping")] if m["heads"] == 1 else [])
-        answer_lines = [rep["answer"]["people"]]
+            hooping_condition,
+        ]
+        answer_lines = [rep["answer"]["people"], rep["answer"]["limit"], rep["answer"]["hooping"]]
         answer_live = [L(x["people_line"], people=("people_needed", 0), operators=("operators", 2),
-                         per_operator=("per_operator", None),
+                         per_operator=("per_operator", None)),
+                       L(x["limit_line"],
                          limit=(f'IF(head_min_operator>=head_min_machine,"{x["limit_operator"]}","{x["limit_machine"]}")',
                                 None),
-                         per_operator_week=("op_pieces_week", 1))]
+                         per_operator_week=("op_pieces_week", 1)),
+                       L("{v}", v=(f'IF(on_machine=1,"{x["hooping_machine_line"]}","{x["hooping_frames_line"]}")', None))]
     heads_rows = out["head_comparison"]
     picked = next((k for k, row in enumerate(heads_rows) if row["heads"] == m["heads"]), None)
     capacity = K.Section(
@@ -807,17 +823,18 @@ def pdf_report(view: dict, lang: str, units: str) -> report_kit.Report:
     hooped = bool(op) and op["hooping"] == "machine"
     # With the operator model on, minutes per piece follow the slower of machine and operator, so the line says which.
     cycle_key = "cycle_line_paced" if op else "cycle_line"
-    limit_word = ({"limit": x["limit_operator"] if op["limited_by"] == "operator" else x["limit_machine"]}
+    limit_word = ({"pace": x["pace_operator"] if op["limited_by"] == "operator" else x["pace_machine"]}
                   if op else {})
-    limit_live = ({"limit": (f'IF(head_min_operator>=head_min_machine,"{x["limit_operator"]}","{x["limit_machine"]}")',
-                             None)} if op else {})
+    limit_live = ({"pace": (f'IF(head_min_operator>=head_min_machine,"{x["pace_operator"]}","{x["pace_machine"]}")',
+                            None)} if op else {})
     per_hoop = used["pieces_per_hoop"]
     breakdown = [
         (x["color_changes"].format(n=m["color_changes"], s=f'{values.get("color_change_s", 0):g}'),
          f'{_num(m["color_changes"] * values.get("color_change_s", 0) / 60, 2)} min'),
         (x["trims"].format(n=used["trims"], s=f'{values.get("trim_s", 0):g}'),
          f'{_num(used["trims"] * values.get("trim_s", 0) / 60, 2)} min'),
-    ] + ([] if hooped else [(x["hoop_change"], f'{_num(values.get("hoop_change_s", 0) / 60, 2)} min')]) + [(x[e["event"]], f'{_num(e["seconds"] / 60, 2)} min') for e in m["optional_events"]]
+    ] + ([] if hooped else [(x["frame_change"] if op else x["hoop_change"],
+                             f'{_num(values.get("hoop_change_s", 0) / 60, 2)} min')]) + [(x[e["event"]], f'{_num(e["seconds"] / 60, 2)} min') for e in m["optional_events"]]
     events = [x[e["event"]] for e in m["optional_events"]]
     cycle_conditions = [
         stitches_condition,
@@ -826,6 +843,7 @@ def pdf_report(view: dict, lang: str, units: str) -> report_kit.Report:
         inp(x["c_trims"], "trims", str(used["trims"]), L("{v}", v=("trims", None))),
         setting("color_change_s", code="cc_s"), setting("trim_s", code="trim_s"),
         *([setting("handling_min_per_piece", code="handling")] if hooped else [setting("hoop_change_s", code="hoop_s")]),
+        *([hooping_condition] if op else []),
         K.Condition(x["c_events"], ", ".join(events) if events else x["none"]),
         machine_condition,
         per_hoop_condition,
@@ -848,7 +866,8 @@ def pdf_report(view: dict, lang: str, units: str) -> report_kit.Report:
                               piece_word=(f'IF(per_hoop=1,"{x["piece"]}","{x["pieces_word"]}")', None),
                               heads=("heads", None), head_word=head_words("heads"), **limit_live),
                             L(x["cycle_split"], sew=("sew_min", 2), stops=("cycle_min-sew_min", 2))]),
-        visuals=[K.Split(x["chart_cycle"], x["chart_cycle_caption_hooped" if hooped else "chart_cycle_caption"].format(
+        visuals=[K.Split(x["chart_cycle"], x["chart_cycle_caption_hooped" if hooped else
+                                             "chart_cycle_caption_frames" if op else "chart_cycle_caption"].format(
                              speed=_num(m["speed_spm"], 0)),
                          [(x["sewing"], m["sew_min"], f'{_num(m["sew_min"], 2)} min', K.CHART_1),
                           (x["stops"], stops_min, f'{_num(stops_min, 2)} min', K.CHART_2)], breakdown)],

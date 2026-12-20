@@ -75,7 +75,7 @@ The thread settings are needle thread per stitch, bobbin thread per stitch, the 
 
 The stabilizer settings are the supply form, sheet or roll, with the sheet size or the roll width and length, the cut margin around the hoop, the waste, the basis weight when you want grams, and the two-layer rule with its stitch threshold. Topping has the same settings of its own.
 
-The machine time settings are the seconds for a color change, a trim and a hoop change, and three events you can switch on: a bobbin change each time a bobbin runs out, a thread break every so many stitches, and a cone change. Each machine on the list has its heads, from 1 to 24, and its speed in stitches a minute.
+The machine time settings are the seconds for a color change, a trim and a hoop change, and three events you can switch on: a bobbin change each time a bobbin runs out, a thread break every so many stitches, and a cone change. Each machine on the list has its heads, from 1 to 24, and its speed in stitches a minute, up to 2,000.
 
 The operator settings are the operator model, on or off; the handling time per piece; the heads one operator tends, the default for Heads per operator; and where a single head is hooped, on the machine or on spare frames. A multi-head machine is taken as hooped on spare frames while it sews, so it stops only for the hoop change. Another shop sets its own handling time and heads per operator here.
 
