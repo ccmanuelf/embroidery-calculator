@@ -27,9 +27,14 @@ test('a first visit opens the sample order from a published study, with its answ
   await firstVisit(page)
   await expect(page.getByTestId('sample-note')).toContainText('published textile study')
   // 21 heads at 4 heads per operator: the operator's 10 min a head sets the pace (owner, Dec 20)
-  await expect(page.getByTestId('answer-value')).toHaveText('5,796.0')
-  await expect(page.getByTestId('answer-people')).toContainText('People needed: 6 · operators on this machine: 5.25 · heads per operator: 4')
+  // The rate leads (one head's pieces an hour), then the time, then the people (owner, Dec 20)
+  await expect(page.getByTestId('answer-value')).toHaveText('6.0')
+  await expect(page.getByTestId('rate-head')).toContainText('48.0')
+  await expect(page.getByTestId('rate-job')).toContainText('1,008.0')
+  await expect(page.getByTestId('answer-people-needed')).toHaveText('6 people needed')
+  await expect(page.getByTestId('answer-people')).toContainText('5.25 operators for 21 heads, 4 heads each')
   await expect(page.getByTestId('answer-people')).toContainText('Limited by the operator')
+  await expect(page.getByTestId('answer-people')).toContainText('Each head waits 0.63 min a piece for its operator')
   await expect(page.getByTestId('answer-people')).toContainText('Hooped on spare frames while the heads sew')
   await expect(page.getByTestId('guide-hint')).toContainText('sample order')
   // Any change makes the order the person's own, and the note says the system adapts to them
@@ -39,15 +44,16 @@ test('a first visit opens the sample order from a published study, with its answ
 
 test('a job answers while it is typed, names its defaults, and its saved result keeps the known answers', async ({ page }) => {
   await workedJob(page)
-  await expect(page.getByTestId('answer-value')).toHaveText('1,211.7')
-  // 6 heads at 4 heads per operator: 1.5 operators, and the machine's 13.667 min cycle sets the pace
-  await expect(page.getByTestId('answer-people')).toContainText('People needed: 2 · operators on this machine: 1.50 · heads per operator: 4')
+  // One head: 60 ÷ the machine's 13.667 min cycle, which sets the pace; 6 heads at 4 heads per operator: 1.5 operators
+  await expect(page.getByTestId('answer-value')).toHaveText('4.4')
+  await expect(page.getByTestId('answer-people-needed')).toHaveText('2 people needed')
+  await expect(page.getByTestId('answer-people')).toContainText('1.50 operators for 6 heads, 4 heads each')
   await expect(page.getByTestId('answer-people')).toContainText('Limited by the machine')
   await expect(page.getByTestId('tile-cones')).toContainText('22')
   await expect(page.getByTestId('tile-backing')).toContainText('1,575')
   await expect(page.getByTestId('defaults-used')).toContainText('Hoop 1')
   const heads = page.getByTestId('result-heads')
-  // Left empty, the heads table stops at Machine 2's own 6 heads, and its last row is the answer
+  // Left empty, the heads table stops at Machine 2's own 6 heads, and its last row is this machine's pieces per week
   await expect(heads.locator('.ag-row')).toHaveCount(6)
   await expect(heads.locator('.ag-row[row-index="5"] [col-id="c3"]')).toHaveText('1,211.7')
 
@@ -68,18 +74,45 @@ test('a job answers while it is typed, names its defaults, and its saved result 
   await page.getByRole('tab', { name: 'Saved results' }).click()
   await page.getByRole('tabpanel').locator('.ag-row', { hasText: 'E2E order' }).click()
   await expect(page.getByTestId('result-name')).toHaveText('E2E order')
-  await expect(page.getByTestId('result').getByTestId('answer-value')).toHaveText('1,211.7')
+  await expect(page.getByTestId('result').getByTestId('answer-value')).toHaveText('4.4')
 })
 
 test('the math behind every number shows each formula with this run\'s numbers', async ({ page }) => {
   await workedJob(page)
   await page.getByRole('button', { name: 'See the math' }).click()
   const math = page.getByTestId('math')
-  // eight steps: the operator model adds People after Capacity
-  await expect(math.getByTestId('math-step')).toHaveCount(8)
+  // nine steps: the operator model adds People after Capacity, and the rate follows them
+  await expect(math.getByTestId('math-step')).toHaveCount(9)
   await expect(math).toContainText('Head minutes per piece = larger of ((Head minutes per piece, machine side), (Head minutes per piece, operator side))')
   await expect(math).toContainText('= ((((10000) × (1) × (6)) ÷ (1000)) × ((1) + ((20) ÷ (100)))) = 72')
   await expect(math).toContainText('Pieces per week = ((Pieces per machine hour) × (Machine hours per week))')
+})
+
+test('the form asks in the order a job arrives, and the answer reads rate, time, people', async ({ page }) => {
+  await firstVisit(page)
+  const sections = await page.getByTestId('job-form').locator('section.step').evaluateAll(all => all.map(el => el.getAttribute('data-testid')))
+  expect(sections).toEqual(['job-logo', 'job-order', 'job-floor'])
+  const parts = await page.getByTestId('answer-card').locator('[data-testid^="answer-"]').evaluateAll(all => all.map(el => el.getAttribute('data-testid')))
+  const order = ['answer-rate', 'answer-time', 'answer-people'].map(id => parts.indexOf(id))
+  expect(order.every(i => i >= 0)).toBe(true)
+  expect([...order].sort((x, y) => x - y)).toEqual(order)
+})
+
+test('a due date says whether the order fits and what would finish it', async ({ page }) => {
+  await firstVisit(page)
+  await page.getByTestId('start-own').click()
+  const form = page.getByTestId('job-form')
+  await form.getByLabel('Stitch count per logo').fill('2000')
+  await form.getByLabel('Colors').fill('3')
+  await form.getByLabel('Order quantity (pieces)').fill('1000')
+  await form.getByLabel('Machine', { exact: true }).selectOption('machine-1')
+  const due = new Date()
+  due.setDate(due.getDate() + 14)
+  const iso = `${due.getFullYear()}-${String(due.getMonth() + 1).padStart(2, '0')}-${String(due.getDate()).padStart(2, '0')}`
+  await form.getByLabel('Due date (optional)').fill(iso)
+  // The guide's due-date example: 92 machine hours left against the 166.67 the order takes
+  await expect(page.getByTestId('answer-due')).toContainText('The order is 74.67 h short')
+  await expect(page.getByTestId('answer-people')).toContainText(`To finish by ${iso}: 2 heads of this kind and 1 person`)
 })
 
 test('the heads table goes as far as the person picks', async ({ page }) => {

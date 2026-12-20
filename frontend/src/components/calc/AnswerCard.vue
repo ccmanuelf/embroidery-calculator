@@ -16,6 +16,8 @@ const props = withDefaults(defineProps<{
   unit: string
   /** The line under the number, e.g. "0.63 of an 8 h shift". */
   second?: string
+  /** What the slim bar shows after the number while the card is scrolled away; the second line when not given. */
+  slimSecond?: string
   /** What to enter to get an answer; shown when value is null. */
   empty: string
   /** The answer is a minimum: some input is not counted yet. */
@@ -23,7 +25,7 @@ const props = withDefaults(defineProps<{
   /** The heading while the answer is a minimum, e.g. "At least this many hours". */
   atLeastLabel?: string
   tone?: 'normal' | 'warning'
-}>(), { second: '', atLeast: false, atLeastLabel: '', tone: 'normal' })
+}>(), { second: '', slimSecond: '', atLeast: false, atLeastLabel: '', tone: 'normal' })
 
 const { t } = useI18n()
 const card = ref<HTMLElement | null>(null)
@@ -118,7 +120,7 @@ function backToCard() {
       <span v-if="atLeast">{{ t('calc.atLeast') }}</span>
       <span class="slim-big num">{{ value }}</span>
       <span>{{ unit }}</span>
-      <span v-if="second" class="slim-second">{{ second }}</span>
+      <span v-if="slimSecond || second" class="slim-second" data-testid="slim-second">{{ slimSecond || second }}</span>
     </button>
   </div>
 </template>

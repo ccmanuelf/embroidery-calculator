@@ -133,7 +133,7 @@ test('the language switch changes the text and survives a reload', async ({ page
   await expect(page.getByRole('tab', { name: 'Calcular' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Guardar resultado' })).toBeVisible()
   await expect(page.getByTestId('job-form').getByLabel('Puntadas por logo')).toBeVisible()
-  await expect(page.getByTestId('answer-card')).toContainText('Piezas por semana')
+  await expect(page.getByTestId('answer-card')).toContainText('Piezas por hora, por cabeza')
   await expect(page).toHaveTitle('Calculadora de bordado')
 
   await page.reload()

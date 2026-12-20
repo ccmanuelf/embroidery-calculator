@@ -1,6 +1,8 @@
 """The math behind every number: each formula, worked from the numbers as they are shown, lands on the number the
 calculation produced, at the decimals it is shown with (visual standard rule 16)."""
 
+from datetime import date, timedelta
+
 import pytest
 
 from app import calc, mathview
@@ -11,6 +13,10 @@ EXAMPLE = {"stitches": 10000, "colors": 5, "trims": 6, "logos": 1, "pieces_per_h
 PER_COLOR = [{"stitches": 4000, "thread_item_id": "thread-1"}, {"stitches": 3000, "thread_item_id": "thread-2"},
              {"stitches": 2000, "thread_item_id": "thread-3"}, {"stitches": 600, "thread_item_id": "thread-4"},
              {"stitches": 400, "thread_item_id": "thread-5"}]
+
+def SOON(days):  # noqa: N802  a due date that many days after the day the tests run
+    return (date.today() + timedelta(days=days)).isoformat()
+
 
 CASES = {
     "worked example": ({}, {}),
@@ -30,6 +36,11 @@ CASES = {
     "big order": ({"stitches": 41103, "quantity": 250000}, {}),
     "small order": ({"stitches": 1, "colors": 1, "quantity": 1}, {}),
     "heads compared to 24": ({"compare_heads": 24}, {}),
+    "due date that fits": ({"due_date": SOON(60)}, {}),
+    "due date short": ({"due_date": SOON(3), "quantity": 25000}, {}),
+    "operator model off, due date": ({"due_date": SOON(5), "quantity": 9000}, {"operator_model_on": False}),
+    "single head, six per operator, 10 h shift": ({"machine_id": "machine-1", "heads_per_operator": 6, "stitches": 2000,
+                                                  "colors": 3, "due_date": SOON(10)}, {"shift_hours": 10}),
 }
 
 

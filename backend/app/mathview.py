@@ -306,6 +306,21 @@ N = {
     "op_pieces_week": ("Pieces per operator per week", "Piezas por operador por semana"),
     "op_hours_order": ("Operator hours per order", "Horas de operador por orden"),
     "row_operators": ("Operators in the row", "Operadores de la fila"),
+    "head_wait": ("Head waiting per piece (min)", "Espera de la cabeza por pieza (min)"),
+    "head_pieces_hour": ("Pieces per hour, per head", "Piezas por hora, por cabeza"),
+    "shift_h": ("Shift length (h)", "Duración del turno (h)"),
+    "head_pieces_shift": ("Pieces per shift, per head", "Piezas por turno, por cabeza"),
+    "op_pieces_shift": ("Pieces per shift, per operator", "Piezas por turno, por operador"),
+    "job_pieces_shift": ("Pieces per shift, whole job", "Piezas por turno, todo el trabajo"),
+    "shifts_order": ("Shifts for the order", "Turnos para la orden"),
+    "days_left": ("Days to the due date", "Días a la fecha de entrega"),
+    "days_week": ("Days per week", "Días por semana"),
+    "hours_available": ("Machine hours to the due date", "Horas de máquina a la fecha de entrega"),
+    "hours_spare": ("Hours to spare (short when below 0)", "Horas de sobra (faltan si es menor que 0)"),
+    "heads_due_exact": ("Heads to finish by the due date, exact", "Cabezas para terminar a la fecha, exacto"),
+    "heads_due": ("Heads to finish by the due date", "Cabezas para terminar a la fecha"),
+    "operators_due": ("Operators for those heads", "Operadores para esas cabezas"),
+    "people_due": ("People to finish by the due date", "Personas para terminar a la fecha"),
     "cone_price": ("Cone price", "Precio del cono"),
     "cones_piece": ("Cones per piece", "Conos por pieza"),
     "cost_piece": ("Thread cost per piece", "Costo de hilo por pieza"),
@@ -322,6 +337,8 @@ STEPS = {
     "capacity": ("Capacity", "Capacidad"),
     "operators": ("People", "Personas"),
     "heads": ("Heads compared", "Cabezas comparadas"),
+    "rate": ("Rate per head, per operator and for the whole job", "Ritmo por cabeza, por operador y del trabajo"),
+    "due": ("The due date", "La fecha de entrega"),
     "cost": ("Thread cost", "Costo de hilo"),
 }
 
@@ -331,6 +348,8 @@ UNITS = {
     "rolls": ("rolls", "rollos"), "s": ("s", "s"), "min": ("min", "min"), "h": ("h", "h"),
     "pieces": ("pieces", "piezas"), "weeks": ("weeks", "semanas"), "stitches": ("stitches", "puntadas"), "": ("", ""),
     "pieces_h": ("pieces per hour", "piezas por hora"), "pieces_wk": ("pieces per week", "piezas por semana"),
+    "pieces_sh": ("pieces per shift", "piezas por turno"), "shifts": ("shifts", "turnos"), "days": ("days", "días"),
+    "heads": ("heads", "cabezas"), "head": ("head", "cabeza"),
     "cuts": ("cut pieces", "cortes"),
     "operators": ("operators", "operadores"), "people": ("people", "personas"),
     "operator": ("operator", "operador"), "person": ("person", "persona"),
@@ -595,8 +614,13 @@ def build(view: dict, lang: str, units: str) -> Builder:
         op_hour = b.f("op_pieces_hour", mul(div(C("min_per_hour", 60), head_pace.result), per_operator), 4, "pieces_h",
                       op["pieces_per_operator_hour"])
         op_week = b.f("op_pieces_week", mul(op_hour.result, hours_week), 1, "pieces_wk", op["pieces_per_operator_week"])
-        op_order = b.f("op_hours_order", mul(order_h.result, operators.result), 4, "h", op["operator_hours_per_order"])
-        b.step("operators", [operators, people, op_hour, op_week, op_order], people)
+        # Heads over heads per operator as a group, not the operators shown above: their four decimals would carry
+        # into the product (1 head at 6 heads per operator shows as 0.1667 operators).
+        op_order = b.f("op_hours_order", mul(order_h.result, div(heads, per_operator)), 4, "h",
+                       op["operator_hours_per_order"])
+        wait = b.f("head_wait", sub(head_pace.result, head_machine.result), 8, "min",
+                   op.get("head_wait_min", op["head_min_per_piece"] - op["head_min_machine"]))
+        b.step("operators", [operators, people, op_hour, op_week, op_order, wait], people)
 
     # 6. Heads compared: every row is the same formula with its own number of heads; the last row is written out
     rows = out.get("head_comparison", [])
@@ -615,6 +639,48 @@ def build(view: dict, lang: str, units: str) -> Builder:
             row_fs.append(b.f("row_operators", div(row_heads, per_operator), 4,
                               "operator" if last["operators"] == 1 else "operators", last["operators"]))
         b.step("heads", row_fs, row_week)
+
+    # 6b. Rate per hour and per shift: per head, per operator, then the whole job (owner, Dec 20). One head makes a
+    # piece every head minutes; the whole job is the machine's pieces per hour above.
+    rt = out["rate"]
+    shift = b.q("shift_h", values.get("shift_hours", rt["shift_hours"]), src="setting:shift_hours")
+    head_min_r = head_pace.result if op else None
+    if op:
+        head_hour = b.f("head_pieces_hour", div(C("min_per_hour", 60), head_min_r), 4, "pieces_h", rt["per_head_hour"])
+    else:
+        head_hour = b.f("head_pieces_hour", div(C("min_per_hour", 60), div(mul(cycle.result, logos), per_hoop)), 4,
+                        "pieces_h", rt["per_head_hour"])
+    rate_fs = [head_hour, b.f("head_pieces_shift", mul(head_hour.result, shift), 1, "pieces_sh", rt["per_head_shift"])]
+    if op:
+        rate_fs.append(b.f("op_pieces_shift", mul(op_hour.result, shift), 1, "pieces_sh", rt["per_operator_shift"]))
+    job_shift = b.f("job_pieces_shift", mul(per_hour.result, shift), 1, "pieces_sh", rt["per_job_shift"])
+    shifts = b.f("shifts_order", div(order_h.result, shift), 2, "shifts", rt["shifts_for_order"])
+    rate_fs += [job_shift, shifts]
+    b.step("rate", rate_fs, head_hour)
+
+    # 6c. The due date: whether the order fits the machine hours left, and the heads (and people) that would make it
+    due = out.get("due")
+    if due:
+        days = b.q("days_left", due["days_left"], 0, src="input:due_date")
+        # The hours to the due date in one formula, so no rounded week count carries into them.
+        available = b.f("hours_available", div(mul(days, hours_week), C("days_week", 7)), 4, "h",
+                        due["hours_available"])
+        spare = b.f("hours_spare", sub(available.result, order_h.result), 2, "h", due["hours_spare"])
+        head_min_due = head_pace.result if op else div(mul(cycle.result, logos), per_hoop)
+        heads_exact = b.f("heads_due_exact", div(mul(head_min_due, qty), mul(available.result, C("min_per_hour", 60))),
+                          2, "heads", due["heads_needed_exact"])
+        heads_due = b.f("heads_due", round_up(heads_exact.result), 0, "head" if due["heads_needed"] == 1 else "heads",
+                        due["heads_needed"])
+        due_fs = [available, spare, heads_exact, heads_due]
+        result = heads_due
+        if op:
+            ops_due = b.f("operators_due", div(heads_due.result, per_operator), 4,
+                          "operator" if due["operators_needed_exact"] == 1 else "operators", due["operators_needed_exact"])
+            people_due = b.f("people_due", round_up(ops_due.result), 0,
+                             "person" if due["people_needed"] == 1 else "people", due["people_needed"])
+            due_fs += [ops_due, people_due]
+            result = people_due
+        b.step("due", due_fs, result)
 
     # 7. Thread cost, only where the view carries costs (PowerUser and Admin)
     if view.get("shows_costs") and "cost" in out:

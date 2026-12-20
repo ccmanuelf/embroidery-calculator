@@ -37,6 +37,7 @@ SETTINGS = {
         "cone_change_s": "Cone change time",
         "plan_year": "Plan year",
         "machine_hours_per_week": "Machine hours per week",
+        "shift_hours": "Shift length",
         "operator_model_on": "Operator model",
         "handling_min_per_piece": "Handling per piece",
         "heads_per_operator": "Heads per operator",
@@ -78,6 +79,7 @@ SETTINGS = {
         "cone_change_s": "Tiempo de cambio de cono",
         "plan_year": "Año del plan",
         "machine_hours_per_week": "Horas de máquina por semana",
+        "shift_hours": "Duración del turno",
         "operator_model_on": "Modelo de operador",
         "handling_min_per_piece": "Manejo por pieza",
         "heads_per_operator": "Cabezas por operador",
@@ -138,6 +140,13 @@ WORDS = {
         "operators_on_machine": "Operators on this machine", "people_needed": "People needed",
         "people": "people", "operator_minutes": "Operator minutes",
         "pieces_per_operator_hour": "Pieces per operator hour", "pieces_per_operator_week": "Pieces per operator per week",
+        "rate_head_hour": "Pieces per hour, per head", "rate_head_shift": "Pieces per shift, per head",
+        "rate_operator_shift": "Pieces per shift, per operator", "rate_job_shift": "Pieces per shift, whole job",
+        "shift_length": "Shift length", "shifts_for_order": "Shifts for the order",
+        "head_wait": "Head waiting per piece", "shifts": "shifts",
+        "due_date": "Due date", "hours_available": "Machine hours to the due date",
+        "hours_spare": "Hours to spare (short when below 0)", "heads_due": "Heads to finish by the due date",
+        "people_due": "People to finish by the due date", "person": "person",
     },
     "es": {
         "title": "Calculadora de bordado: resultado guardado",
@@ -181,6 +190,13 @@ WORDS = {
         "people": "personas", "operator_minutes": "Minutos de operador",
         "pieces_per_operator_hour": "Piezas por hora de operador",
         "pieces_per_operator_week": "Piezas por operador por semana",
+        "rate_head_hour": "Piezas por hora, por cabeza", "rate_head_shift": "Piezas por turno, por cabeza",
+        "rate_operator_shift": "Piezas por turno, por operador", "rate_job_shift": "Piezas por turno, todo el trabajo",
+        "shift_length": "Duración del turno", "shifts_for_order": "Turnos para la orden",
+        "head_wait": "Espera de la cabeza por pieza", "shifts": "turnos",
+        "due_date": "Fecha de entrega", "hours_available": "Horas de máquina a la fecha de entrega",
+        "hours_spare": "Horas de sobra (faltan si es menor que 0)", "heads_due": "Cabezas para terminar a la fecha",
+        "people_due": "Personas para terminar a la fecha", "person": "persona",
     },
 }
 
@@ -291,16 +307,16 @@ REPORT = {
 # standing alone with its question, conditions, answer, chart and math, then the full tables.
 SECTIONS = {
     "en": {
-        "report": "Report", "inputs_sheet": "Inputs", "inputs_lead": "Every formula in the section sheets starts from these named cells. Change a value in column D and every section recalculates.", "condition": "Condition", "marks": "Marks", "go_to_sheet": "Go to", "section_n": "Section {n}: {sheet}", "standalone_xlsx": "Each section has its own sheet: the question, the conditions, the answer, a chart and its math as live formulas. The full tables follow.", "answers": "What this report answers", "section_of": "Section {n} of {total}",
+        "report": "Report", "inputs_sheet": "Inputs", "inputs_lead": "Every formula on the Math sheet starts from these named cells. Change a value in column D and every section recalculates.", "condition": "Condition", "marks": "Marks", "go_to_sheet": "Go to", "section_n": "Section {n}: {sheet}", "standalone_xlsx": "Each section has its own sheet: the question, the conditions, the answer and a chart. The Math sheet holds every formula, live; the full tables follow.", "answers": "What this report answers", "section_of": "Section {n} of {total}",
         "go_to": "Section {n}, page {page}", "conditions": "Conditions", "answer": "Answer",
         "math": "The math behind it",
         "math_short": "Work the innermost parentheses first; each formula uses the shown numbers of the one before.",
         "appendix": "Appendix: full tables",
         "appendix_lead": "Every row of the saved result, the heads compared, the settings this run used and the "
                          "warnings, in full.",
-        "standalone": "Each section stands on its own: the question it answers, the conditions it used, the answer, a "
-                      "chart and the math behind it, so any one can be printed or sent by itself. The full tables are "
-                      "at the end.",
+        "standalone": "Each section stands on its own: the question it answers, the conditions it used, the answer "
+                      "and a chart, so any one can be printed or sent by itself. The math behind every number and the "
+                      "full tables are at the end.",
         "meta": "Run by {by} on {at} · settings version {version} · {units}",
         "meta_solo": "Run on this computer on {at} · settings version {version} · {units}",
         "units_us": "yards and inches", "units_metric": "metric",
@@ -368,9 +384,58 @@ SECTIONS = {
                                       "hooped on spare frames while the heads sew.",
         "chart_cycle_caption_hooped": "Sewing runs at {speed} stitches a minute. Stops are the color changes, trims "
                                       "and any events counted in the settings; hooping is in the operator's handling.",
+        # The embroidery floor's own order (owner, Dec 20): rate, then time, then people, then the logo and order.
+        "rate": "Rate", "time": "Time to finish", "people": "People and heads", "logo": "Logo and order",
+        "q_rate": "How many pieces of this design do a head, an operator and the whole job make in an hour and in a "
+                  "shift?",
+        "q_time": "How long does the {quantity}-piece order take on {machine}?",
+        "q_time_due": "How long does the {quantity}-piece order take on {machine}, and does it fit before {due}?",
+        "q_people": "How many people does {machine} need for this job, and which side sets the pace?",
+        "q_people_due": "How many people does {machine} need for this job, which side sets the pace, and what would "
+                        "finish it by {due}?",
+        "q_logo": "What does this logo take on the machine: how long is one cycle, and how much of it is sewing and "
+                  "how much is stops?",
+        "rate_label": "Pieces per hour, per head", "unit_hour": "pieces an hour",
+        "rate_head": "Per head: {hour} an hour · {shift} a shift of {shift_h} h",
+        "rate_operator": "Per operator, {per} {head_word}: {hour} an hour · {shift} a shift",
+        "rate_job": "Whole job, {machine} with {heads} {head_word}: {hour} an hour · {shift} a shift",
+        "chart_rate": "Pieces a shift: per head, per operator, whole job",
+        "chart_rate_caption": "One shift of {shift_h} h: one head, one operator's heads together, then every head of "
+                              "{machine}.",
+        "level_head": "Per head", "level_operator": "Per operator", "level_job": "Whole job",
+        "rate_axis": "Pieces a shift",
+        "time_label": "Machine hours for the order", "unit_hours": "machine hours",
+        "time_shifts": "{shifts} shifts of {shift_h} h · {weeks} weeks at {hours_week} h a week",
+        "due_fits": "Due {due}: {days} days left, {available} machine hours. The order fits, with {spare} h to spare.",
+        "due_short": "Due {due}: {days} days left, {available} machine hours. The order is {short} h short.",
+        "c_due": "Due date", "c_shift": "Shift length", "c_handling": "Handling per piece",
+        "chart_due": "The order against the time to the due date",
+        "chart_due_caption": "Machine hours from today to the due date, at the machine hours a week above.",
+        "order_hours": "Order", "to_spare": "To spare", "short": "Short",
+        "people_label": "People needed", "unit_people": "people", "unit_person": "person",
+        "heads_label": "Heads on the machine", "unit_heads": "heads",
+        "people_ops": "{operators} operators for {heads} {head_word}, {per} {per_word} each",
+        "wait_line": "Each head waits {wait} min a piece for its operator, after it sews",
+        "wait_none": "Heads don't wait: the machine sets the pace, so the operator has time to spare",
+        "shared_line": "One operator tends {per} heads: the {heads} here and {rest} on other machines, so this "
+                       "machine gets {operators} of an operator, and each piece waits for the operator's round",
+        "due_people": "To finish by {due}: {heads} {head_word} of this kind and {people} {people_word}",
+        "due_heads": "To finish by {due}: {heads} {head_word} of this kind",
+        "model_off": "The operator model is off: the machine alone sets the pace",
+        "cover_rate": "{shift} a shift per head · whole job {job} an hour, {job_shift} a shift",
+        "cover_rate_op": "{shift} a shift per head · per operator {op} an hour · whole job {job} an hour, {job_shift} a shift",
+        "cover_time": "{shifts} shifts of {shift_h} h · {weeks} weeks",
+        "cover_time_fits": "{shifts} shifts · fits by {due}, {spare} h to spare",
+        "cover_time_short": "{shifts} shifts · {short} h short of {due}",
+        "cover_people": "{operators} operators for {heads} {head_word} · limited by {limit}",
+        "cover_people_off": "operator model off · {heads} {head_word}",
+        "people_unit": "people needed", "person_unit": "person needed", "heads_unit": "heads",
+        "math_all": "The math behind every number",
+        "math_all_lead": "Every result of this run, in the order the calculation works it out. Work the innermost "
+                         "parentheses first; each formula uses the shown numbers of the one before.",
     },
     "es": {
-        "report": "Reporte", "inputs_sheet": "Entradas", "inputs_lead": "Cada fórmula de las hojas de sección parte de estas celdas con nombre. Cambie un valor de la columna D y todas las secciones se recalculan.", "condition": "Condición", "marks": "Marcas", "go_to_sheet": "Ir a", "section_n": "Sección {n}: {sheet}", "standalone_xlsx": "Cada sección tiene su propia hoja: la pregunta, las condiciones, la respuesta, una gráfica y su cálculo con fórmulas vivas. Siguen las tablas completas.", "answers": "Lo que responde este reporte", "section_of": "Sección {n} de {total}",
+        "report": "Reporte", "inputs_sheet": "Entradas", "inputs_lead": "Cada fórmula de la hoja Cálculo parte de estas celdas con nombre. Cambie un valor de la columna D y todas las secciones se recalculan.", "condition": "Condición", "marks": "Marcas", "go_to_sheet": "Ir a", "section_n": "Sección {n}: {sheet}", "standalone_xlsx": "Cada sección tiene su propia hoja: la pregunta, las condiciones, la respuesta y una gráfica. La hoja Cálculo tiene cada fórmula, viva; siguen las tablas completas.", "answers": "Lo que responde este reporte", "section_of": "Sección {n} de {total}",
         "go_to": "Sección {n}, página {page}", "conditions": "Condiciones", "answer": "Respuesta",
         "math": "El cálculo detrás",
         "math_short": "Resuelva primero los paréntesis de adentro; cada fórmula usa los números mostrados de la anterior.",
@@ -378,8 +443,8 @@ SECTIONS = {
         "appendix_lead": "Cada fila del resultado guardado, las cabezas comparadas, la configuración que usó esta "
                          "corrida y las advertencias, completas.",
         "standalone": "Cada sección se sostiene sola: la pregunta que responde, las condiciones que usó, la "
-                      "respuesta, una gráfica y el cálculo detrás, así que cualquiera puede imprimirse o enviarse por "
-                      "separado. Las tablas completas van al final.",
+                      "respuesta y una gráfica, así que cualquiera puede imprimirse o enviarse por separado. El "
+                      "cálculo detrás de cada número y las tablas completas van al final.",
         "meta": "Corrido por {by} el {at} · versión de configuración {version} · {units}",
         "meta_solo": "Corrido en esta computadora el {at} · versión de configuración {version} · {units}",
         "units_us": "yardas y pulgadas", "units_metric": "métrico",
@@ -453,5 +518,54 @@ SECTIONS = {
         "chart_cycle_caption_hooped": "La costura corre a {speed} puntadas por minuto. Los paros son los cambios de "
                                       "color, los cortes y los eventos que cuenta la configuración; el embastado va en "
                                       "el manejo del operador.",
+        "rate": "Ritmo", "time": "Tiempo para terminar", "people": "Personas y cabezas", "logo": "Logo y orden",
+        "q_rate": "¿Cuántas piezas de este diseño hacen una cabeza, un operador y todo el trabajo en una hora y en un "
+                  "turno?",
+        "q_time": "¿Cuánto tarda la orden de {quantity} piezas en {machine}?",
+        "q_time_due": "¿Cuánto tarda la orden de {quantity} piezas en {machine}, y alcanza antes del {due}?",
+        "q_people": "¿Cuántas personas necesita {machine} para este trabajo, y qué lado marca el ritmo?",
+        "q_people_due": "¿Cuántas personas necesita {machine} para este trabajo, qué lado marca el ritmo, y qué haría "
+                        "falta para terminarlo al {due}?",
+        "q_logo": "¿Qué toma este logo en la máquina: cuánto dura un ciclo, y cuánto es costura y cuánto son paros?",
+        "rate_label": "Piezas por hora, por cabeza", "unit_hour": "piezas por hora",
+        "rate_head": "Por cabeza: {hour} por hora · {shift} por turno de {shift_h} h",
+        "rate_operator": "Por operador, {per} {head_word}: {hour} por hora · {shift} por turno",
+        "rate_job": "Todo el trabajo, {machine} con {heads} {head_word}: {hour} por hora · {shift} por turno",
+        "chart_rate": "Piezas por turno: por cabeza, por operador, todo el trabajo",
+        "chart_rate_caption": "Un turno de {shift_h} h: una cabeza, las cabezas de un operador juntas, y luego todas "
+                              "las cabezas de {machine}.",
+        "level_head": "Por cabeza", "level_operator": "Por operador", "level_job": "Todo el trabajo",
+        "rate_axis": "Piezas por turno",
+        "time_label": "Horas de máquina para la orden", "unit_hours": "horas de máquina",
+        "time_shifts": "{shifts} turnos de {shift_h} h · {weeks} semanas a {hours_week} h por semana",
+        "due_fits": "Entrega {due}: quedan {days} días, {available} horas de máquina. La orden alcanza, con {spare} h "
+                    "de sobra.",
+        "due_short": "Entrega {due}: quedan {days} días, {available} horas de máquina. A la orden le faltan {short} h.",
+        "c_due": "Fecha de entrega", "c_shift": "Duración del turno", "c_handling": "Manejo por pieza",
+        "chart_due": "La orden contra el tiempo a la fecha de entrega",
+        "chart_due_caption": "Horas de máquina de hoy a la fecha de entrega, a las horas de máquina por semana de "
+                             "arriba.",
+        "order_hours": "Orden", "to_spare": "De sobra", "short": "Faltan",
+        "people_label": "Personas necesarias", "unit_people": "personas", "unit_person": "persona",
+        "heads_label": "Cabezas en la máquina", "unit_heads": "cabezas",
+        "people_ops": "{operators} operadores para {heads} {head_word}, {per} {per_word} cada uno",
+        "wait_line": "Cada cabeza espera {wait} min por pieza a su operador, después de bordar",
+        "wait_none": "Las cabezas no esperan: la máquina marca el ritmo, así que al operador le sobra tiempo",
+        "shared_line": "Un operador atiende {per} cabezas: las {heads} de aquí y {rest} en otras máquinas, así que a "
+                       "esta máquina le toca {operators} de un operador, y cada pieza espera la vuelta del operador",
+        "due_people": "Para terminar al {due}: {heads} {head_word} de este tipo y {people} {people_word}",
+        "due_heads": "Para terminar al {due}: {heads} {head_word} de este tipo",
+        "model_off": "El modelo de operador está apagado: solo la máquina marca el ritmo",
+        "cover_rate": "{shift} por turno por cabeza · todo el trabajo {job} por hora, {job_shift} por turno",
+        "cover_rate_op": "{shift} por turno por cabeza · por operador {op} por hora · todo el trabajo {job} por hora, {job_shift} por turno",
+        "cover_time": "{shifts} turnos de {shift_h} h · {weeks} semanas",
+        "cover_time_fits": "{shifts} turnos · alcanza al {due}, con {spare} h de sobra",
+        "cover_time_short": "{shifts} turnos · faltan {short} h para el {due}",
+        "cover_people": "{operators} operadores para {heads} {head_word} · limitado por {limit}",
+        "cover_people_off": "modelo de operador apagado · {heads} {head_word}",
+        "people_unit": "personas necesarias", "person_unit": "persona necesaria", "heads_unit": "cabezas",
+        "math_all": "El cálculo detrás de cada número",
+        "math_all_lead": "Cada resultado de esta corrida, en el orden en que el cálculo lo resuelve. Resuelva primero "
+                         "los paréntesis de adentro; cada fórmula usa los números mostrados de la anterior.",
     },
 }

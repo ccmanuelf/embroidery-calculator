@@ -4,6 +4,7 @@ frontend/src/guide/{en,es}.md hold ```example blocks of "Label: value" inputs an
 expectations. Labels are the page's own words (frontend/src/locales), items and columns the result table's.
 """
 import json
+from datetime import date, timedelta
 import re
 from pathlib import Path
 
@@ -17,7 +18,10 @@ INPUT_LABELS = {
     "stitches": "stitches", "colors": "colors", "trims": "trims", "logos": "logos",
     "piecesPerHoop": "pieces_per_hoop", "quantity": "quantity", "layers": "layers",
     "hoop": "hoop_id", "machine": "machine_id", "bobbin": "bobbin_id", "threadItem": "thread_item_id",
+    "dueDate": "due_date", "headsPerOperator": "heads_per_operator",
 }
+# A due date in a worked example is written as days from today ("in 14 days"), since a fixed date would pass.
+DAYS_FROM_TODAY = re.compile(r"^(?:in|en) (\d+) (?:days|días)$")
 LIST_FOR = {"hoop_id": "hoops", "machine_id": "machines", "bobbin_id": "bobbins", "thread_item_id": "thread_items"}
 
 
@@ -37,7 +41,7 @@ def examples(lang: str) -> list[dict]:
 
 @pytest.mark.parametrize("lang", ["en", "es"])
 def test_the_guide_has_worked_examples(lang):
-    assert len(examples(lang)) == 2
+    assert len(examples(lang)) == 3
     assert len(examples("en")) == len(examples("es"))
 
 
@@ -58,6 +62,10 @@ def test_every_worked_example_matches_the_calculator(app, lang):
                 rows = [r for r in lists[LIST_FOR[field]] if r["name"] == value]
                 assert rows, f"{lang}: no {LIST_FOR[field]} row named '{value}'"
                 inputs[field] = rows[0]["id"]
+            elif field == "due_date":
+                days = DAYS_FROM_TODAY.match(value)
+                assert days, f"{lang}: a due date is written as 'in N days' ('en N días'), not '{value}'"
+                inputs[field] = (date.today() + timedelta(days=int(days.group(1)))).isoformat()
             else:
                 inputs[field] = value
         run = client.post("/api/calculate", json={"inputs": inputs})

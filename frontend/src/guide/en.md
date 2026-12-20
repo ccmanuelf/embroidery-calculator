@@ -6,11 +6,13 @@ The methods follow published embroidery practice and were checked against publis
 
 ## Start from the sample order
 
-A first visit opens a sample order, based on a published textile study of embroidery on a 21-head machine, with the step-by-step guide on. The note under the answer says where the sample comes from. Change any value, or press Start my own order, and the order is yours: the note then says that the system adapts to your own requirements and shop conditions. Load the sample order brings it back, and Undo follows every clear for five seconds.
+A first visit opens a sample order, based on a published textile study of embroidery on a 21-head machine, with the step-by-step guide on. The note at the top of the answer says where the sample comes from. Change any value, or press Start my own order, and the order is yours: a note at the foot of the answer then says that the system adapts to your own requirements and shop conditions, under the numbers that may not match your shop yet. Load the sample order brings it back, and Undo follows every clear for five seconds.
 
 The guide line above the fields names the next field to fill. Turn it off with the Step-by-step guide switch; the page keeps your choice on this computer.
 
 ## Enter a job
+
+The fields follow the order a job reaches the floor. The logo comes first, from the design file: stitches, colors, trims, logos per piece and the thread. Then the order: how many pieces and, if there is one, the due date. Then the floor: the machine (its speed shows beside it, from the machine list), the heads one operator tends, and how the piece is hooped and backed.
 
 Only three fields are needed: the stitch count of one logo, the colors and the order quantity. Every other field is optional. Leave it empty and the calculation uses its default: no trims, one logo per piece, one piece per hoop, one backing layer, and the first hoop, thread item, machine and bobbin on the lists. The result lists every field that took a default under Filled with defaults, with the value it took, so a default is never mistaken for a typed value.
 
@@ -20,7 +22,13 @@ To count cones per color, add one row per color with its stitches and thread ite
 
 ## Read the answer
 
-The answer leads with pieces per week: how many pieces the picked machine embroiders in one week of machine hours. Under it, the order's weeks and machine hours are the working detail, and the bar fills with the share of one week the order takes. With the operator model on, a line under it gives the people the machine needs and what limits the pace (Operators and people, below). Capacity is stated in pieces; each reduction is one named setting, applied once, never a stack of percentages.
+The answer reads the way a supervisor plans a job: the rate, then the time, then the people.
+
+The rate leads: pieces an hour for one head, the big number, then a shift. The table under it gives the same two for one operator's heads together and for the whole job, every head of the machine. A shift is 8 hours unless a PowerUser changes Shift length.
+
+Time to finish gives the order's machine hours, its shifts and its weeks; the bar fills with the share of one week the order takes. With a due date, a line says whether the order fits, with the hours to spare or short (Due date, below).
+
+People and heads gives the people the machine needs, whole people, beside its heads, then what limits the pace and how long a head waits for its operator (Operators and people, below). Capacity is stated in pieces; each reduction is one named setting, applied once, never a stack of percentages.
 
 Materials to buy sits beside the answer: cones of needle thread, bobbins, and backing and topping as sheets or rolls. Each shows the whole number to buy first and the exact figure under it. PowerUser and Admin also see the thread cost.
 
@@ -66,7 +74,37 @@ Machine: Machine 1
 => Cycle (Machine 1, 1 head), Per piece: 2.733 min
 => Head minutes per piece (limited by the operator), Per piece: 10.000 min
 => Machine minutes, Per order: 10,000.0 min
+=> Pieces per shift, per head, Per piece: 48.0 pieces
+=> Pieces per shift, per operator, Per piece: 192.0 pieces
+=> Head waiting per piece, Per piece: 4.77 min
 => Pieces per operator per week, Per piece: 1,104.0 pieces
+```
+
+Here the head sews for 5.23 minutes, handling included, then waits 4.77 for its operator. With fewer heads on the machine than one operator tends, the operator is taken to tend the rest on other machines: one head at 4 heads per operator gets a quarter of an operator, and the result still shows one whole person.
+
+## Time your own handling
+
+The 2.5 minutes of handling are an estimate; your floor has its own number. Time it on a normal job, with the operators who usually run it. Start the watch when the operator picks up a garment and stop it when that garment is folded and off the machine: hooping, loading, unloading, trimming, checking and folding all count. Sewing time does not, and neither do breaks or waiting for work. Time enough pieces, across operators and shifts, that the average stops moving; drop a piece that went wrong and average the rest. Time each kind of garment on its own, since a cap handles differently from a shirt, and set the average under Settings and lists.
+
+## Choose heads per operator
+
+Start from how many heads one person tends on your floor today. Then read the answer. If each head waits for its operator, the operator sets the pace: fewer heads per operator cut the wait and raise each head's output, at the cost of more people. If heads do not wait, the machine sets the pace and the operator has time to spare: more heads per operator use that time. The operator's own output per shift stays the same while the operator is the limit, so the choice is people against heads.
+
+## Due date
+
+Type a due date and the app counts the days from today to it. At the machine hours per week capacity already uses, those days give the machine hours left: days ÷ 7 × hours per week. The order fits when its machine hours are no more than those; the answer gives the hours to spare, or how many are short. It also gives the heads of this machine's kind that would finish by then, head minutes per piece × quantity ÷ (hours left × 60), rounded up, and the people they need at your heads per operator. Those heads may sit on more than one machine.
+
+The small logo again, due in 14 days: 92 machine hours against the 166.67 it takes.
+
+```example
+Order quantity (pieces): 1000
+Stitch count per logo: 2000
+Colors: 3
+Machine: Machine 1
+Due date (optional): in 14 days
+=> Hours to spare (short when below 0), Per order: -74.67 h
+=> Heads to finish by the due date, Per order: 2 heads
+=> People to finish by the due date, Per order: 1 person
 ```
 
 ## Every value you can change
@@ -79,7 +117,7 @@ The machine time settings are the seconds for a color change, a trim and a hoop 
 
 The operator settings are the operator model, on or off; the handling time per piece; the heads one operator tends, the default for Heads per operator; and where a single head is hooped, on the machine or on spare frames. A multi-head machine is taken as hooped on spare frames while it sews, so it stops only for the hoop change. Another shop sets its own handling time and heads per operator here.
 
-Capacity uses machine hours per week. Left empty, it is the legal weekly maximum for the plan year; a PowerUser can set a lower number, such as 40. The plan year is a setting too.
+Capacity uses machine hours per week. Left empty, it is the legal weekly maximum for the plan year; a PowerUser can set a lower number, such as 40. The plan year is a setting too, and so is the shift length the rate per shift and the shifts for the order use; capacity stays per week.
 
 PowerUser and Admin can also change any setting for one run, under Settings for this run only. The saved settings stay as they are, and the result says which settings that run changed.
 
@@ -97,7 +135,7 @@ A result keeps the settings and lists it was run with. Changing a setting later 
 
 ## Exports and the hand-off file
 
-Each saved result exports as PDF, XLSX or CSV, in English or Spanish, in the units the page shows. The PDF is a report. Its cover gives the four answers in one line each, Capacity, Cycle time, Materials and Cost, each linking to its section. Each section stands on its own, so it can be printed or sent by itself: the question it answers, the conditions it used (with the defaults and estimates marked), the answer, a chart and the math behind it. The full tables come last. The XLSX has the same sections, one sheet each, with live formulas on named cells; the Inputs sheet holds the values they start from, so changing one there recalculates every section, its sentences and its chart included. Cost rows appear only for PowerUser and Admin.
+Each saved result exports as PDF, XLSX or CSV, in English or Spanish, in the units the page shows. The PDF is a report, in the same order as the screen. Its cover gives one line for each answer, Rate, Time to finish, People and heads, Logo and order, Materials and Cost, each linking to its section. Each section stands on its own, so it can be printed or sent by itself: the question it answers, the conditions it used (with the defaults and estimates marked), the answer and a chart. The math behind every number follows the sections, and the full tables come last. The XLSX has the same sections, one sheet each, then a Math sheet with every formula live on named cells; the Inputs sheet holds the values they start from, so changing one there recalculates every section, its sentences and its chart included. Cost rows appear only for PowerUser and Admin.
 
 The hand-off file is a JSON file for another app, such as a planning or costing app. Pick BOM usage or Capacity planning as its purpose. It carries the order, the quantities in fixed units (pounds, cones, bobbins, sheets and machine minutes) and the settings version, and never a rate or a cost. The file format is documented in the repository's README.
 

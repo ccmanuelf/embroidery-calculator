@@ -6,48 +6,91 @@ import EmbroideryAnswer from '@/components/embroidery/EmbroideryAnswer.vue'
 import en from '@/locales/en.json'
 import es from '@/locales/es.json'
 
-// The people line under the answer: one person and one operator read without a plural, and the hooping is said in
-// words for a machine hooped on spare frames as much as for one hooped on the machine.
-function view(operator: Record<string, unknown>, heads: number): ResultView {
+// The answer in the embroidery floor's order (owner, Dec 20): the rate (per head, per operator, then the whole job;
+// an hour, then a shift), the time to finish, then the people. One person and one operator read without a plural,
+// the hooping is said in words, a head's wait for its operator is named, and a due date says whether the order fits.
+function view(operator: Record<string, unknown> | null, heads: number, extra: Record<string, unknown> = {}): ResultView {
   return {
     output: {
       capacity: { pieces_per_week: 276, weeks_for_order: 3.62, machine_hours_per_week: 46 },
       machine: { hours_per_order: 166.67, heads, name: 'Machine 1' },
       inputs_used: { quantity: 1000 },
       operator,
+      rate: { shift_hours: 8, per_head_hour: 6, per_head_shift: 48, per_operator_hour: operator ? 24 : null, per_operator_shift: operator ? 192 : null, per_job_hour: 6 * heads, per_job_shift: 48 * heads, shifts_for_order: 20.83 },
+      due: null,
+      ...extra,
     },
   } as unknown as ResultView
 }
 
-async function render(locale: 'en' | 'es', operator: Record<string, unknown>, heads = 1) {
+async function render(locale: 'en' | 'es', v: ResultView) {
   const host = document.createElement('div')
   document.body.append(host)
-  const app = createApp({ render: () => h(EmbroideryAnswer, { view: view(operator, heads), empty: '' }) })
+  const app = createApp({ render: () => h(EmbroideryAnswer, { view: v, empty: '' }) })
   app.use(createI18n({ legacy: false, locale, messages: { en, es } }))
   app.mount(host)
   await nextTick()
-  return host.querySelector('[data-testid="answer-people"]')!.textContent!.replace(/\s+/g, ' ')
+  const text = (id: string) => host.querySelector(`[data-testid="${id}"]`)?.textContent?.replace(/\s+/g, ' ').trim() ?? ''
+  return { host, text }
 }
 
 afterEach(() => {
   document.body.innerHTML = ''
 })
 
-const ONE = { people_needed: 1, operators_exact: 1, heads_per_operator: 1, limited_by: 'machine', pieces_per_operator_week: 940.9, hooping: 'machine' }
+const ONE = { people_needed: 1, operators_exact: 0.25, heads_per_operator: 4, limited_by: 'operator', pieces_per_operator_week: 1104, hooping: 'machine', head_wait_min: 4.7667 }
 
-describe('the people under the answer', () => {
-  it('reads in the singular for one person on one head, in English and Spanish', async () => {
-    const enText = await render('en', ONE)
-    expect(enText).toContain('People needed: 1 · operators on this machine: 1.00 · heads per operator: 1')
-    expect(enText).not.toMatch(/\b1 (people|heads|operators)\b/)
-    const esText = await render('es', ONE)
-    expect(esText).toContain('Personas necesarias: 1 · operadores en esta máquina: 1.00 · cabezas por operador: 1')
-    expect(esText).not.toMatch(/\b1 (personas|cabezas|operadores)\b/)
+describe('the answer, in the floor\'s order', () => {
+  it('leads with the rate: per head, per operator, then the whole job, an hour and then a shift', async () => {
+    const { host, text } = await render('en', view(ONE, 1))
+    expect(text('answer-value')).toBe('6.0')
+    expect(text('answer-second')).toBe('48.0 a shift of 8 h')
+    const rows = [...host.querySelectorAll('[data-testid="answer-rate"] tbody tr')].map(r => [...r.children].map(c => c.textContent!.trim()).join(' '))
+    expect(rows).toEqual(['Per head 6.0 48.0', 'Per operator, 4 heads 24.0 192.0', 'Whole job, 1 head 6.0 48.0'])
+    const headers = [...host.querySelectorAll('[data-testid="answer-rate"] thead th')].map(c => c.textContent!.trim())
+    expect(headers.slice(1)).toEqual(['An hour', 'A shift (8 h)'])
+    // then the time, then the people, in that order on the card
+    const order = ['answer-rate', 'answer-time', 'answer-people'].map(id => host.innerHTML.indexOf(`data-testid="${id}"`))
+    expect(order).toEqual([...order].sort((x, y) => x - y))
+    expect(text('answer-time')).toContain('166.67 machine hours · 20.83 shifts of 8 h · 3.62 weeks')
   })
 
-  it('says a multi-head machine is hooped on spare frames while it sews', async () => {
-    const text = await render('en', { ...ONE, people_needed: 2, operators_exact: 1.5, heads_per_operator: 4, hooping: 'frames' }, 6)
-    expect(text).toContain('Hooped on spare frames while the heads sew: the machine stops only for the frame change')
-    expect(await render('es', { ...ONE, hooping: 'frames' }, 6)).toContain('Embastado en bastidores de repuesto')
+  it('puts the people needed up front, names the head\'s wait, and explains one operator shared with other machines', async () => {
+    const { text } = await render('en', view(ONE, 1))
+    expect(text('answer-people-needed')).toBe('1 person needed')
+    const people = text('answer-people')
+    expect(people).toContain('0.25 operators for 1 head, 4 heads each')
+    expect(people).toContain('Each head waits 4.77 min a piece for its operator, after it sews')
+    expect(people).toContain('One operator tends 4 heads: the 1 here and 3 on other machines, so this machine gets 0.25 of an operator')
+    expect(people).not.toMatch(/\b1 (people|heads|operators)\b/)
+    const es_ = await render('es', view(ONE, 1))
+    expect(es_.text('answer-people-needed')).toBe('1 persona necesaria')
+    expect(es_.text('answer-people')).toContain('Cada cabeza espera 4.77 min por pieza a su operador')
+    expect(es_.text('answer-people')).not.toMatch(/\b1 (personas|cabezas|operadores)\b/)
+  })
+
+  it('says a multi-head machine is hooped on spare frames, and that its heads do not wait when the machine sets the pace', async () => {
+    const frames = { ...ONE, people_needed: 2, operators_exact: 1.5, limited_by: 'machine', hooping: 'frames', head_wait_min: 0 }
+    const { text } = await render('en', view(frames, 6))
+    expect(text('answer-people')).toContain('Hooped on spare frames while the heads sew: the machine stops only for the frame change')
+    expect(text('answer-people')).toContain('Heads don\'t wait: the machine sets the pace')
+    expect(text('answer-people')).not.toContain('other machines')
+    expect((await render('es', view(frames, 6))).text('answer-people')).toContain('Embastado en bastidores de repuesto')
+  })
+
+  it('with a due date, says whether the order fits and what would finish it by then', async () => {
+    const short = { due_date: '2027-01-18', days_left: 14, hours_available: 92, hours_spare: -74.67, fits: false, heads_needed: 2, people_needed: 1 }
+    const { text } = await render('en', view(ONE, 1, { due: short }))
+    expect(text('answer-due')).toBe('Due 2027-01-18: 14 days left, 92.00 machine hours. The order is 74.67 h short.')
+    expect(text('answer-people')).toContain('To finish by 2027-01-18: 2 heads of this kind and 1 person')
+    const fits = { ...short, hours_available: 184, hours_spare: 17.33, fits: true, heads_needed: 1 }
+    expect((await render('es', view(ONE, 1, { due: fits }))).text('answer-due')).toBe('Entrega 2027-01-18: quedan 14 días, 184.00 horas de máquina. La orden alcanza, con 17.33 h de sobra.')
+  })
+
+  it('with the operator model off, counts heads and has no operator rate', async () => {
+    const { host, text } = await render('en', view(null, 6))
+    expect(text('answer-people-needed')).toBe('6 heads on the machine')
+    expect(text('answer-people')).toContain('The operator model is off: the machine alone sets the pace')
+    expect(host.querySelector('[data-testid="rate-operator"]')).toBeNull()
   })
 })

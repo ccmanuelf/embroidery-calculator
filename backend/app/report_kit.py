@@ -128,6 +128,7 @@ class BarChart:
     picked: int | None = None                        # index of the bar the answer comes from, drawn in cobalt
     x_label: str = ""
     y_label: str = ""
+    label_all: bool = False                          # write every bar's value, for a chart of a few bars
 
 
 @dataclass
@@ -209,6 +210,11 @@ class Report:
     defaults: list[tuple[str, str]]
     sections: list[Section]
     appendix: list[Table]
+    # The math behind every number, after the sections and before the full tables (a section keeps its own math
+    # only when the report has none here).
+    math: list[MathStep] = field(default_factory=list)
+    math_title: str = ""
+    math_lead: str = ""
 
 
 # ----------------------------------------------------------------------------------------------- drawing
@@ -324,25 +330,28 @@ class _Draw:
         pdf.cell(0, 7, w.answers, new_x="LMARGIN", new_y="NEXT")
         pdf.ln(2)
         keys = [s.key for s in r.sections]
+        # Six answers fit the cover with the defaults only when each line is a little shorter than four would be.
+        compact = len(r.cover) > 4
+        h = 20.5 if compact else 25
+        dy = -2 if compact else 0
         for line in r.cover:
             n = keys.index(line.section) + 1
             y = pdf.get_y()
-            h = 25
             pdf.set_fill_color(*rgb(ANSWER))
             pdf.set_draw_color(*rgb(BORDER))
             pdf.rect(pdf.l_margin, y, pdf.epw, h, style="DF", round_corners=True, corner_radius=3.5)
-            self.icon_tile(line.icon, pdf.l_margin + 5, y + 5.5, 14, fill="FFFFFF")
+            self.icon_tile(line.icon, pdf.l_margin + 5, y + (3.25 if compact else 5.5), 14, fill="FFFFFF")
             x = pdf.l_margin + 24
-            pdf.set_xy(x, y + 3.5)
+            pdf.set_xy(x, y + 3.5 + dy / 2)
             self.font("Sans", "B", 9.5, MUTED)
             pdf.cell(90, 5, line.label)
-            pdf.set_xy(x, y + 8.5)
+            pdf.set_xy(x, y + 8.5 + dy)
             self.font("Display", "B", 20)
             vw = pdf.get_string_width(line.value)
             pdf.cell(vw + 2, 9, line.value)
             self.font("Display", "", 11, MUTED)
             pdf.cell(80, 10, line.unit)
-            pdf.set_xy(x, y + 18)
+            pdf.set_xy(x, y + 18 + dy * 1.6)
             self.font("Sans", "", 9, MUTED)
             pdf.cell(pdf.epw - 70, 4.5, line.detail)
             # the link to its section, in cobalt (a link is one of the places the standard allows it)
@@ -350,13 +359,13 @@ class _Draw:
             self.font("Sans", "B", 9, PRIMARY)
             lw = pdf.get_string_width(label)
             lx = pdf.l_margin + pdf.epw - lw - 12
-            pdf.set_xy(lx, y + 10)
+            pdf.set_xy(lx, y + 10 + dy)
             link = self.links.get(line.section, "")
             pdf.cell(lw, 5, label, link=link)
-            self.icon("arrow", lx + lw + 1.5, y + 10.4, 4.2, PRIMARY)
+            self.icon("arrow", lx + lw + 1.5, y + 10.4 + dy, 4.2, PRIMARY)
             if link:
                 pdf.link(pdf.l_margin, y, pdf.epw, h, link)
-            pdf.set_y(y + h + 3)
+            pdf.set_y(y + h + (2.2 if compact else 3))
 
         pdf.ln(3)
         self.heading("defaults", w.defaults, 11.5)
@@ -441,44 +450,66 @@ class _Draw:
                 self.math_step(step)
 
     def conditions(self, rows: list[Condition]):
+        """Two columns of label and value. A label or value too long for its cell wraps onto a second line (Spanish
+        runs longer), so no word is cut short; a pair of cells takes the height of its taller one."""
         pdf = self.pdf
         col_w = (pdf.epw - 4) / 2
-        label_w = col_w * 0.42
-        row_h = 6.6
-        lines = (len(rows) + 1) // 2
-        self.room(lines * row_h + 4)
+        label_w = col_w * 0.44
+        line_h = 4.2
+
+        def lines_of(text: str, width: float, style: str, size: float) -> list[str]:
+            pdf.set_font("Sans", style, size)
+            return pdf.multi_cell(width, line_h, text, dry_run=True, output="LINES") or [""]
+
+        def layout(c: Condition) -> tuple[list[str], list[str], float]:
+            pdf.set_font("Sans", "B", 7)  # the chip's own font (chip(), below)
+            tags_w = sum(pdf.get_string_width(t) + 3.2 + 1.2 for t in c.tags) + (1.5 if c.tags else 0)
+            room_w = max(col_w - label_w - 4 - tags_w, 18)
+            return lines_of(c.label, label_w - 2, "", 8.8), lines_of(c.value, room_w, "B", 9.2), room_w
+
+        cells = [layout(c) for c in rows]
+        pairs = [cells[i:i + 2] for i in range(0, len(cells), 2)]
+        heights = [max(max(len(lb), len(vl)) for lb, vl, _ in pair) * line_h + 2.4 for pair in pairs]
+        total = sum(heights)
+        self.room(total + 4)
         y0 = pdf.get_y()
         pdf.set_draw_color(*rgb(BORDER))
         pdf.set_fill_color(255, 255, 255)
-        pdf.rect(pdf.l_margin, y0, pdf.epw, lines * row_h + 3, style="D", round_corners=True, corner_radius=2.5)
-        for i, c in enumerate(rows):
-            col, line = i % 2, i // 2
-            x = pdf.l_margin + 3 + col * (col_w + 2)
-            y = y0 + 1.5 + line * row_h
-            if line:
-                pdf.set_draw_color(*rgb(CHART_GRID))
-                pdf.line(x, y, x + col_w - 4, y)
-            pdf.set_xy(x, y + 1.2)
-            self.font("Sans", "", 8.8, MUTED)
-            label = c.label
-            while label and pdf.get_string_width(label) > label_w - 2:
-                label = label[:-2] + "…"
-            pdf.cell(label_w, 4.4, label)
-            self.font("Sans", "B", 9.2)
-            value = c.value
-            room_w = col_w - label_w - 4 - sum(pdf.get_string_width(t) + 5 for t in c.tags)
-            while value and pdf.get_string_width(value) > room_w:
-                value = value[:-2] + "…"
-            vw = pdf.get_string_width(value)
-            pdf.cell(vw + 1.5, 4.4, value)
-            cx = x + label_w + vw + 2.5
-            for tag in c.tags:
-                cx += self.chip(cx, y + 1.4, tag, warn=c.warn and tag == c.tags[-1]) + 1.2
-        pdf.set_y(y0 + lines * row_h + 3.5)
+        pdf.rect(pdf.l_margin, y0, pdf.epw, total + 3, style="D", round_corners=True, corner_radius=2.5)
+        y = y0 + 1.5
+        for line, pair in enumerate(pairs):
+            for col, (label_lines, value_lines, room_w) in enumerate(pair):
+                c = rows[line * 2 + col]
+                x = pdf.l_margin + 3 + col * (col_w + 2)
+                if line:
+                    pdf.set_draw_color(*rgb(CHART_GRID))
+                    pdf.line(x, y, x + col_w - 4, y)
+                self.font("Sans", "", 8.8, MUTED)
+                for k, text in enumerate(label_lines):
+                    pdf.set_xy(x, y + 1.2 + k * line_h)
+                    pdf.cell(label_w, line_h, text)
+                self.font("Sans", "B", 9.2)
+                for k, text in enumerate(value_lines):
+                    pdf.set_xy(x + label_w, y + 1.2 + k * line_h)
+                    pdf.cell(room_w, line_h, text)
+                vw = pdf.get_string_width(value_lines[0]) if value_lines else 0
+                cx = x + label_w + vw + 1.5
+                for tag in c.tags:
+                    cx += self.chip(cx, y + 1.2, tag, warn=c.warn and tag == c.tags[-1]) + 1.2
+            y += heights[line]
+        pdf.set_y(y0 + total + 3.5)
 
     def answer_card(self, a: Answer):
+        """The label, the big number and its unit, the tick bar, then the lines under it; a line too long for the card
+        wraps onto the next instead of running past its edge."""
         pdf = self.pdf
-        h = 24 + 5.2 * len(a.lines) + (5.5 if a.ticks else 0)
+        inner = pdf.epw - 12
+        wrapped = []
+        for k, text in enumerate(a.lines):
+            pdf.set_font("Sans", "B" if k == 0 else "", 10 if k == 0 else 9.3)
+            wrapped.append(pdf.multi_cell(inner, 4.6, text, dry_run=True, output="LINES") or [""])
+        line_count = sum(len(w) for w in wrapped)
+        h = 24 + 4.6 * line_count + 0.6 * len(a.lines) + (5.5 if a.ticks else 0)
         self.room(h + 3)
         y = pdf.get_y()
         pdf.set_fill_color(*rgb(ANSWER))
@@ -496,12 +527,15 @@ class _Draw:
         pdf.cell(0, 13.5, a.unit)
         ly = y + 21.5
         if a.ticks:
-            self.tick_bar(x, ly, pdf.epw - 12, *a.ticks)
+            self.tick_bar(x, ly, inner, *a.ticks)
             ly += 5.5
-        for k, text in enumerate(a.lines):
-            pdf.set_xy(x, ly + k * 5.2)
+        for k, parts in enumerate(wrapped):
             self.font("Sans", "B" if k == 0 else "", 10 if k == 0 else 9.3, MUTED)
-            pdf.cell(pdf.epw - 12, 5, text)
+            for text in parts:
+                pdf.set_xy(x, ly)
+                pdf.cell(inner, 4.6, text)
+                ly += 4.6
+            ly += 0.6
         pdf.set_y(y + h + 2.5)
 
     def tick_bar(self, x: float, y: float, width: float, used: float, available: float, ticks: int = 48):
@@ -535,11 +569,18 @@ class _Draw:
             pdf.rect(x, y, tw, th, style="DF", round_corners=True, corner_radius=3)
             self.icon_tile(t.icon, x + 3.5, y + 3.5, 8.5)
             pdf.set_xy(x + 14, y + 3.4)
-            self.font("Sans", "B", 8.8, MUTED)
-            label = t.label
-            while label and pdf.get_string_width(label) > tw - 17:
-                label = label[:-2] + "…"
-            pdf.cell(tw - 16, 4.5, label)
+            # A long label (Spanish runs longer) gets a smaller size rather than a cut word; past the smallest size
+            # it wraps onto a second line above the number.
+            size = 8.8
+            self.font("Sans", "B", size, MUTED)
+            while size > 7.2 and pdf.get_string_width(t.label) > tw - 17:
+                size -= 0.2
+                self.font("Sans", "B", size, MUTED)
+            if pdf.get_string_width(t.label) > tw - 17:
+                pdf.set_xy(x + 14, y + 1.6)
+                pdf.multi_cell(tw - 16, 3.2, t.label, new_x="LMARGIN", new_y="NEXT", align="L")
+            else:
+                pdf.cell(tw - 16, 4.5, t.label)
             pdf.set_xy(x + 14, y + 8)
             self.font("Display", "B", 17)
             pdf.cell(tw - 16, 8, t.value)
@@ -588,7 +629,7 @@ class _Draw:
             picked = i == c.picked
             pdf.set_fill_color(*rgb(PRIMARY if picked else CHART_1))
             pdf.rect(x, base - h, bw, h, style="F", round_corners=True, corner_radius=min(1.0, bw / 3))
-            if picked or i == n - 1 and c.picked is None:
+            if picked or c.label_all or i == n - 1 and c.picked is None:
                 self.font("Sans", "B", 8, PRIMARY if picked else INK)
                 text = c.value_text[i]
                 tw = pdf.get_string_width(text)
@@ -688,6 +729,26 @@ class _Draw:
             pdf.set_line_width(0.25)
             pdf.ln(1.2)
 
+    def math_pages(self):
+        """Every step of the math on pages of its own, after the sections: a reader who wants to redo a number finds
+        them all in one place, in the order the calculation works them out."""
+        pdf, r = self.pdf, self.r
+        if not r.math:
+            return
+        pdf.add_page()
+        self.pages["math"] = pdf.page_no()
+        pdf.section_label = r.math_title
+        y = pdf.get_y()
+        self.icon_tile("math", pdf.l_margin, y, 13)
+        pdf.set_xy(pdf.l_margin + 17, y + 1.5)
+        self.font("Display", "B", 20)
+        pdf.cell(0, 10, r.math_title, new_x="LMARGIN", new_y="NEXT")
+        pdf.set_y(y + 15)
+        self.font("Sans", "", 9.5, MUTED)
+        pdf.multi_cell(0, 4.8, r.math_lead, new_x="LMARGIN", new_y="NEXT", align="L")
+        for step in r.math:
+            self.math_step(step)
+
     def appendix(self):
         pdf, w = self.pdf, self.r.words
         pdf.add_page()
@@ -768,10 +829,12 @@ def render(report: Report) -> bytes:
     first.cover()
     for n, s in enumerate(report.sections, start=1):
         first.section(n, s)
+    first.math_pages()
     first.appendix()
     final = _Draw(report, first.pages)
     final.cover()
     for n, s in enumerate(report.sections, start=1):
         final.section(n, s)
+    final.math_pages()
     final.appendix()
     return bytes(final.pdf.output())

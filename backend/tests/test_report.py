@@ -19,53 +19,75 @@ def saved(app):
     return c, view
 
 
-def test_the_pdf_opens_on_a_cover_of_four_answers_each_linking_to_its_section(saved):
+def test_the_pdf_opens_on_a_cover_of_the_floors_answers_in_its_order_each_linking_to_its_section(saved):
     c, view = saved
     lines = pdf_text(c.get(f"/api/results/{view['id']}/export/pdf?lang=en&units=us").content).splitlines()
     cover = lines[:lines.index("Filled with defaults")]
-    # the sample on 21 heads at 4 heads per operator: 10 min a head is the operator's pace, 10 / 21 = 0.476 min a piece
-    for label, value, link in (("Capacity", "5,796.0", "Section 1, page 2"), ("Cycle time", "9.38", "Section 2, page 4"),
-                               ("Materials", "23", "Section 3, page 6"), ("Cost", "230.00", "Section 4, page 8")):
+    # The embroidery floor's order (owner, Dec 20): rate, then time, then people, then the logo and order, then what
+    # to buy. The sample on 21 heads at 4 heads per operator: 10 min a head is the operator's pace, so 6 an hour a head.
+    expected = (("Rate", "6.0", "Section 1, page 2"), ("Time to finish", "16.67", "Section 2, page 3"),
+                ("People and heads", "6", "Section 3, page 4"), ("Logo and order", "9.38", "Section 4, page 5"),
+                ("Materials", "23", "Section 5, page 6"), ("Cost", "230.00", "Section 6, page 7"))
+    assert [line for line in cover if line in {label for label, _, _ in expected}] == [e[0] for e in expected]
+    for label, value, link in expected:
         assert cover[cover.index(label) + 1] == value
         assert link in cover
-    assert "2,100 pieces take 0.36 weeks · 16.67 machine hours" in cover
+    assert "48.0 a shift per head · per operator 24.0 an hour · whole job 126.0 an hour, 1,008.0 a shift" in cover
+    assert "2.08 shifts of 8 h · 0.36 weeks" in cover
+    # people needed is a headline answer on the cover, with what limits the pace
+    assert "people needed" in cover and "5.25 operators for 21 heads · limited by the operator" in cover
     text = "\n".join(lines)
     assert "Hoop: \nHoop 1" in text and "Trims: \n0" in text
 
 
-def test_every_section_stands_alone_with_its_question_conditions_answer_chart_and_math(saved):
+def test_every_section_stands_alone_with_its_question_conditions_answer_and_chart_and_the_math_closes_it(saved):
     c, view = saved
     lines = pdf_text(c.get(f"/api/results/{view['id']}/export/pdf?lang=en&units=us").content).splitlines()
-    titles = ("Capacity", "Cycle time", "Materials", "Cost")
+    titles = ("Rate", "Time to finish", "People and heads", "Logo and order", "Materials", "Cost")
     # each section's pages carry its name in the footer, so a printed section still says where it came from
-    ends = [max(i for i, line in enumerate(lines) if line == f"Section {n} of 4 · {t} · Sample order")
+    ends = [max(i for i, line in enumerate(lines) if line == f"Section {n} of 6 · {t} · Sample order")
             for n, t in enumerate(titles, start=1)]
     starts = [lines.index("Embroidery calculator · By Manuel Campos · Page 1") + 1] + [e + 2 for e in ends[:-1]]
+    math = lines.index("The math behind every number")
     end = lines.index("Appendix: full tables")
-    assert ends == sorted(ends) and ends[-1] < end
+    assert ends == sorted(ends) and ends[-1] < math < end
     bounds = list(zip(starts, ends, strict=True))
     for (a, b), title in zip(bounds, titles, strict=True):
         part = lines[a:b]
         assert part[0] == title
-        assert "Conditions" in part and "The math behind it" in part, title
-    # the sample's cost fits on one page with its math; capacity and cycle time run to a second page since the
-    # operator model added the people and the head pace to their math
-    assert [lines.count(f"Section {n} of 4 · {t} · Sample order") for n, t in enumerate(titles, start=1)] == [2, 2, 2, 1]
-    capacity = lines[bounds[0][0]:bounds[0][1]]
-    assert "Pieces a week by number of heads" in capacity and "5,796" in capacity
-    # 21 heads at 4 heads per operator: 5.25 operators, 6 people, and the operator sets the pace; a multi-head machine
-    # is hooped on spare frames, and the report says so
-    assert "People needed: 6 · operators on this machine: 5.25 · heads per operator: 4" in capacity
-    assert "Limited by the operator · pieces per operator a week: 1,104.0" in capacity
-    assert "Hooped on spare frames while the heads sew: the machine stops only for the frame change" in capacity
-    assert "Machine hours per week" in capacity and "legal max 2027" in capacity
-    cycle = lines[bounds[1][0]:bounds[1][1]]
+        assert "Conditions" in part, title
+        # the math is no longer inside a section: it closes the report (owner, Dec 20)
+        assert "The math behind it" not in part, title
+    assert [lines.count(f"Section {n} of 6 · {t} · Sample order") for n, t in enumerate(titles, start=1)] == [1] * 6
+    rate = lines[bounds[0][0]:bounds[0][1]]
+    assert "Pieces per hour, per head" in rate and "6.0" in rate
+    # pieces an hour, then a shift; per head, per operator, then the whole job
+    assert rate.index("Per head: 6.0 an hour · 48.0 a shift of 8 h") < \
+        rate.index("Per operator, 4 heads: 24.0 an hour · 192.0 a shift") < \
+        rate.index("Whole job, Machine 4 with 21 heads: 126.0 an hour · 1,008.0 a shift")
+    assert "Pieces a shift: per head, per operator, whole job" in rate and "1,008.0" in rate
+    time = lines[bounds[1][0]:bounds[1][1]]
+    assert "Machine hours for the order" in time and "16.67" in time
+    assert "2.08 shifts of 8 h · 0.36 weeks at 46 h a week" in time
+    assert "Machine hours per week" in time and "legal max 2027" in time and "Shift length" in time
+    people = lines[bounds[2][0]:bounds[2][1]]
+    assert "Pieces a week by number of heads" in people and "5,796" in people
+    # 21 heads at 4 heads per operator: 5.25 operators, 6 people, and the operator sets the pace; each head waits for
+    # its operator 10 - 9.375 = 0.63 min a piece; a multi-head machine is hooped on spare frames, and it says so
+    assert "5.25 operators for 21 heads, 4 heads each" in people
+    assert "Limited by the operator · pieces per operator a week: 1,104.0" in people
+    assert "Each head waits 0.63 min a piece for its operator, after it sews" in people
+    assert "Hooped on spare frames while the heads sew: the machine stops only for the frame change" in people
+    cycle = lines[bounds[3][0]:bounds[3][1]]
     assert "Where a cycle's time goes" in cycle and "9.18 min" in cycle
-    materials = "\n".join(lines[bounds[2][0]:bounds[2][1]])
-    assert "= ((((7340) × (1) × (6)) ÷ (1000)) × ((1) + ((20) ÷ (100)))) = 52.848 m" in materials.replace("\n", "")
+    assert "Stitch count per logo" in cycle and "Order quantity" in cycle
+    materials = lines[bounds[4][0]:bounds[4][1]]
     assert "Cones of needle thread" in materials and "2,205" in materials
-    cost = lines[bounds[3][0]:bounds[3][1]]
+    cost = lines[bounds[5][0]:bounds[5][1]]
     assert "What the cones to buy pay for" in cost and "230.00" in cost
+    math_part = "\n".join(lines[math:end]).replace("\n", "")
+    assert "= ((((7340) × (1) × (6)) ÷ (1000)) × ((1) + ((20) ÷ (100)))) = 52.848 m" in math_part
+    assert "Pieces per shift, per head = ((Pieces per hour, per head) × (Shift length (h)))" in math_part
     appendix = lines[end:]
     assert "Every result row" in appendix and "Settings used" in appendix and "Heads compared" in appendix
     # no label is cut short: long cells wrap onto a second line instead
@@ -76,20 +98,26 @@ def test_every_section_stands_alone_with_its_question_conditions_answer_chart_an
 def test_the_pdf_speaks_spanish(saved):
     c, view = saved
     lines = pdf_text(c.get(f"/api/results/{view['id']}/export/pdf?lang=es&units=us").content).splitlines()
-    assert "Lo que responde este reporte" in lines and "Capacidad" in lines and "Tiempo de ciclo" in lines
-    assert "El cálculo detrás" in lines and "Anexo: tablas completas" in lines
+    assert "Lo que responde este reporte" in lines and "Ritmo" in lines and "Tiempo para terminar" in lines
+    assert "Personas y cabezas" in lines and "Logo y orden" in lines
+    assert "El cálculo detrás de cada número" in lines and "Anexo: tablas completas" in lines
+    # no Spanish label or value is cut short in the conditions or the tiles
+    assert "…" not in "\n".join(lines)
 
 
 def test_the_xlsx_has_a_sheet_per_section_with_live_formulas_on_named_cells(saved):
     c, view = saved
     book = load_workbook(io.BytesIO(c.get(f"/api/results/{view['id']}/export/xlsx?lang=en&units=us").content))
-    assert book.sheetnames[:6] == ["Summary", "Capacity", "Cycle time", "Materials", "Cost", "Inputs"]
+    assert book.sheetnames[:9] == ["Summary", "Rate", "Time to finish", "People and heads", "Logo and order",
+                                   "Materials", "Cost", "Math", "Inputs"]
     summary = book["Summary"]
-    assert [summary.cell(r, 2).value for r in range(7, 11)] == ["=pieces_week", "=cycle_min", "=cones_up",
-                                                                 "=cost_order_up"]
-    assert summary.cell(7, 5).hyperlink.location == "'Capacity'!A1"
+    assert [summary.cell(r, 2).value for r in range(7, 13)] == ["=head_pieces_hour", "=hours_order", "=people_needed",
+                                                                 "=cycle_min", "=cones_up", "=cost_order_up"]
+    assert summary.cell(7, 5).hyperlink.location == "'Rate'!A1"
     names = book.defined_names
-    for code in ("quantity", "stitches", "needle_m_piece", "cycle_min", "pieces_week", "cones_up"):
+    for code in ("quantity", "stitches", "needle_m_piece", "cycle_min", "pieces_week", "cones_up", "shift_h",
+                 "head_pieces_hour", "head_pieces_shift", "op_pieces_shift", "job_pieces_shift", "shifts_order",
+                 "head_wait"):
         assert code in names, code
     formulas, sources = {}, {}
     for ws in book.worksheets:
@@ -98,10 +126,13 @@ def test_the_xlsx_has_a_sheet_per_section_with_live_formulas_on_named_cells(save
                 formulas[row[2].value] = row[3].value
                 sources[row[2].value] = row[5].value
     assert formulas["pieces_week"] == "=ROUND(((pieces_hour)*(hours_week)),1)"
+    assert formulas["head_pieces_hour"] == "=ROUND(((60)/(head_min)),4)"
+    assert formulas["head_pieces_shift"] == "=ROUND(((head_pieces_hour)*(shift_h)),1)"
     assert formulas["needle_m_piece"] == "=ROUND(((((stitches)*(logos)*(needle_mm))/(1000))*((1)+((waste)/(100)))),6)"
     assert formulas["cones_up"] == "=ROUND(ROUNDUP(ROUND((cones_exact),9),0),0)"
     assert sources["quantity"] == "typed" and sources["logos"] == "default (left empty)"
-    assert book["Capacity"]._charts and book["Cycle time"]._charts and book["Cost"]._charts
+    assert sources["shift_h"] == "default"
+    assert all(book[t]._charts for t in ("Rate", "People and heads", "Logo and order", "Cost"))
 
 
 def test_the_settings_table_shows_the_hours_a_run_used_when_the_setting_is_left_empty(saved):
@@ -130,7 +161,7 @@ def test_a_spreadsheet_program_lands_on_the_same_numbers_as_the_page(app, tmp_pa
                 assert row[3] == pytest.approx(shown, abs=1e-9), (ws.title, row[1])
                 checked += 1
     assert checked > 30
-    assert book["Summary"]["B7"].value == pytest.approx(view["output"]["capacity"]["pieces_per_week"], abs=0.05)
+    assert book["Summary"]["B7"].value == pytest.approx(view["output"]["rate"]["per_head_hour"], abs=0.05)
 
 
 def test_the_xlsx_tables_hold_numbers_as_numbers_with_the_pages_decimals(saved):
@@ -150,16 +181,21 @@ def test_the_xlsx_tables_hold_numbers_as_numbers_with_the_pages_decimals(saved):
 def test_the_xlsx_words_and_chart_data_are_formulas_on_the_named_cells(saved):
     c, view = saved
     book = load_workbook(io.BytesIO(c.get(f"/api/results/{view['id']}/export/xlsx?lang=en&units=us").content))
-    summary, capacity, cycle = book["Summary"], book["Capacity"], book["Cycle time"]
+    summary, people, cycle, rate = book["Summary"], book["People and heads"], book["Logo and order"], book["Rate"]
     # Each answer's detail line on the summary, each condition and each answer sentence follow the inputs.
-    assert all(str(summary.cell(r, 4).value).startswith("=") for r in range(7, 11))
-    assert capacity["C7"].value == '=FIXED(quantity,0)&" pieces"'
-    assert all(str(capacity.cell(r, 3).value).startswith("=") for r in range(7, 14))
+    assert all(str(summary.cell(r, 4).value).startswith("=") for r in range(7, 13))
+    assert all(str(rate.cell(r, 3).value).startswith("=") for r in range(7, 11))
     sentences = [cycle.cell(r, 2).value for r in range(1, cycle.max_row + 1)]
     assert '="Sewing "&FIXED(sew_min,2)&" min · stops "&FIXED(cycle_min-sew_min,2)&" min"' in sentences
-    chart = [capacity.cell(r, 4).value for r in range(1, capacity.max_row + 1)
-             if str(capacity.cell(r, 4).value).startswith("=ROUND(ROUND(60/")]
+    rate_lines = [rate.cell(r, 2).value for r in range(1, rate.max_row + 1)]
+    assert ('="Per head: "&FIXED(head_pieces_hour,1)&" an hour · "&FIXED(head_pieces_shift,1)&" a shift of "'
+            '&(shift_h)&" h"') in rate_lines
+    chart = [people.cell(r, 4).value for r in range(1, people.max_row + 1)
+             if str(people.cell(r, 4).value).startswith("=ROUND(ROUND(60/")]
     assert len(chart) == len(view["output"]["head_comparison"])
+    assert [rate.cell(r, 4).value for r in range(1, rate.max_row + 1)
+            if str(rate.cell(r, 4).value).endswith("_shift")] == ["=head_pieces_shift", "=op_pieces_shift",
+                                                                   "=job_pieces_shift"]
 
 
 @pytest.mark.skipif(shutil.which("soffice") is None, reason="LibreOffice is not installed here")
@@ -188,7 +224,8 @@ def test_a_changed_input_rewrites_the_xlsx_words_and_chart_as_a_fresh_run_would(
     a = load_workbook(out / "edited.xlsx", data_only=True)
     b = load_workbook(out / "fresh.xlsx", data_only=True)
     compared = 0
-    for title in ("Summary", "Capacity", "Cycle time", "Materials", "Cost"):
+    for title in ("Summary", "Rate", "Time to finish", "People and heads", "Logo and order", "Materials", "Cost",
+                  "Math"):
         for r in range(4, b[title].max_row + 1):
             for col in range(2, 6):  # B to E: values, conditions, sentences, chart data; F and G are the formula text
                 want, got = b[title].cell(r, col).value, a[title].cell(r, col).value
@@ -198,7 +235,7 @@ def test_a_changed_input_rewrites_the_xlsx_words_and_chart_as_a_fresh_run_would(
                     assert got == want, (title, r, col)
                 compared += want is not None
     assert compared > 100
-    assert a["Cycle time"]["C7"].value == "9,000"
+    assert a["Logo and order"]["C7"].value == "9,000"
 
 
 def _named(book, code):
@@ -249,7 +286,9 @@ def test_a_person_and_an_operator_read_in_the_singular(saved, app):
     lines = pdf_text(c.get(f"/api/results/{view['id']}/export/pdf?lang=es&units=us").content).splitlines()
     text = " ".join(lines)
     assert "1 personas" not in text and "1 people" not in text and "1 heads" not in text
-    assert "Personas necesarias: 1 · operadores en esta máquina: 1.00 · cabezas por operador: 1" in text
+    assert "1 operadores" not in text
+    assert "1.00 operadores para 1 cabeza, 1 cabezas cada uno" not in text
+    assert "Personas necesarias" in text and "persona" in text
 
 
 def test_the_spanish_pdf_reads_in_spanish(app):

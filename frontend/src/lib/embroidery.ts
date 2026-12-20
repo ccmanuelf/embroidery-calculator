@@ -30,6 +30,7 @@ export function blankInputs(): Inputs {
     compare_heads: '',
     bobbin_stitches: '',
     heads_per_operator: '',
+    due_date: '',
   }
 }
 
@@ -73,12 +74,24 @@ export function numberFormat(locale: string) {
     new Intl.NumberFormat(intl, { minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(value)
 }
 
-/** The answer a result leads with: capacity in pieces, with the order's weeks and machine hours as the detail. */
+/** What the embroidery answer shows, in the floor's order (owner, Dec 20): the rate (per head, per operator, then the
+ * whole job; per hour, then per shift), the time to finish, then the people, read from one result. */
 export function answerOf(view: ResultView | null) {
   if (!view)
     return null
   const o = view.output
+  const rate = o.rate as {
+    shift_hours: number
+    per_head_hour: number
+    per_head_shift: number
+    per_operator_hour: number | null
+    per_operator_shift: number | null
+    per_job_hour: number
+    per_job_shift: number
+    shifts_for_order: number
+  }
   return {
+    rate,
     piecesPerWeek: o.capacity.pieces_per_week as number,
     weeks: o.capacity.weeks_for_order as number,
     hours: o.machine.hours_per_order as number,
@@ -93,6 +106,16 @@ export function answerOf(view: ResultView | null) {
       limited_by: 'operator' | 'machine'
       hooping: 'machine' | 'frames'
       pieces_per_operator_week: number
+      head_wait_min: number
+    },
+    due: (o.due ?? null) as null | {
+      due_date: string
+      days_left: number
+      hours_available: number
+      hours_spare: number
+      fits: boolean
+      heads_needed: number
+      people_needed: number | null
     },
   }
 }
