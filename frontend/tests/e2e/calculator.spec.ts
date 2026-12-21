@@ -259,7 +259,8 @@ test('a DST file fills the logo, each field says where its number came from, and
   await form.getByLabel('Colors').fill('3')
   await expect(page.getByTestId('mark-colors')).toHaveText('typed over the file\'s 2')
   await expect(page.getByTestId('from-file')).toContainText('e2e-logo.dst · 0.13 x 0.08 in')
-  await expect(page.getByTestId('from-file').locator('li')).toHaveText([/Stitch count per logo\s*50/, /Trims\s*1/])
+  await expect(page.getByTestId('from-file-chips').locator('li')).toHaveText([/Stitch count per logo\s*50/, /Trims\s*1/])
+  await expect(page.getByTestId('typed-over-file').locator('li')).toHaveText([/Colors\s*3 \(file 2\)/])
 
   await page.getByTestId('save').click()
   await expect(page.getByTestId('exports')).toBeVisible()

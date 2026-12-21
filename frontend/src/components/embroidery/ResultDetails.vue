@@ -88,7 +88,7 @@ const asFormula = (f: unknown) => f as Formula
         <h3 id="file-heading" class="hic"><IconFileUpload class="ic" aria-hidden="true" />{{ t('result.fromFile') }}</h3>
         <span class="muted num">{{ designFile.name }} · {{ designFile.size }}</span>
       </div>
-      <ul v-if="designFile.fromFile.length" class="chips">
+      <ul v-if="designFile.fromFile.length" class="chips" data-testid="from-file-chips">
         <li v-for="d in designFile.fromFile" :key="d.name" class="dchip"><span>{{ d.label }}</span><b class="num">{{ d.value }}</b></li>
       </ul>
       <p v-else class="muted">{{ t('result.fromFileNone') }}</p>
