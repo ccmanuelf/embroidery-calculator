@@ -3,18 +3,32 @@ import type { ColDef } from 'ag-grid-community'
 import type { DesignFile, Picture, PictureEstimate, ResultView } from '@/api'
 import type { Formula } from '@/lib/formula'
 import { IconAlertTriangle, IconFileUpload, IconListDetails, IconMathFunction, IconPhoto, IconSettings, IconTable } from '@tabler/icons-vue'
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import FoldButton from '@/components/calc/FoldButton.vue'
 import FormulaLine from '@/components/calc/FormulaLine.vue'
 import MathStep from '@/components/calc/MathStep.vue'
 import DataGrid from '@/components/shared/DataGrid.vue'
 import { designSize, numberFormat } from '@/lib/embroidery'
+import { useFolds } from '@/lib/folds'
 import { fieldName, store } from '@/store'
 
 // Under the answer: the inputs that took a default, the math behind every number (rule 16), the heads compared,
 // any warning, and the settings the result used (read-only to Creator and Reader, beside the result they shape).
+// The math, the heads compared, the tables and the settings start folded, each behind its own button, so the answer
+// leads; the inputs that took a default, the logo's file or picture and every warning always show. The settings open by
+// themselves when this result changed one for this run only, so that flag is in view. The "estimated until verified"
+// tag, which every placeholder default carries, and "differs from default", which every setting a PowerUser has
+// tuned for the shop carries on every run, wait behind the fold.
 const props = defineProps<{ view: ResultView, mathId: string }>()
 const { t, locale } = useI18n()
+const ids = computed(() => ({ math: props.mathId, heads: `${props.mathId}-heads`, rows: `${props.mathId}-rows`, settings: `${props.mathId}-settings` }))
+const fold = useFolds(() => Object.values(ids.value))
+const settingsFlagged = computed(() => (props.view.settings ?? []).some(s => s.one_run))
+watch(settingsFlagged, (flagged) => {
+  if (flagged)
+    fold[ids.value.settings] = true
+}, { immediate: true })
 
 function grid(columns: string[], rows: string[][], numeric: number[] = [], wide = 1) {
   const defs: ColDef[] = columns.map((header, i) => ({
@@ -143,23 +157,29 @@ const asFormula = (f: unknown) => f as Formula
       </template>
     </section>
 
-    <section v-if="view.math?.length" :id="mathId" class="panel" :aria-labelledby="`${mathId}-heading`" data-testid="math">
+    <section v-if="view.math?.length" :id="ids.math" class="panel" :class="{ folded: !fold[ids.math] }" :aria-labelledby="`${mathId}-heading`" data-testid="math">
       <div class="ph">
         <h3 :id="`${mathId}-heading`" class="hic" tabindex="-1"><IconMathFunction class="ic" aria-hidden="true" />{{ t('calc.mathTitle') }}</h3>
         <span class="muted">{{ t('calc.mathLead') }}</span>
+        <FoldButton v-model:open="fold[ids.math]" :controls="`${ids.math}-body`" :show="t('calc.fold.showMath')" :hide="t('calc.fold.hideMath')" />
       </div>
-      <p class="mread">{{ t('calc.mathRead') }}</p>
-      <MathStep v-for="(step, i) in view.math" :key="step.key" :index="i + 1" :title="step.title" :result="step.result">
-        <FormulaLine v-for="f in step.formulas" :key="f.code" :formula="asFormula(f)" />
-      </MathStep>
+      <div v-show="fold[ids.math]" :id="`${ids.math}-body`" data-testid="math-body">
+        <p class="mread">{{ t('calc.mathRead') }}</p>
+        <MathStep v-for="(step, i) in view.math" :key="step.key" :index="i + 1" :title="step.title" :result="step.result">
+          <FormulaLine v-for="f in step.formulas" :key="f.code" :formula="asFormula(f)" />
+        </MathStep>
+      </div>
     </section>
 
-    <section v-if="heads" class="panel" aria-labelledby="heads-heading">
+    <section v-if="heads" :id="ids.heads" class="panel" :class="{ folded: !fold[ids.heads] }" aria-labelledby="heads-heading" data-testid="heads">
       <div class="ph">
         <h3 id="heads-heading" class="hic"><IconTable class="ic" aria-hidden="true" />{{ shown?.head_title }}</h3>
         <span class="muted">{{ t('heads.lead') }}</span>
+        <FoldButton v-model:open="fold[ids.heads]" :controls="`${ids.heads}-body`" :name="shown?.head_title" />
       </div>
-      <DataGrid :rows="heads.data" :columns="heads.defs" data-testid="result-heads" />
+      <div v-show="fold[ids.heads]" :id="`${ids.heads}-body`">
+        <DataGrid :rows="heads.data" :columns="heads.defs" data-testid="result-heads" />
+      </div>
     </section>
 
     <section v-if="warnings.length" class="panel warn" aria-labelledby="warnings-heading" data-testid="result-warnings">
@@ -171,19 +191,25 @@ const asFormula = (f: unknown) => f as Formula
       </ul>
     </section>
 
-    <section v-if="rows" class="panel" aria-labelledby="rows-heading">
+    <section v-if="rows" :id="ids.rows" class="panel" :class="{ folded: !fold[ids.rows] }" aria-labelledby="rows-heading" data-testid="rows">
       <div class="ph">
         <h3 id="rows-heading" class="hic"><IconTable class="ic" aria-hidden="true" />{{ t('result.tables') }}</h3>
+        <FoldButton v-model:open="fold[ids.rows]" :controls="`${ids.rows}-body`" :name="t('result.tables')" />
       </div>
-      <DataGrid :rows="rows.data" :columns="rows.defs" data-testid="result-rows" />
+      <div v-show="fold[ids.rows]" :id="`${ids.rows}-body`">
+        <DataGrid :rows="rows.data" :columns="rows.defs" data-testid="result-rows" />
+      </div>
     </section>
 
-    <section v-if="settings" class="panel" aria-labelledby="settings-used-heading">
+    <section v-if="settings" :id="ids.settings" class="panel" :class="{ folded: !fold[ids.settings] }" aria-labelledby="settings-used-heading" data-testid="settings-used">
       <div class="ph">
         <h3 id="settings-used-heading" class="hic"><IconSettings class="ic" aria-hidden="true" />{{ t('result.settingsUsed') }}</h3>
         <span class="muted">{{ t('result.settingsLead') }}</span>
+        <FoldButton v-model:open="fold[ids.settings]" :controls="`${ids.settings}-body`" :name="t('result.settingsUsed')" />
       </div>
-      <DataGrid :rows="settings.data" :columns="settings.defs" data-testid="result-settings" />
+      <div v-show="fold[ids.settings]" :id="`${ids.settings}-body`">
+        <DataGrid :rows="settings.data" :columns="settings.defs" data-testid="result-settings" />
+      </div>
     </section>
   </div>
 </template>
@@ -192,6 +218,7 @@ const asFormula = (f: unknown) => f as Formula
 .details { display: flex; flex-direction: column; gap: 20px; padding-top: 28px; }
 .panel { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-xl); padding: 20px; min-width: 0; }
 .panel.warn { border-color: var(--warning-line); }
+.folded > .ph { margin-bottom: 0; }
 .ph { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
 .ph h3 { font-size: 17px; font-weight: 700; }
 .hic { display: inline-flex; align-items: center; gap: 8px; }

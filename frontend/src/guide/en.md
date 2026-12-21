@@ -60,6 +60,8 @@ Materials to buy sits beside the answer: cones of needle thread, bobbins, and ba
 
 See the math opens the math behind every number. Each result is a named formula with every group in parentheses, then the same formula with this run's numbers in it, so anyone can redo it by hand. Each formula uses the numbers of the line before it as they are shown.
 
+Under the answer, the math, the heads compared, the full Results table and the Settings used start folded, so the answer comes first. The math opens with Show how this was calculated, or See the math; the others open with Show, and each closes with Hide. Settings used opens by itself when a setting was changed for this run only. The inputs that took a default, the logo's file or picture, and every warning always show.
+
 The Heads compared table shows the same order on 1 head and up: minutes per piece, pieces per hour and per week, the machine hours and weeks the order takes, and the operators those heads need. It stops at the picked machine's own heads, so its last row is the result above; type a number from 1 to 24 in Heads compared, up to, to see more or fewer rows.
 
 The bobbin cross-check shows how many stitches one bobbin lasts. When the bobbin change event is on, machine time counts one change each time a bobbin runs out, so both numbers are the same. If you know how long your bobbins last, type it in Stitches one bobbin lasts: machine time then uses your number, and the result marks it as typed. Warnings sit under the math, each naming its row.
