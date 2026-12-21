@@ -9,8 +9,9 @@ describe('the sample note', () => {
     expect(es.job.sampleSource).toContain('Basada en un estudio publicado en una revista textil')
     for (const note of [en.job.sampleSource, es.job.sampleSource]) {
       expect(note).not.toMatch(/https?:|\b(19|20)\d\d\b|et al|Universit|Institut/)
-      // The sample was not compared with other published examples, so the note does not say it was.
-      expect(note).not.toMatch(/checked against|comparada con/)
     }
+    // The sample's speed, bobbin life and cone length were checked against another published source (owner, Dec 21).
+    expect(en.job.sampleSource).toContain('and checked against other published examples.')
+    expect(es.job.sampleSource).toContain('y comparada con otros ejemplos publicados.')
   })
 })
