@@ -81,8 +81,8 @@ describe('the math under the answer', () => {
   })
 })
 
-// The settings table carries each setting's flags. It opens by itself when this result used a setting that differs from
-// its default or was changed for this run only, so those flags are in view.
+// The settings table carries each setting's flags. It opens by itself when this result changed a setting for this run
+// only, so that flag is in view; a setting the shop tuned once (differs from default) leaves it folded.
 function withSettings(flags: { differs_from_default: boolean, one_run: boolean }): ResultView {
   return {
     ...VIEW,
@@ -99,7 +99,7 @@ function settingsButton(view: ResultView) {
 }
 
 describe('the settings this result used', () => {
-  it('start folded when no setting differs from its default or was changed for this run', async () => {
+  it('start folded when no setting was changed for this run', async () => {
     const button = settingsButton(withSettings({ differs_from_default: false, one_run: false }))
     await nextTick()
     expect(button.getAttribute('aria-expanded')).toBe('false')
@@ -111,9 +111,9 @@ describe('the settings this result used', () => {
     expect(button.getAttribute('aria-expanded')).toBe('true')
   })
 
-  it('open by themselves when a setting differs from its default', async () => {
+  it('stay folded when a setting only differs from its default, as a shop\'s tuned settings do on every run', async () => {
     const button = settingsButton(withSettings({ differs_from_default: true, one_run: false }))
     await nextTick()
-    expect(button.getAttribute('aria-expanded')).toBe('true')
+    expect(button.getAttribute('aria-expanded')).toBe('false')
   })
 })

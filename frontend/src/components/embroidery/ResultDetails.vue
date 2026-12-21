@@ -17,14 +17,14 @@ import { fieldName, store } from '@/store'
 // any warning, and the settings the result used (read-only to Creator and Reader, beside the result they shape).
 // The math, the heads compared, the tables and the settings start folded, each behind its own button, so the answer
 // leads; the inputs that took a default, the logo's file or picture and every warning always show. The settings open by
-// themselves when this result used one that differs from its default or was changed for this run only, so those flags
-// are in view; a setting's "estimated until verified" tag, which every placeholder default carries, waits behind the
-// fold.
+// themselves when this result changed one for this run only, so that flag is in view. The "estimated until verified"
+// tag, which every placeholder default carries, and "differs from default", which every setting a PowerUser has
+// tuned for the shop carries on every run, wait behind the fold.
 const props = defineProps<{ view: ResultView, mathId: string }>()
 const { t, locale } = useI18n()
 const ids = computed(() => ({ math: props.mathId, heads: `${props.mathId}-heads`, rows: `${props.mathId}-rows`, settings: `${props.mathId}-settings` }))
 const fold = useFolds(() => Object.values(ids.value))
-const settingsFlagged = computed(() => (props.view.settings ?? []).some(s => s.differs_from_default || s.one_run))
+const settingsFlagged = computed(() => (props.view.settings ?? []).some(s => s.one_run))
 watch(settingsFlagged, (flagged) => {
   if (flagged)
     fold[ids.value.settings] = true
