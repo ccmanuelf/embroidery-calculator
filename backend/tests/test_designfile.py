@@ -304,7 +304,10 @@ def test_the_file_and_its_marks_reach_every_export_and_the_last_inputs(solo) -> 
     book = load_workbook(io.BytesIO(solo.get(f"{base}/xlsx").content))
     sources = {row[1]: row[5] for row in book["Inputs"].iter_rows(values_only=True) if row[1] and row[5]}
     assert (sources["Stitches per logo"], sources["Colors"], sources["Trims"]) == (
-        "from the design file", "typed over the design file", "from the design file")
+        "from the design file", "typed over the design file's 3", "from the design file")
+    es_book = load_workbook(io.BytesIO(solo.get(f"{base}/xlsx?lang=es").content))
+    es_sources = {row[2]: row[5] for row in es_book["Entradas"].iter_rows(values_only=True) if row[2] and row[5]}
+    assert es_sources["colors"] == "escrito sobre el 3 del archivo del diseño"
     marks = {row[1]: (row[2], row[4]) for row in book["Logo and order"].iter_rows(values_only=True) if row[1]}
     assert marks["Design file"] == ("Logo 7.dst", None)
     assert marks["Design size"] == ("7.87 x 7.80 in", None)

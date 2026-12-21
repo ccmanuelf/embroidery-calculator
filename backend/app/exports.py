@@ -439,7 +439,11 @@ def _source(q: "mathview.Q", view: dict, lang: str) -> str:
             return r["src_default"]
         if name in view["output"].get("from_file", []):
             return r["src_file"]
-        return r["src_typed_over"] if name in view["output"].get("typed_over_file", []) else r["src_typed"]
+        if name in view["output"].get("typed_over_file", []):
+            # The file's own number beside the typed one, as the PDF, the CSV and the hand-off file give it.
+            file = view["output"]["inputs_used"]["design_file"]
+            return r["src_typed_over"].format(n=_num(file[name], 0))
+        return r["src_typed"]
     if kind == "setting":
         row = next((s for s in view["settings"] if s["name"] == name), None)
         if row is None:
