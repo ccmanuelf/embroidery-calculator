@@ -30,7 +30,7 @@ code* is not tested: update it by hand when a toolchain pin moves.
 Docs addresses come from each package's own metadata at the version in *Checked at*: `homepage` in its `package.json`
 on npm, `project_urls` on PyPI (Documentation where it is given, otherwise Homepage). Read on 2026-11-19 from the npm
 registry and PyPI (`pyembroidery` on 2026-12-21; `pillow` on 2026-12-21, from the same metadata in its installed
-package); the pages themselves were not opened from the session that wrote them.
+package; `vite` and `vue-i18n` on 2026-12-21, from the same metadata in their installed packages); the pages themselves were not opened from the session that wrote them.
 
 ## Dependencies
 
@@ -49,7 +49,7 @@ package); the pages themselves were not opened from the session that wrote them.
 | `tailwind-merge` | `frontend/package.json` | 3.7.0 | https://github.com/dcastil/tailwind-merge |
 | `tw-animate-css` | `frontend/package.json` | 1.4.0 | https://github.com/Wombosvideo/tw-animate-css#readme |
 | `vue` | `frontend/package.json` | 3.5.44 | https://vuejs.org/ |
-| `vue-i18n` | `frontend/package.json` | 11.4.16 | https://github.com/intlify/vue-i18n/tree/master/packages/vue-i18n#readme |
+| `vue-i18n` | `frontend/package.json` | 11.4.29 | https://github.com/intlify/vue-i18n/tree/master/packages/vue-i18n#readme |
 | `vue-sonner` | `frontend/package.json` | 2.0.9 | https://github.com/xiaoluoboding/vue-sonner |
 | `@playwright/test` | `frontend/package.json` | 1.64.1 | https://playwright.dev |
 | `@tailwindcss/vite` | `frontend/package.json` | 4.3.3 | https://tailwindcss.com |
@@ -58,7 +58,7 @@ package); the pages themselves were not opened from the session that wrote them.
 | `jsdom` | `frontend/package.json` | 30.1.3 | https://github.com/jsdom/jsdom#readme |
 | `tailwindcss` | `frontend/package.json` | 4.3.3 | https://tailwindcss.com |
 | `typescript` | `frontend/package.json` | 6.0.3 | https://www.typescriptlang.org/ |
-| `vite` | `frontend/package.json` | 8.3.4 | https://vite.dev |
+| `vite` | `frontend/package.json` | 8.3.8 | https://vite.dev |
 | `vitest` | `frontend/package.json` | 5.0.5 | https://vitest.dev |
 | `vue-tsc` | `frontend/package.json` | 3.3.13 | https://github.com/vuejs/language-tools#readme |
 | `fastapi` | `backend/requirements.in` | 0.162.0 | https://fastapi.tiangolo.com/ |
