@@ -84,7 +84,7 @@ const pictureUsed = computed(() => {
     label: fieldName(name),
     value: t('result.typedOverEstimate', { value: f(Number(used[name]), 0), estimate: f(guess(name), 0) }),
   }))
-  const range = t('job.picture.range', {
+  const range = t('job.picture.rangePlain', {
     low: f(est.low, 0),
     high: f(est.high, 0),
     middle: f(est.middle, 0),

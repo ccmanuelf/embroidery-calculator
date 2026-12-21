@@ -30,9 +30,9 @@ A filled field says "from file"; change it and it says "typed over the file's 3"
 
 ## Estimate from a picture
 
-With no design file, Estimate from a picture reads a JPEG or PNG picture of the logo; type its width or height on the garment and the other side follows the picture's proportions. The picture's background (its transparent part, or the color along its edge) is left out, and the rest is sorted into at most 12 color regions. The app reads the picture on this computer and keeps only its numbers.
+With no design file, Estimate from a picture reads a JPEG or PNG picture of the logo. Type its width or height on the garment; the other side follows the picture's proportions. The background (transparent, or the color along the edge) is left out, and the rest is sorted into at most 12 color regions. The app reads the picture on this computer and keeps its name and numbers, not the picture.
 
-Each region's average stroke width is 2 × area ÷ outline. Up to the widest running line (1 mm) it is a running line, up to the widest satin column (10 mm) a satin column, wider a fill. A fill is counted by its area, a satin column or a line by its length, half its outline, each at a low and a high published density, so the answer is a range. Its middle fills the stitch count and the regions fill the colors, marked "from the picture"; change a region's type in the table, or type over either number. It is an estimate, not a digitized design: an outline traced in pixels reads up to about a quarter long on curves.
+Each region's average stroke width is 2 × area ÷ outline: up to 1 mm a running line, up to 10 mm a satin column, wider a fill. A fill is counted by its area, a satin column or line by its length (half its outline), each at a low and a high published density, so the answer is a range. Its middle fills the stitch count and the regions fill the colors, marked "from the picture". Change a region's type in the table, or type over either number. It is an estimate: an outline traced in pixels reads up to a quarter long on curves.
 
 ```picture-example
 Logo width (mm): 100

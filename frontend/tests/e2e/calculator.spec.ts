@@ -311,16 +311,16 @@ test('a picture and its width estimate the stitches, each field says so, and a r
 
   // Leaving the bar out moves both fields, since they still held the estimate's numbers
   await page.getByTestId('picture-type-2').selectOption('ignore')
-  await expect(page.getByTestId('picture-range')).toContainText('1,750 to 4,875 stitches; the middle, 3,312')
-  await expect(form.getByLabel('Stitch count per logo')).toHaveValue('3312')
+  await expect(page.getByTestId('picture-range')).toContainText('1,750 to 4,875 stitches; the middle, 3,313')
+  await expect(form.getByLabel('Stitch count per logo')).toHaveValue('3313')
   await expect(form.getByLabel('Colors')).toHaveValue('2')
 
   // A number typed over the estimate stays the person's own
   await form.getByLabel('Stitch count per logo').fill('4000')
-  await expect(page.getByTestId('mark-stitches')).toHaveText('typed over the estimate\'s 3,312')
+  await expect(page.getByTestId('mark-stitches')).toHaveText('typed over the estimate\'s 3,313')
   await form.getByLabel('Order quantity (pieces)').fill('100')
   await expect(page.getByTestId('from-picture')).toContainText('three-shapes.png · 4.00 x 2.00 in')
-  await expect(page.getByTestId('typed-over-picture').locator('li')).toHaveText([/Stitch count per logo\s*4,000 \(estimate 3,312\)/])
+  await expect(page.getByTestId('typed-over-picture').locator('li')).toHaveText([/Stitch count per logo\s*4,000 \(estimate 3,313\)/])
   await expect(page.getByTestId('math')).toContainText('Stitches estimated from the picture')
 
   await page.getByTestId('save').click()
@@ -328,7 +328,7 @@ test('a picture and its width estimate the stitches, each field says so, and a r
   const href = await page.getByTestId('exports').getByRole('link', { name: 'CSV' }).getAttribute('href')
   const csv = await (await page.request.get(href!)).text()
   expect(csv).toContain('Logo picture,three-shapes.png · 4.00 x 2.00 in')
-  expect(csv).toContain('Typed over the picture\'s estimate,"Stitch count per logo 4,000 (estimate 3,312)"')
+  expect(csv).toContain('Typed over the picture\'s estimate,"Stitch count per logo 4,000 (estimate 3,313)"')
 
   // A file that is not a picture says why and changes nothing
   const again = page.waitForEvent('filechooser')
@@ -338,5 +338,5 @@ test('a picture and its width estimate the stitches, each field says so, and a r
   await expect(form.getByLabel('Stitch count per logo')).toHaveValue('4000')
   await page.getByRole('button', { name: 'Spanish' }).click()
   await expect(page.getByTestId('picture-problem')).toContainText('No es una imagen JPEG o PNG')
-  await expect(page.getByTestId('mark-stitches')).toHaveText('escrito sobre el 3,312 del estimado')
+  await expect(page.getByTestId('mark-stitches')).toHaveText('escrito sobre el 3,313 del estimado')
 })

@@ -200,6 +200,7 @@
       "needsSize": "Escriba el ancho o el alto del logo en la prenda para estimar sus puntadas.",
       "estimating": "Estimando…",
       "range": "Estimado de {low} a {high} puntadas; el punto medio, {middle}, llena las puntadas. {colors}.",
+      "rangePlain": "Estimado de {low} a {high} puntadas, punto medio {middle}. {colors}.",
       "colors": "{n} color | {n} colores",
       "regionsTitle": "Regiones de color",
       "regionsLead": "Cada región se cuenta según su tipo: un relleno por su área, una columna de satín o una línea corrida por su largo. El ancho promedio del trazo elige el tipo; elija otro donde no corresponda.",
@@ -391,7 +392,8 @@
     "picture_size_too_big": "El logo mide más de {maximum} mm, más de lo que esta app acepta. Revise el tamaño.",
     "one_logo_source": "Un trabajo usa un solo origen del logo: un archivo de diseño o una imagen.",
     "low_above_high": "{field} debe ser al menos la densidad baja, {low}.",
-    "line_not_narrower": "{field} debe ser más ancho que la línea corrida más ancha, {line} mm."
+    "line_not_narrower": "{field} debe ser más ancho que la línea corrida más ancha, {line} mm.",
+    "picture_size_too_small": "El tamaño es demasiado pequeño para medir las regiones del logo. Revise el ancho o el alto."
   },
   "guide": {
     "title": "Guía"

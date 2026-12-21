@@ -30,9 +30,9 @@ Un campo llenado dice "del archivo"; si lo cambia, dice "escrito sobre el 3 del 
 
 ## Estime desde una imagen
 
-Sin archivo de diseño, Estimar desde una imagen lee una imagen JPEG o PNG del logo; escriba su ancho o su alto en la prenda y el otro lado sigue las proporciones de la imagen. El fondo de la imagen (su parte transparente, o el color de su orilla) queda fuera, y lo demás se agrupa en 12 regiones de color como máximo. La aplicación lee la imagen en esta computadora y solo conserva sus números.
+Sin archivo de diseño, Estimar desde una imagen lee una imagen JPEG o PNG del logo. Escriba su ancho o su alto en la prenda; el otro lado sigue las proporciones de la imagen. El fondo (transparente, o el color de la orilla) queda fuera, y lo demás se agrupa en 12 regiones de color como máximo. La aplicación lee la imagen en esta computadora y guarda su nombre y sus números, no la imagen.
 
-El ancho promedio del trazo de cada región es 2 × área ÷ contorno. Hasta la línea corrida más ancha (1 mm) es una línea corrida, hasta la columna de satín más ancha (10 mm) una columna de satín, y más ancha un relleno. Un relleno se cuenta por su área, una columna de satín o una línea por su largo, la mitad de su contorno, cada uno con una densidad publicada baja y una alta, así que la respuesta es un rango. Su punto medio llena las puntadas y las regiones llenan los colores, marcados "de la imagen"; cambie el tipo de una región en la tabla, o escriba sobre cualquiera de los dos números. Es un estimado, no un diseño digitalizado: un contorno trazado en píxeles sale hasta una cuarta parte más largo en las curvas.
+El ancho promedio del trazo de cada región es 2 × área ÷ contorno: hasta 1 mm una línea corrida, hasta 10 mm una columna de satín, más ancha un relleno. Un relleno se cuenta por su área, una columna de satín o una línea por su largo (la mitad de su contorno), cada uno con una densidad publicada baja y una alta, así que la respuesta es un rango. Su punto medio llena las puntadas y las regiones llenan los colores, marcados "de la imagen". Cambie el tipo de una región en la tabla, o escriba sobre cualquiera de los dos números. Es un estimado: un contorno trazado en píxeles sale hasta una cuarta parte más largo en las curvas.
 
 ```picture-example
 Ancho del logo (mm): 100

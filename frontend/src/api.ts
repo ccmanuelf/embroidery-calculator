@@ -76,7 +76,7 @@ export interface PictureRegion {
 }
 
 /** What the backend read from a logo's picture, plus the size the person typed for one of its sides, in mm. The
- * picture itself is not kept: only these numbers travel back with a run. */
+ * picture itself is not kept: these fields travel back with a run, and the picture does not. */
 export interface Picture {
   name: string
   format: 'PNG' | 'JPEG'

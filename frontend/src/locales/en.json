@@ -200,6 +200,7 @@
       "needsSize": "Type the logo's width or height on the garment to estimate its stitches.",
       "estimating": "Estimating…",
       "range": "Estimated {low} to {high} stitches; the middle, {middle}, fills the stitch count. {colors}.",
+      "rangePlain": "Estimated {low} to {high} stitches, middle {middle}. {colors}.",
       "colors": "{n} color | {n} colors",
       "regionsTitle": "Color regions",
       "regionsLead": "Each region is counted by its type: a fill by its area, a satin column or running line by its length. The average stroke width picks the type; pick another where it reads wrong.",
@@ -391,7 +392,8 @@
     "picture_size_too_big": "The logo is more than {maximum} mm across, more than this app takes. Check the size.",
     "one_logo_source": "A job takes one logo source: a design file or a picture.",
     "low_above_high": "{field} must be at least the low density, {low}.",
-    "line_not_narrower": "{field} must be wider than the widest running line, {line} mm."
+    "line_not_narrower": "{field} must be wider than the widest running line, {line} mm.",
+    "picture_size_too_small": "The size is too small to measure the logo's regions. Check the width or height."
   },
   "guide": {
     "title": "Guide"

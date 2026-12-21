@@ -119,6 +119,15 @@ export function otherSideMm(picture: Pick<Picture, 'width_px' | 'height_px' | 's
     : picture.size_mm * picture.width_px / picture.height_px
 }
 
+/** Whether a new estimate moves a logo field: the first estimate after a picture is read fills it; a later one moves
+ * it only while it is empty or still holds the last estimate's number, so a number the person typed stays theirs. */
+export function estimateMoves(typed: string, before: number | null, fillFirst: boolean) {
+  const now = typed.trim()
+  if (before === null)
+    return fillFirst
+  return now === '' || Number(now) === before
+}
+
 /** What the embroidery answer shows, in the floor's order (owner, Dec 20): the rate (per head, per operator, then the
  * whole job; per hour, then per shift), the time to finish, then the people, read from one result. */
 export function answerOf(view: ResultView | null) {

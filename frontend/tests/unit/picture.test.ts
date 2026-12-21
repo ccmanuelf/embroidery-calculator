@@ -4,7 +4,7 @@ import { createApp, h, nextTick } from 'vue'
 import { api } from '@/api'
 import ResultDetails from '@/components/embroidery/ResultDetails.vue'
 import { i18n } from '@/i18n'
-import { otherSideMm, shownArea, shownLength, typedSizeMm } from '@/lib/embroidery'
+import { estimateMoves, otherSideMm, shownArea, shownLength, typedSizeMm } from '@/lib/embroidery'
 import { store } from '@/store'
 
 // Estimating a logo's stitches from a picture: the page sends the picture as it is to its own backend, turns the side
@@ -110,12 +110,26 @@ async function render(v: ResultView) {
   return host.querySelector('[data-testid="from-picture"]')
 }
 
+describe('which logo fields a new estimate moves', () => {
+  it('fills both fields with the first estimate after a picture is read, and none after reopening saved inputs', () => {
+    expect(estimateMoves('5000', null, true)).toBe(true)
+    expect(estimateMoves('5000', null, false)).toBe(false)
+  })
+
+  it('moves a field that is empty or still holds the last estimate, and keeps a number the person typed', () => {
+    expect(estimateMoves('3444', 3444, false)).toBe(true)
+    expect(estimateMoves(' ', 3444, false)).toBe(true)
+    expect(estimateMoves('4000', 3444, false)).toBe(false)
+    expect(estimateMoves('3444.0', 3444, false)).toBe(true)
+  })
+})
+
 describe('a result estimated from a picture', () => {
   it('names the picture, its size and range, and the inputs still holding the estimate', async () => {
     const panel = await render(view(['stitches', 'colors'], []))
     expect(panel?.textContent).toContain('Logo 7.png · 3.94 x 1.97 in')
     expect(panel?.querySelector('[data-testid="from-picture-range"]')?.textContent)
-      .toBe('Estimated 1,894 to 4,994 stitches; the middle, 3,444, fills the stitch count. 3 colors.')
+      .toBe('Estimated 1,894 to 4,994 stitches, middle 3,444. 3 colors.')
     expect(panel?.querySelector('[data-testid="from-picture-chips"]')?.textContent).toContain('3,444')
     expect(panel?.querySelector('[data-testid="typed-over-picture"]')).toBeNull()
   })

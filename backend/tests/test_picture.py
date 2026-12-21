@@ -135,11 +135,42 @@ def test_a_file_that_is_not_a_logo_picture_is_refused_by_name(data, name, code) 
     assert err.value.code == code
 
 
-def test_a_picture_with_too_many_pixels_is_refused_before_it_is_decoded() -> None:
-    wide = encoded(Image.new("L", (8000, 6000), 255))
+@pytest.mark.parametrize("size", [(8000, 6000), (20000, 10000)])
+def test_a_picture_with_too_many_pixels_is_refused_before_it_is_decoded(size) -> None:
+    # 48 million pixels is past the app's own limit; 200 million is past Pillow's, which refuses it at the header
+    wide = encoded(Image.new("1", size, 1))
+    assert len(wide) < picture.MAX_BYTES
     with pytest.raises(PictureError) as err:
         read_picture(wide, "wide.png")
     assert err.value.code == "too_many_pixels"
+
+
+def test_a_size_too_small_to_measure_is_refused_by_name_and_no_saved_result_is_left_unreadable(app) -> None:
+    solo = local(app)
+    job, _ = picture_job(solo)
+    tiny = {**job["picture"], "size_mm": 0.001}
+    r = solo.post("/api/picture/estimate", json={"picture": tiny})
+    assert r.status_code == 422 and r.json()["detail"]["error"] == "picture_size_too_small"
+    before = len(solo.get("/api/results").json())
+    r = solo.post("/api/calculate", json={"inputs": {**job, "picture": tiny}})
+    assert r.status_code == 422 and r.json()["detail"] == {"error": "picture_size_too_small", "field": "picture",
+                                                           "params": {}}
+    assert len(solo.get("/api/results").json()) == before
+
+
+def test_a_middle_that_falls_on_a_half_rounds_up_as_the_spreadsheet_does(solo) -> None:
+    # the bar left out: 1,750 + 4,875 = 6,625 at 4 in wide, so the middle is 3,312.5, shown 3,313
+    job, _ = picture_job(solo, 101.6)
+    regions = [job["picture"]["regions"][0], {**job["picture"]["regions"][1], "type": "ignore"},
+               job["picture"]["regions"][2]]
+    pic = {**job["picture"], "regions": regions}
+    est = solo.post("/api/picture/estimate", json={"picture": pic}).json()
+    assert (est["low"], est["high"], est["middle"]) == (1750, 4875, 3313)
+    view = solo.post("/api/calculate", json={"inputs": {**job, "picture": pic, "stitches": 3313, "colors": 2}}).json()
+    assert view["output"]["from_picture"] == ["stitches", "colors"]
+    book = load_workbook(io.BytesIO(solo.get(f"/api/results/{view['id']}/export/xlsx").content), data_only=True)
+    cached = {row[2]: row[3] for row in book["Math"].iter_rows(values_only=True) if row[2]}
+    assert cached["pic_middle"] == 3313
 
 
 @pytest.mark.parametrize("change,code", [
@@ -216,13 +247,13 @@ def test_a_picture_over_the_limit_is_refused_before_it_is_read(solo) -> None:
     r = solo.post("/api/picture", params={"name": "big.png"}, content=chunks(),
                   headers={"Content-Type": "application/octet-stream"})
     assert r.status_code == 413 and r.json()["detail"] == picture.too_large()
-    # a picture between the general request limit and its own is read
-    big = Image.effect_noise((900, 900), 64).convert("RGB")
-    ImageDraw.Draw(big).rectangle([0, 0, 899, 30], fill="white")
-    data = encoded(big)
+    # a picture between the general request limit and its own is read: the three shapes, stored without compression
+    big = three_shapes().resize((1000, 500), Image.Resampling.NEAREST)
+    data = encoded(big, compress_level=0)
     assert 1_000_000 < len(data) < picture.MAX_BYTES
-    assert post_picture(solo, data).status_code in (200, 422)
-    assert post_picture(solo, data).json().get("detail", {}).get("error") != "too_large"
+    r = post_picture(solo, data)
+    assert r.status_code == 200, r.text
+    assert len(r.json()["regions"]) == 3
 
 
 def test_every_role_that_runs_a_job_can_read_a_picture_and_a_reader_cannot(app) -> None:
@@ -300,7 +331,7 @@ def test_every_formula_of_the_picture_step_lands_on_the_estimate(solo) -> None:
     assert values["pic_scale"] == 0.5 and values["pic_low_total"] == 1894 and values["pic_high_total"] == 4994
     assert (values["pic_low_1"], values["pic_high_3"], values["pic_stroke_2"]) == (1650, 74, 4.44)
     for f in step["formulas"]:
-        assert f["value"] == round(f["exact"], f["decimals"]), f["code"]
+        assert f["value"] == mathview.shown(f["exact"], f["decimals"]), f["code"]
     texts = [mathview.as_text(f["formula"]) for f in step["formulas"]]
     assert "Stitches, low, region 1 (#c80000), fill = (((Area, region 1 (#c80000) (mm²)) ÷ (mm² per cm²)) × " \
            "(Fill density, low (stitches per cm²)))" in texts

@@ -220,9 +220,9 @@ def _picture(inputs: dict, settings: dict, design: dict | None) -> dict | None:
         raise InputError("one_logo_source", "picture")
     try:
         checked = picture.check_picture(value)
+        return {**checked, "estimate": picture.estimate(checked, settings)}
     except picture.PictureError as err:
         raise InputError(err.code, "picture", **err.params) from None
-    return {**checked, "estimate": picture.estimate(checked, settings)}
 
 
 def _due_date(inputs: dict, today: date) -> date | None:

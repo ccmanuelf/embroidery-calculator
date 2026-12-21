@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
+from decimal import ROUND_HALF_UP, Decimal
 
 from app import threadmath as tm
 
@@ -67,7 +68,12 @@ def larger(*t): return Term("fn", op="larger", terms=[_leaf(x) for x in t])
 
 
 def shown(value: float, decimals: int | None) -> float:
-    return value if decimals is None else round(value, decimals)
+    """Rounded as the XLSX's ROUND rounds it, a half away from zero (3,312.5 shows 3,313), so the screen, the PDF and a
+    spreadsheet that recalculates agree. The number is taken at its shortest decimal form, as it is written."""
+    if decimals is None or not math.isfinite(value):
+        return value
+    exact = Decimal(repr(value)).quantize(Decimal(1).scaleb(-decimals), rounding=ROUND_HALF_UP)
+    return float(exact)
 
 
 def show_number(value: float, decimals: int | None = None) -> str:

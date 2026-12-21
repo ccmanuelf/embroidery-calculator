@@ -24,7 +24,7 @@ from collections import Counter
 
 from PIL import Image, ImageChops, ImageFilter, UnidentifiedImageError
 
-from app import designfile
+from app import designfile, mathview
 
 # The largest picture the app takes, as bytes and as pixels: far past a logo's artwork, and small enough to read fast.
 MAX_BYTES = 8_000_000
@@ -82,6 +82,9 @@ def _open(data: bytes, name: str) -> Image.Image:
         raise PictureError("not_a_picture")
     try:
         image = Image.open(io.BytesIO(data), formats=FORMATS)
+    except Image.DecompressionBombError:
+        # Pillow refuses a header past twice its own pixel limit before this module can count them.
+        raise PictureError("too_many_pixels", maximum_mp=MAX_PIXELS // 1_000_000) from None
     except (UnidentifiedImageError, OSError):
         raise PictureError("not_a_picture") from None
     # Checked from the header, before the pixels are decoded.
@@ -221,8 +224,8 @@ def read_picture(data: bytes, name: str | None = None) -> dict:
 # ---------------------------------------------------------------- the estimate
 
 def _round(value: float, decimals: int) -> float:
-    """As the math view rounds a shown value (app.mathview.shown)."""
-    return round(value, decimals)
+    """As the math view rounds a shown value: a half away from zero, as the XLSX's ROUND does."""
+    return mathview.shown(value, decimals)
 
 
 def scale(picture: dict) -> float:
@@ -246,7 +249,7 @@ def estimate(picture: dict, settings: dict) -> dict:
     for r in picture["regions"]:
         area = _round(1.0 * r["pixels"] * s * s, AREA_DECIMALS)
         outline = _round(1.0 * r["edges"] * s, OUTLINE_DECIMALS)
-        stroke = _round((2.0 * area) / outline, STROKE_DECIMALS) if outline else 0.0
+        stroke = _round((2.0 * area) / outline, STROKE_DECIMALS) if outline else 0.0  # refused below
         auto = "line" if stroke <= line_max else "satin" if stroke <= satin_max else "fill"
         used = auto if r["type"] == "auto" else r["type"]
         if used == "ignore":
@@ -259,6 +262,9 @@ def estimate(picture: dict, settings: dict) -> dict:
             low, high = (_round(((outline / 2) / 10) * d, 0) for d in density[used])
         regions.append({**r, "area_mm2": area, "outline_mm": outline, "stroke_mm": stroke, "auto_type": auto,
                         "used_type": used, "low": low, "high": high})
+    # A size so small that a region measures nothing has no stroke width to sort it by (and nothing to sew).
+    if s == 0 or any(r["area_mm2"] == 0 or r["outline_mm"] == 0 for r in regions):
+        raise PictureError("picture_size_too_small")
     counted = [r for r in regions if r["used_type"] != "ignore"]
     low = sum(r["low"] for r in counted)
     high = sum(r["high"] for r in counted)

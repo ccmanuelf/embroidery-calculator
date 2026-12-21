@@ -30,7 +30,7 @@ import ResultDetails from '@/components/embroidery/ResultDetails.vue'
 import { api, ApiError } from '@/api'
 import { useGuide } from '@/composables/useGuide'
 import { useUndoNote } from '@/composables/useUndoNote'
-import { blankInputs, DESIGN_FILE_MAX_BYTES, designSize, hasRequired, numberFormat, otherSideMm, payload, PICTURE_MAX_BYTES, requiredFields, sampleInputs, shownArea, shownLength, typedSizeMm } from '@/lib/embroidery'
+import { blankInputs, DESIGN_FILE_MAX_BYTES, designSize, estimateMoves, hasRequired, numberFormat, otherSideMm, payload, PICTURE_MAX_BYTES, requiredFields, sampleInputs, shownArea, shownLength, typedSizeMm } from '@/lib/embroidery'
 import { kept, resetKept } from '@/lib/calcState'
 import type { KeptRow } from '@/lib/calcState'
 import { isRowPaste, readRows } from '@/lib/paste'
@@ -472,9 +472,7 @@ async function estimate() {
       return
     const before = pictureEstimate.value
     for (const key of PICTURE_FIELDS) {
-      const now = String(job[key]).trim()
-      const move = before === null ? fillOnEstimate : (now === '' || Number(now) === guessOf(before, key))
-      if (move)
+      if (estimateMoves(String(job[key]), before === null ? null : guessOf(before, key), fillOnEstimate))
         job[key] = String(guessOf(est, key))
     }
     fillOnEstimate = false
@@ -508,7 +506,9 @@ const rangeLine = computed(() => {
   if (!est)
     return ''
   const f = numberFormat(locale.value)
-  return t('job.picture.range', {
+  // "fills the stitch count" only while the field holds the middle; a typed number is the person's own.
+  const fills = String(job.stitches).trim() !== '' && Number(job.stitches) === est.middle
+  return t(fills ? 'job.picture.range' : 'job.picture.rangePlain', {
     low: f(est.low, 0),
     high: f(est.high, 0),
     middle: f(est.middle, 0),

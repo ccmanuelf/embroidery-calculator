@@ -95,7 +95,11 @@ gave it, which the person can change (fill, satin, running line or left out). A 
 marked "typed over the estimate's N". For the made-up three-shape picture of the known answers, 100 mm wide: 1,894
 to 4,994 stitches, middle 3,444, 3 colors. The result, the PDF, the XLSX, the CSV and the hand-off file carry the
 picture's name, size, range and marks. A file that is not a JPEG or PNG picture, is cut short, is too large or shows
-nothing apart from its background stops with a message that says which, and leaves the fields as they were.
+nothing apart from its background stops with a message that says which, and leaves the fields as they were. 【C】 Dec
+21, proposals: the region table shows each region's color, area, average stroke width and low to high stitches beside
+its type; reading a picture stops using a design file read before it, and reading a design file stops using the
+picture, each with Undo; the X beside the picture stops using it, with Undo, and keeps its numbers as typed values, as
+with a design file.
 
 ## Expectations
 
@@ -416,7 +420,8 @@ Nothing leaves the machine, as far as the backend's code paths (`backend/app/`) 
 (`frontend/src/api.ts`, all to its own `/api`) show. Exports are files the user downloads. A DST file goes to the
 app's own backend (`POST /api/design-file`, the one call the page makes with it), which reads it in memory; the file
 itself is not kept, and a saved result keeps its name, size and numbers. A logo picture goes the same way to
-`POST /api/picture`; its estimate is asked of `POST /api/picture/estimate` with the numbers read, never the picture;
+`POST /api/picture`; its estimate is asked of `POST /api/picture/estimate`, whose call in `frontend/src/api.ts`
+(`estimatePicture`) sends the numbers read, not the picture;
 the picture itself is not kept, and a saved result keeps its name, measurements, typed size and region types.
 
 ## Out of scope
