@@ -71,6 +71,7 @@ const JOB_FIELDS: Record<string, string> = {
   heads_per_operator: 'job.headsPerOperator',
   due_date: 'job.dueDate',
   stitches_per_color: 'job.perColor',
+  design_file: 'job.file.field',
   username: 'signIn.username',
   password: 'signIn.password',
   role: 'accounts.role',

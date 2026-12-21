@@ -269,17 +269,39 @@ def _safe(row: list) -> list:
     return [_cell(v) for v in row]
 
 
-def _header(view: dict, lang: str) -> list[list[str]]:
+def design_file_line(view: dict, units: str) -> str | None:
+    """The design file's name and size, as one line, when the logo's numbers came from one."""
+    file = view["output"]["inputs_used"].get("design_file")
+    if not file:
+        return None
+    # Millimetres with the metric switch on, as the page shows it; otherwise inches.
+    name = file["name"] or "DST"
+    if Units(units).metric:
+        return f'{name} · {_num(file["width_mm"], 1)} x {_num(file["height_mm"], 1)} mm'
+    return f'{name} · {_num(file["width_mm"] / 1000 / M_PER_IN, 2)} x {_num(file["height_mm"] / 1000 / M_PER_IN, 2)} in'
+
+
+def from_file_line(view: dict, lang: str) -> str:
+    """The inputs that still hold the design file's numbers, by name and value."""
+    used = view["output"]["inputs_used"]
+    return ", ".join(f'{INPUT_LABELS[lang][n]} {_num(used[n], 0)}' for n in view["output"].get("from_file", []))
+
+
+def _header(view: dict, lang: str, units: str = "us") -> list[list[str]]:
     w = WORDS[lang]
-    return [[w["result"], view["name"]], [w["run_by"], view["run_by"]], [w["run_at"], view["run_at"]],
+    rows = [[w["result"], view["name"]], [w["run_by"], view["run_by"]], [w["run_at"], view["run_at"]],
             [w["settings_version"], str(view["settings_version"])]]
+    line = design_file_line(view, units)
+    if line:
+        rows += [[w["design_file"], line], [w["from_file_inputs"], from_file_line(view, lang) or w["none"]]]
+    return rows
 
 
 def to_csv(view: dict, lang: str, units: str) -> bytes:
     w = WORDS[lang]
     buf = io.StringIO()
     out = csv.writer(buf)
-    for row in _header(view, lang):
+    for row in _header(view, lang, units):
         out.writerow(_safe(row))
     out.writerow([])
     out.writerow([w["section"], w["item"], w["per_piece"], w["per_order"], w["per_time"], w["unit"]])
@@ -398,7 +420,9 @@ def _source(q: "mathview.Q", view: dict, lang: str) -> str:
     r = REPORT[lang]
     kind, _, name = q.src.partition(":")
     if kind == "input":
-        return r["src_default"] if name in view["output"].get("defaults_used", []) else r["src_typed"]
+        if name in view["output"].get("defaults_used", []):
+            return r["src_default"]
+        return r["src_file"] if name in view["output"].get("from_file", []) else r["src_typed"]
     if kind == "setting":
         row = next((s for s in view["settings"] if s["name"] == name), None)
         if row is None:
@@ -949,8 +973,11 @@ def pdf_report(view: dict, lang: str, units: str) -> report_kit.Report:
     def head_words(code: str) -> tuple[str, None]:
         return (f'IF({code}=1,"{x["head"]}","{x["heads"]}")', None)
 
+    from_file = set(out.get("from_file", []))
+
     def inp(label: str, name: str, value: str, live: K.Live | None = None) -> K.Condition:
-        return K.Condition(label, value, [x["default"]] if name in defaults else [], live=live)
+        tags = [x["default"]] if name in defaults else [x["from_file"]] if name in from_file else []
+        return K.Condition(label, value, tags, live=live)
 
     def setting(name: str, value: str | None = None, code: str | None = None) -> K.Condition:
         row = settings.get(name)
@@ -1172,7 +1199,9 @@ def pdf_report(view: dict, lang: str, units: str) -> report_kit.Report:
     ] + ([] if hooped else [(x["frame_change"] if op else x["hoop_change"],
                              f'{_num(values.get("hoop_change_s", 0) / 60, 2)} min')]) + [(x[e["event"]], f'{_num(e["seconds"] / 60, 2)} min') for e in m["optional_events"]]
     events = [x[e["event"]] for e in m["optional_events"]]
+    file_line = design_file_line(view, units)
     cycle_conditions = [
+        *([K.Condition(x["c_design_file"], file_line)] if file_line else []),
         stitches_condition,
         inp(x["c_colors"], "colors", str(used["colors"]), L("{v}", v=("colors", None))),
         inp(x["c_trims"], "trims", str(used["trims"]), L("{v}", v=("trims", None))),
@@ -1284,7 +1313,7 @@ def pdf_report(view: dict, lang: str, units: str) -> report_kit.Report:
                                    x["heads_unit"] if m["heads"] != 1 else x["head"],
                                    x["cover_people_off"].format(heads=m["heads"], head_word=head_word(m["heads"])),
                                    "people")
-    # The rate's three levels in Manuel's order: per head, per operator (with the operator model on), whole job.
+    # The rate's three levels in the owner's order: per head, per operator (with the operator model on), whole job.
     has_op = rt.get("per_operator_hour") is not None
     rate_template = x["cover_rate_op"] if has_op else x["cover_rate"]
     rate_op = {"op": _num(rt["per_operator_hour"], 1)} if has_op else {}
@@ -1428,6 +1457,10 @@ def handoff(view: dict, purpose: str) -> dict:
         flags.append("Estimated until verified: " + ", ".join(SETTINGS["en"].get(n, n) for n in estimated))
     if any(n not in costs for n in view["one_run_changes"]):
         flags.append("Changed for this run only: " + ", ".join(SETTINGS["en"].get(n, n) for n in view["one_run_changes"] if n not in costs))
+    if out["inputs_used"].get("design_file"):
+        read = from_file_line(view, "en")
+        flags.append(f'Read from the design file {out["inputs_used"]["design_file"]["name"]}: {read}' if read
+                     else f'Design file {out["inputs_used"]["design_file"]["name"]}: no logo input holds its numbers now')
     flags += [warning_text("en", x) for x in out["warnings"]]
     return {
         "format_version": FORMAT_VERSION,

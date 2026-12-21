@@ -11,7 +11,10 @@ embroidery supervisor asks: the rate first (pieces an hour and a shift, for one 
 whole job), then the time to finish the order (and, with a due date, whether it fits), then the people and heads it
 needs. *See the math* opens every result as a named formula with this run's numbers, so it can be checked by hand.
 Only the stitch count, colors and quantity are needed; every other input has a default, and the result names the
-ones it used. A first visit opens a sample order taken from a published textile study.
+ones it used. *Read a DST file* fills the stitch count, colors and trims from the logo's Tajima DST file (read by
+[pyembroidery](https://github.com/EmbroidePy/pyembroidery) in memory; the file itself is not kept). A DST file's
+records carry no thread colors, so colors counts the blocks of stitches between its color stops. A first visit opens a sample order taken from a
+published textile study.
 
 Capacity counts the operator as well as the machine: each head makes a piece no faster than the machine sews it or
 the operator serves it, whichever is slower, and the answer says how many people the machine needs. The handling time

@@ -1,5 +1,5 @@
 // What the embroidery screens share: the sample order, how numbers are written, and the answer read from a result.
-import type { Inputs, Lists, ResultView } from '@/api'
+import type { DesignFile, Inputs, Lists, ResultView, Units } from '@/api'
 
 /** The fields only the person can know. Every other input falls back to a default, which the result names. */
 export const requiredFields = ['stitches', 'colors', 'quantity'] as const
@@ -72,6 +72,18 @@ export function numberFormat(locale: string) {
   const intl = locale === 'es' ? 'es-MX' : 'en-US'
   return (value: number, decimals: number) =>
     new Intl.NumberFormat(intl, { minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(value)
+}
+
+/** The largest design file the page sends, the backend's own limit (backend/app/designfile.py, MAX_BYTES). */
+export const DESIGN_FILE_MAX_BYTES = 1_000_000
+
+/** A design file's width x height, in inches or, with the metric switch, millimetres: the one place the page writes
+ * it, rounded as the exports round it (half away from zero). */
+export function designSize(file: Pick<DesignFile, 'width_mm' | 'height_mm'>, units: Units, locale: string) {
+  const f = numberFormat(locale)
+  return units === 'metric'
+    ? `${f(file.width_mm, 1)} x ${f(file.height_mm, 1)} mm`
+    : `${f(file.width_mm / 25.4, 2)} x ${f(file.height_mm / 25.4, 2)} in`
 }
 
 /** What the embroidery answer shows, in the floor's order (owner, Dec 20): the rate (per head, per operator, then the

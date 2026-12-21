@@ -57,6 +57,7 @@ def test_the_app_has_exactly_the_routes_the_page_calls(site: Path) -> None:
         ("/api/health", ("GET",)), ("/api/me", ("GET",)), ("/api/session", ("POST",)),
         ("/api/session", ("DELETE",)), ("/api/mode", ("POST",)), ("/api/settings", ("GET",)),
         ("/api/settings", ("PUT",)), ("/api/settings/versions", ("GET",)), ("/api/calculate", ("POST",)), ("/api/preview", ("POST",)),
+        ("/api/design-file", ("POST",)),
         ("/api/last-inputs", ("GET",)), ("/api/results", ("GET",)), ("/api/results/{result_id}", ("GET",)),
         ("/api/results/{result_id}/export/{fmt}", ("GET",)), ("/api/users", ("GET",)),
         ("/api/users", ("POST",)), ("/api/users/{user_id}", ("PATCH",)),

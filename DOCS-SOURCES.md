@@ -29,7 +29,7 @@ code* is not tested: update it by hand when a toolchain pin moves.
 
 Docs addresses come from each package's own metadata at the version in *Checked at*: `homepage` in its `package.json`
 on npm, `project_urls` on PyPI (Documentation where it is given, otherwise Homepage). Read on 2026-11-19 from the npm
-registry and PyPI; the pages themselves were not opened from the session that wrote them.
+registry and PyPI (`pyembroidery` on 2026-12-21); the pages themselves were not opened from the session that wrote them.
 
 ## Dependencies
 
@@ -66,6 +66,7 @@ registry and PyPI; the pages themselves were not opened from the session that wr
 | `sqlalchemy` | `backend/requirements.in` | 2.1.9 | https://docs.sqlalchemy.org |
 | `openpyxl` | `backend/requirements.in` | 3.1.5 | https://openpyxl.readthedocs.io/en/stable/ |
 | `fpdf2` | `backend/requirements.in` | 2.9.0 | https://py-pdf.github.io/fpdf2/ |
+| `pyembroidery` | `backend/requirements.in` | 1.5.1 | https://github.com/EmbroidePy/pyembroidery |
 | `httpx` | `backend/requirements-dev.in` | 0.29.0 | https://www.python-httpx.org |
 
 ## Exempt

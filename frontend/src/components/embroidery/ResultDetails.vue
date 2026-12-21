@@ -1,19 +1,20 @@
 <script setup lang="ts">
 import type { ColDef } from 'ag-grid-community'
-import type { ResultView } from '@/api'
+import type { DesignFile, ResultView } from '@/api'
 import type { Formula } from '@/lib/formula'
-import { IconAlertTriangle, IconListDetails, IconMathFunction, IconSettings, IconTable } from '@tabler/icons-vue'
+import { IconAlertTriangle, IconFileUpload, IconListDetails, IconMathFunction, IconSettings, IconTable } from '@tabler/icons-vue'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import FormulaLine from '@/components/calc/FormulaLine.vue'
 import MathStep from '@/components/calc/MathStep.vue'
 import DataGrid from '@/components/shared/DataGrid.vue'
-import { fieldName } from '@/store'
+import { designSize, numberFormat } from '@/lib/embroidery'
+import { fieldName, store } from '@/store'
 
 // Under the answer: the inputs that took a default, the math behind every number (rule 16), the heads compared,
 // any warning, and the settings the result used (read-only to Creator and Reader, beside the result they shape).
 const props = defineProps<{ view: ResultView, mathId: string }>()
-const { t } = useI18n()
+const { t, locale } = useI18n()
 
 function grid(columns: string[], rows: string[][], numeric: number[] = [], wide = 1) {
   const defs: ColDef[] = columns.map((header, i) => ({
@@ -47,6 +48,20 @@ const defaults = computed(() => {
     return { name, label: fieldName(name), value: String(value) }
   })
 })
+// The logo's design file, when one was read: its name and size, and the inputs that still hold its numbers (an input
+// typed over the file's number is typed, and says nothing here).
+const designFile = computed(() => {
+  const file = props.view.output.inputs_used?.design_file as null | DesignFile
+  if (!file)
+    return null
+  const f = numberFormat(locale.value)
+  const used = props.view.output.inputs_used
+  const fromFile = ((props.view.output.from_file ?? []) as string[]).map(name => ({ name, label: fieldName(name), value: f(Number(used[name]), 0) }))
+  const blocks = file.stitches_per_color.length > 1
+    ? t('job.file.perColor', { list: file.stitches_per_color.map(n => f(n, 0)).join(' · ') })
+    : ''
+  return { name: file.name || t('job.file.unnamed'), size: designSize(file, store.units, locale.value), fromFile, blocks }
+})
 const asFormula = (f: unknown) => f as Formula
 </script>
 
@@ -60,6 +75,18 @@ const asFormula = (f: unknown) => f as Formula
       <ul class="chips">
         <li v-for="d in defaults" :key="d.name" class="dchip"><span>{{ d.label }}</span><b class="num">{{ d.value }}</b></li>
       </ul>
+    </section>
+
+    <section v-if="designFile" class="panel" aria-labelledby="file-heading" data-testid="from-file">
+      <div class="ph">
+        <h3 id="file-heading" class="hic"><IconFileUpload class="ic" aria-hidden="true" />{{ t('result.fromFile') }}</h3>
+        <span class="muted num">{{ designFile.name }} · {{ designFile.size }}</span>
+      </div>
+      <ul v-if="designFile.fromFile.length" class="chips">
+        <li v-for="d in designFile.fromFile" :key="d.name" class="dchip"><span>{{ d.label }}</span><b class="num">{{ d.value }}</b></li>
+      </ul>
+      <p v-else class="muted">{{ t('result.fromFileNone') }}</p>
+      <p v-if="designFile.blocks" class="muted num mt-2" data-testid="from-file-blocks">{{ designFile.blocks }}</p>
     </section>
 
     <section v-if="view.math?.length" :id="mathId" class="panel" :aria-labelledby="`${mathId}-heading`" data-testid="math">

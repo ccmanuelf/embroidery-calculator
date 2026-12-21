@@ -219,3 +219,60 @@ test('a typed bobbin life is used and marked as typed', async ({ page }) => {
   const csv = await (await page.request.get(href!)).text()
   expect(csv).toContain('Bobbin changes counted every (typed),,"25,000",,stitches')
 })
+
+// A made-up DST logo, built byte by byte: the 512-byte header, a block of 30 stitches moving right, three jumps (one
+// trim), a color stop, a block of 20 stitches moving down, and the end record. No real design file is used.
+function dstLogo() {
+  const header = Buffer.alloc(512, 0x20)
+  header.write('LA:e2e logo', 0, 'latin1')
+  const right = [0x01, 0x00, 0x03] // a stitch 0.1 mm to the right
+  const down = [0x80, 0x00, 0x03] // a stitch 0.1 mm down
+  const jump = [0x01, 0x00, 0x83] // a jump 0.1 mm to the right
+  const records = [
+    ...Array.from({ length: 30 }, () => right),
+    jump,
+    jump,
+    jump,
+    [0x00, 0x00, 0xC3], // a color stop
+    ...Array.from({ length: 20 }, () => down),
+    [0x00, 0x00, 0xF3], // the end
+  ]
+  return Buffer.concat([header, Buffer.from(records.flat())])
+}
+
+test('a DST file fills the logo, each field says where its number came from, and the exports say so too', async ({ page }) => {
+  await firstVisit(page)
+  await page.getByTestId('start-own').click()
+  const form = page.getByTestId('job-form')
+  const chooser = page.waitForEvent('filechooser')
+  await page.getByTestId('design-file-pick').click()
+  await (await chooser).setFiles({ name: 'e2e-logo.dst', mimeType: 'application/octet-stream', buffer: dstLogo() })
+  // 50 stitches in two blocks; three jumps after a stitch make one trim; 3.2 x 2.0 mm of stitches
+  await expect(form.getByLabel('Stitch count per logo')).toHaveValue('50')
+  await expect(form.getByLabel('Colors')).toHaveValue('2')
+  await expect(form.getByLabel('Trims')).toHaveValue('1')
+  await expect(page.getByTestId('design-file-summary')).toContainText('e2e-logo.dst: 50 stitches in 2 colors, 1 trim, 0.13 x 0.08 in')
+  await expect(page.getByTestId('design-file-summary')).toContainText('Stitches in each color block: 30 · 20')
+  for (const key of ['stitches', 'colors', 'trims'])
+    await expect(page.getByTestId(`mark-${key}`)).toHaveText('from file')
+  await form.getByLabel('Order quantity (pieces)').fill('100')
+  await form.getByLabel('Colors').fill('3')
+  await expect(page.getByTestId('mark-colors')).toHaveText('typed over the file')
+  await expect(page.getByTestId('from-file')).toContainText('e2e-logo.dst · 0.13 x 0.08 in')
+  await expect(page.getByTestId('from-file').locator('li')).toHaveText([/Stitch count per logo\s*50/, /Trims\s*1/])
+
+  await page.getByTestId('save').click()
+  await expect(page.getByTestId('exports')).toBeVisible()
+  const href = await page.getByTestId('exports').getByRole('link', { name: 'CSV' }).getAttribute('href')
+  const csv = await (await page.request.get(href!)).text()
+  expect(csv).toContain('Design file,e2e-logo.dst · 0.13 x 0.08 in')
+  expect(csv).toContain('Read from the design file,"Stitch count per logo 50, Trims 1"')
+
+  // A file that is not a DST design says why and changes nothing
+  const again = page.waitForEvent('filechooser')
+  await page.getByTestId('design-file-pick').click()
+  await (await again).setFiles({ name: 'photo.png', mimeType: 'image/png', buffer: Buffer.from('\x89PNG not a design') })
+  await expect(page.getByTestId('design-file-problem')).toContainText('That is not a DST design file')
+  await expect(form.getByLabel('Stitch count per logo')).toHaveValue('50')
+  await expect(form.getByLabel('Colors')).toHaveValue('3')
+})

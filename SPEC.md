@@ -78,6 +78,14 @@ Given the S7 small logo of 1,000 pieces due in 14 days, then the answer says it 
 against 166.67) and that 2 heads of this kind and 1 person would finish it by then. A due date of today or earlier
 stops with a message that names it.
 
+### S10 — A logo read from its DST file (【M】 Dec 20)
+Given a Tajima DST file of a logo, when a Creator reads it on the job form, then the stitch count, the colors and the
+trims fill from the file and each says "from file"; the file's name and size (width x height) show beside it. A number
+typed over one of them says "typed over the file", and the result follows the field. The result, the PDF, the XLSX,
+the CSV and the hand-off file name the file and the inputs still read from it. *Stop using* the file (with Undo) keeps
+its numbers as typed values. A file that is not a DST design, is cut short, has no stitches, is over the size limit
+or past the design limits stops with a message that says which, and leaves the fields as they were.
+
 ## Expectations
 
 - 【M】 It estimates; it does not measure. mm per stitch is an effective average that moves with density, underlay,
@@ -86,6 +94,9 @@ stops with a message that names it.
   commercial source was found.
 - 【M】 The roll form counts no labor or machine time for cutting backing pieces.
 - Caps, sleeves and tubular items use smaller or special backing; the hoop-plus-margin rule may overstate them.
+- The DST records carry no thread colors, only color-change stops (【C】 Dec 21, from the format; the thread lines some
+  tools add to the header are not read): colors counts the blocks of stitches between stops, so a design that
+  returns to a color counts that block again. The page and the guide say so.
 - 【M】 Every rate and cost value is a flat round placeholder. Real rates are set by each user and never enter this
   repository.
 
@@ -104,7 +115,8 @@ estimated and flagged until verified. Lengths show in yards and inches by defaul
 
 | Input | Tier | Default | Source |
 |---|---|---|---|
-| Stitch count per logo | Everyday | required | Read from the design file; a DST header carries it |
+| Stitch count per logo | Everyday | required | Read from the design file: the stitch records of a DST file are counted (*Reading a DST file*) |
+| Design file (DST) | Everyday, optional | none | Fills stitch count, colors and trims, which stay editable (【M】 Dec 20); read in memory by the backend, the file itself not kept, its name, size and numbers saved with the result (【C】 Dec 21, *Reading a DST file*) |
 | Stitches per color | Everyday | not given: one total | Needed only to count cones per color |
 | Colors | Everyday | required | Design file |
 | Trims | Everyday | 0 | Wilcom runtime settings |
@@ -195,6 +207,29 @@ shown in yards and inches unless the metric switch is on (1 yd = 0.9144 m, 1 in 
 Only stitch count, colors and quantity are needed. Every other everyday input falls back to its default, and each
 result names the inputs that used one (*Filled with defaults*), on screen and in every export.
 
+### Reading a DST file
+
+【M】 Dec 20: the logo's numbers come from its DST file instead of being typed, read with pyembroidery (MIT, pinned).
+The rules below are 【C】 Dec 21, proposals for the owner's approval.
+
+A Tajima DST file is a 512-byte header and 3-byte records. The backend checks the header (it opens with the `LA:`
+label field), that an end record is there and that the file is at most 1,000,000 bytes (the request limit), then
+reads it in memory; the read writes no file and no database row (`test_the_page_reads_a_file_and_nothing_is_kept`
+counts both).
+
+- Stitches = the stitch records (jumps and color stops not counted).
+- Colors = the blocks of stitches between color stops; a stop with no stitches after it adds none.
+- Trims = runs of three or more jumps after a stitch (pyembroidery's default). Trims count in machine time (trims x
+  trim seconds), as typed trims do.
+- Width and height = the extent of the stitches, in mm (the file's unit is 0.1 mm); shown and saved, read by no formula.
+- A design of more than 1,000 color blocks or more than 10,000 mm across is refused, at the read and at the run.
+- An input is "from file" while it holds the file's number (compared as a number); typed over, it is "typed"; left
+  empty, a default. The run compares the file's numbers with the inputs and computes from the inputs, so the same
+  numbers typed give the same result (`test_a_run_says_which_logo_inputs_came_from_the_file`).
+
+The file's stitches per color block show beside it and on the result, but do not fill the stitches per color rows:
+a design that returns to a color would count a cone for each block (【C】 Dec 21, a proposal).
+
 ### Outputs
 
 - **The answer leads, in the floor's order (【M】 Dec 20):** the rate (pieces an hour, then a shift; per head, per
@@ -254,6 +289,7 @@ result names the inputs that used one (*Filled with defaults*), on screen and in
 | AC13 | Capacity is the slower of machine and operator; the people needed, the operators per heads row and the operators' minutes come from the same calculation on the screen, the exports and the hand-off file | `backend/tests/test_operator.py`, `test_api.py::test_heads_per_operator_is_an_everyday_input_named_when_it_takes_its_default`, `test_report.py`, e2e `calculator.spec.ts` |
 | AC14 | The answer, the PDF and the XLSX follow the floor's order (rate, time, people; per head, per operator, whole job; an hour, then a shift), and the inputs the order a job arrives | `backend/tests/test_report.py`, `frontend/tests/unit/answer-people.test.ts`, e2e `calculator.spec.ts` |
 | AC15 | A due date says whether the order fits, with the hours to spare or short, and the heads and people that would finish it by then; a date of today or earlier stops with its name | `backend/tests/test_face.py`, `test_api.py::test_a_due_date_reaches_the_answer_the_tables_and_the_report`, the guide's third worked example |
+| AC16 | A DST file fills stitches, colors and trims, marked "from file" on the form, the result, the PDF, the XLSX, the CSV and the hand-off file; a number typed over one is "typed"; a bad, cut-short, empty or oversized file stops with its reason and changes no field; the read writes no file or database row; the file's size reads the same on the screen and in the exports (one rounding rule, tested on both sides) | `backend/tests/test_designfile.py`, `frontend/tests/unit/design-file.test.ts`, e2e `calculator.spec.ts` |
 | AC11 | Solo mode binds to 127.0.0.1 only, and answers only this computer | README, `frontend/scripts/backend.js`, `backend/app/auth.py`, `test_solo_mode_answers_only_this_computer` |
 
 ## Known-answer checks
@@ -282,6 +318,7 @@ Inputs: one logo of 10,000 stitches, 5 colors, 6 trims, 1,500 pieces, 1 piece pe
 | Same, at 450 or 650 spm | machine side 7.178 or 5.810 min, still under 10: the same 48 and 192 | exact to the shown digits | by hand |
 | Same, 6 heads per operator | 2.5 x 6 = 15 min a head: 32 a head, 192 an operator in 8 h | exact | by hand |
 | Same, rate (4 heads per operator) | 6 an hour and 48 a shift per head; 24 and 192 per operator; 20.83 shifts of 8 h for 1,000 pieces; the head waits 10 − 5.233 = 4.77 min a piece | exact to the shown digits | by hand |
+| A DST file built by hand: 30 stitches 0.1 mm right, three jumps, a color stop, 20 stitches 0.1 mm down, the end | 50 stitches; 2 colors (blocks of 30 and 20); 1 trim; 3.2 x 2.0 mm = 0.13 x 0.08 in | exact | the DST record layout, by hand (`test_the_known_answer_built_by_hand_from_the_record_layout`) |
 | Same, due in 14 days | 14 / 7 x 46 = 92 machine hours; 92 − 166.67 = 74.67 h short; 10 x 1,000 / (92 x 60) = 1.81, so 2 heads; 2 / 4 = 0.5, so 1 person | exact to the shown digits | by hand |
 
 ## Sources (retrieved 2026-12-14)
@@ -305,7 +342,9 @@ estimates; every default can be changed in the settings.
 ## Where data goes
 
 Nothing leaves the machine, as far as the backend's code paths (`backend/app/`) and the page's network calls
-(`frontend/src/api.ts`, all to its own `/api`) show. Exports are files the user downloads.
+(`frontend/src/api.ts`, all to its own `/api`) show. Exports are files the user downloads. A DST file goes to the
+app's own backend (`POST /api/design-file`, the one call the page makes with it), which reads it in memory; the file
+itself is not kept, and a saved result keeps its name, size and numbers.
 
 ## Out of scope
 
@@ -355,4 +394,5 @@ written from that calculator's spec, run against the same known-answer tests. It
 Waits on the owner's recorded approval. Changes after approval: 【M】 Dec 20, the operator model (handling time per
 piece, heads per operator, capacity the slower of machine and operator, people needed); its multi-head and frames
 rule is 【C】, a proposal. 【M】 Dec 20, the floor's own face (S8, AC14) and the due date (S9, AC15); the 8 h shift
-default and the due-date heads spanning machines are 【C】, proposals.
+default and the due-date heads spanning machines are 【C】, proposals. 【M】 Dec 20, reading the logo from its DST file
+(S10, AC16); the reading rules and leaving the stitches per color rows unfilled are 【C】, proposals.

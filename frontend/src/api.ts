@@ -52,6 +52,19 @@ export interface Settings {
 
 export interface ColorRow { stitches: string, thread_item_id: string }
 
+/** What the backend read from a logo's DST file (backend/app/designfile.py). The DST records carry no thread colors,
+ * only the stops where the machine changes color, so colors counts the blocks of stitches between those stops. */
+export interface DesignFile {
+  name: string
+  format: 'DST'
+  stitches: number
+  colors: number
+  trims: number
+  width_mm: number
+  height_mm: number
+  stitches_per_color: number[]
+}
+
 // Numbers travel as the text the person typed; the backend checks them and names the field it refuses.
 export interface Inputs {
   stitches: string
@@ -71,6 +84,7 @@ export interface Inputs {
   heads_per_operator: string
   due_date: string
   stitches_per_color?: ColorRow[]
+  design_file?: DesignFile
 }
 
 export interface Shown {
@@ -126,11 +140,13 @@ export class ApiError extends Error {
   }
 }
 
+// A file goes as it is, as the request body; anything else goes as JSON.
 async function call<T>(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, body?: unknown): Promise<T> {
+  const raw = body instanceof Blob
   const response = await fetch(path, {
     method,
-    headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    headers: body === undefined ? {} : { 'Content-Type': raw ? 'application/octet-stream' : 'application/json' },
+    body: body === undefined ? undefined : raw ? body : JSON.stringify(body),
     credentials: 'same-origin',
   })
   let answer: any = null
@@ -164,6 +180,8 @@ export const api = {
     call<ResultView>('POST', `/api/calculate?${new URLSearchParams({ lang, units })}`, body),
   preview: (body: RunBody, lang: Lang, units: Units) =>
     call<ResultView>('POST', `/api/preview?${new URLSearchParams({ lang, units })}`, body),
+  readDesignFile: (file: File) =>
+    call<DesignFile>('POST', `/api/design-file?${new URLSearchParams({ name: file.name })}`, file),
   lastInputs: () => call<{ inputs: Partial<Inputs> | null }>('GET', '/api/last-inputs'),
   results: () => call<ResultRow[]>('GET', '/api/results'),
   result: (id: number, lang: Lang, units: Units) =>

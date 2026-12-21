@@ -20,6 +20,14 @@ La respuesta se actualiza mientras escribe, y nada se guarda hasta que presiona 
 
 Para contar conos por color, agregue una fila por color con sus puntadas y su hilo. Puede pegar filas copiadas de una hoja de cálculo: ponga el cursor en el primer campo de una fila y pegue, y las filas se llenan desde ahí. Enter en la última fila agrega una nueva. Cada color se redondea hacia arriba a conos enteros por su cuenta, y la página avisa cuando las filas no suman las puntadas o no coinciden con el número de colores.
 
+## Lea un archivo DST
+
+Leer un archivo DST, en la parte del logo de la orden, llena las puntadas, los colores y los cortes con un archivo de diseño Tajima DST. Las puntadas son las que cose la máquina; los saltos y los paros de color no se cuentan. Tres o más saltos seguidos después de una puntada cuentan como un corte (el valor predeterminado del lector de archivos). El ancho y el alto del diseño aparecen junto al archivo; ninguna fórmula los usa.
+
+Los registros de un archivo DST no traen colores de hilo, sino los paros donde la máquina cambia de color. Los colores cuentan los bloques de puntadas entre paros, así que un diseño que regresa a un color ya usado cuenta ese bloque otra vez: compárelo con la hoja de corrida.
+
+Un campo llenado dice "del archivo"; si lo cambia, dice "escrito sobre el archivo". El resultado y las exportaciones siguen lo que tiene el campo. La aplicación lee el archivo en memoria y no guarda el archivo; su nombre, su tamaño y sus números se guardan con el resultado. La X junto al archivo deja de usarlo y conserva sus números como valores escritos.
+
 ## Lea la respuesta
 
 La respuesta se lee como un supervisor planea una orden: el ritmo, luego el tiempo, luego las personas.
