@@ -60,6 +60,8 @@ Materiales a comprar está junto a la respuesta: conos de hilo de aguja, bobinas
 
 Ver el cálculo abre el cálculo detrás de cada número. Cada resultado es una fórmula con nombre y cada grupo entre paréntesis, y luego la misma fórmula con los números de esta corrida, para que cualquiera la rehaga a mano. Cada fórmula usa los números de la línea anterior tal como se muestran.
 
+Bajo la respuesta, el cálculo, las cabezas comparadas, la tabla completa de Resultados y la Configuración usada empiezan plegados, para que la respuesta vaya primero. Cada uno se abre con su propio botón Mostrar y se cierra con Ocultar; Ver el cálculo abre el cálculo. Las entradas que tomaron un valor predeterminado, el archivo o la imagen del logo y cada aviso siempre se muestran.
+
 La tabla Cabezas comparadas muestra la misma orden desde 1 cabeza: minutos por pieza, piezas por hora y por semana, las horas de máquina y semanas que toma la orden, y los operadores que necesitan esas cabezas. Llega hasta las cabezas de la máquina elegida, así que su última fila es el resultado de arriba; escriba un número de 1 a 24 en Cabezas comparadas, hasta, para ver más o menos filas.
 
 La verificación de la bobina muestra cuántas puntadas dura una bobina. Cuando el cambio de bobina está activado, el tiempo de máquina cuenta un cambio cada vez que una bobina se acaba, así que los dos números son iguales. Si sabe cuánto duran sus bobinas, escríbalo en Puntadas que dura una bobina: el tiempo de máquina usa entonces su número, y el resultado lo marca como escrito. Las advertencias van debajo de las cuentas, cada una nombra su fila.

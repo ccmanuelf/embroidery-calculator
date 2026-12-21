@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
@@ -10,6 +10,13 @@ async function firstVisit(page: Page) {
   await page.route('**/api/last-inputs', route => route.fulfill({ json: { inputs: null } }))
   await page.goto('/')
   await expect(page.getByTestId('job-form')).toBeVisible()
+}
+
+// The working detail under the answer starts folded; this opens one section with its own button.
+async function openFold(scope: Page | Locator, section: string) {
+  const toggle = scope.getByTestId(section).getByTestId('fold-toggle')
+  await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
 }
 
 // The guide's first worked example: 10,000 stitches, 5 colors, 6 trims, 1,500 pieces on Machine 2.
@@ -54,6 +61,7 @@ test('a job answers while it is typed, names its defaults, and its saved result 
   await expect(page.getByTestId('tile-cones')).toContainText('22')
   await expect(page.getByTestId('tile-backing')).toContainText('1,575')
   await expect(page.getByTestId('defaults-used')).toContainText('Hoop 1')
+  await openFold(page, 'heads')
   const heads = page.getByTestId('result-heads')
   // Left empty, the heads table stops at Machine 2's own 6 heads, and its last row is this machine's pieces per week
   await expect(heads.locator('.ag-row')).toHaveCount(6)
@@ -110,13 +118,63 @@ test('the settings show each default the way its dropdown names it', async ({ pa
 
 test('the math behind every number shows each formula with this run\'s numbers', async ({ page }) => {
   await workedJob(page)
-  await page.getByRole('button', { name: 'See the math' }).click()
   const math = page.getByTestId('math')
+  // Folded until asked for; See the math opens it and takes the reader there
+  await expect(math.getByTestId('fold-toggle')).toHaveAttribute('aria-expanded', 'false')
+  await expect(math.getByTestId('math-body')).toBeHidden()
+  await page.getByRole('button', { name: 'See the math' }).click()
+  await expect(math.getByTestId('fold-toggle')).toHaveAttribute('aria-expanded', 'true')
+  await expect(math.getByTestId('math-body')).toBeVisible()
   // nine steps: the operator model adds People after Capacity, and the rate follows them
   await expect(math.getByTestId('math-step')).toHaveCount(9)
   await expect(math).toContainText('Head minutes per piece = larger of ((Head minutes per piece, machine side), (Head minutes per piece, operator side))')
   await expect(math).toContainText('= ((((10000) × (1) × (6)) ÷ (1000)) × ((1) + ((20) ÷ (100)))) = 72')
   await expect(math).toContainText('Pieces per week = ((Pieces per machine hour) × (Machine hours per week))')
+})
+
+test('the answer leads and the working detail starts folded, each section one press away', async ({ page }) => {
+  await workedJob(page)
+  await expect(page.getByTestId('answer-value')).toHaveText('4.4')
+  // The answer, what to buy and the inputs that took a default stay in view
+  await expect(page.getByTestId('tile-cones')).toBeVisible()
+  await expect(page.getByTestId('defaults-used')).toBeVisible()
+  // Each detail section shows its heading and a button; its content waits behind it
+  const folded = { math: 'math-step', heads: 'result-heads', rows: 'result-rows', 'settings-used': 'result-settings' }
+  for (const [section, content] of Object.entries(folded)) {
+    const toggle = page.getByTestId(section).getByTestId('fold-toggle')
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    await expect(page.getByTestId(section).getByTestId(content).first()).toBeHidden()
+    const body = await toggle.getAttribute('aria-controls')
+    await expect(page.locator(`[id="${body}"]`)).toBeHidden()
+  }
+  // The button names its section for a screen reader, and opens and closes from the keyboard
+  await expect(page.getByRole('button', { name: 'Show Results' })).toHaveCount(1)
+  const rows = page.getByTestId('rows').getByTestId('fold-toggle')
+  await rows.focus()
+  await page.keyboard.press('Enter')
+  await expect(rows).toHaveAttribute('aria-expanded', 'true')
+  await expect(page.getByTestId('result-rows').locator('.ag-row').first()).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Hide Results' })).toBeFocused()
+  await page.keyboard.press('Space')
+  await expect(rows).toHaveAttribute('aria-expanded', 'false')
+  await expect(page.getByTestId('result-rows')).toBeHidden()
+  // Opening one leaves the others as they were
+  await expect(page.getByTestId('settings-used').getByTestId('fold-toggle')).toHaveAttribute('aria-expanded', 'false')
+})
+
+test('a saved result opens folded too, with every number behind its button', async ({ page }) => {
+  await workedJob(page)
+  await page.getByLabel('Result name (optional)').fill('E2E folded')
+  await page.getByTestId('save').click()
+  await expect(page.getByTestId('exports')).toBeVisible()
+  await page.getByRole('tab', { name: 'Saved results' }).click()
+  await page.getByRole('tabpanel').locator('.ag-row', { hasText: 'E2E folded' }).click()
+  await expect(page.getByTestId('result-name')).toHaveText('E2E folded')
+  const saved = page.getByTestId('result')
+  await expect(saved.getByTestId('math').getByTestId('fold-toggle')).toHaveAttribute('aria-expanded', 'false')
+  await expect(saved.getByTestId('math-body')).toBeHidden()
+  await openFold(saved, 'settings-used')
+  await expect(saved.getByTestId('result-settings').locator('.ag-row').first()).toBeVisible()
 })
 
 test('the form asks in the order a job arrives, and the answer reads rate, time, people', async ({ page }) => {
@@ -151,6 +209,7 @@ test('a due date says whether the order fits and what would finish it', async ({
 
 test('the heads table goes as far as the person picks', async ({ page }) => {
   await workedJob(page, '4')
+  await openFold(page, 'heads')
   await expect(page.getByTestId('result-heads').locator('.ag-row')).toHaveCount(4)
   await page.getByLabel('Heads compared, up to (1 to 24)').fill('12')
   await expect(page.getByTestId('result-heads').locator('.ag-row')).toHaveCount(12)

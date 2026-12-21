@@ -7,6 +7,7 @@ import AnswerCard from '@/components/calc/AnswerCard.vue'
 import TickBar from '@/components/calc/TickBar.vue'
 import { motionAllowed } from '@/composables/useMotion'
 import { answerOf, numberFormat } from '@/lib/embroidery'
+import { reveal } from '@/lib/folds'
 
 // The answer card in the embroidery floor's own order (owner, Dec 20): the rate first (pieces an hour, then a shift;
 // per head, per operator, then the whole job), then the time to finish the order, then the people the machine needs.
@@ -135,6 +136,8 @@ const slim = computed(() => (people.value ? `${second.value} · ${people.value.h
 function seeTheMath() {
   if (!props.mathId)
     return
+  // The math starts folded under the answer: open it, then take the reader to it.
+  reveal(props.mathId)
   document.getElementById(props.mathId)?.scrollIntoView({ behavior: motionAllowed() ? 'smooth' : 'auto', block: 'start' })
   document.getElementById(`${props.mathId}-heading`)?.focus({ preventScroll: true })
 }
