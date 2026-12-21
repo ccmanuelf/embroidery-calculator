@@ -65,6 +65,19 @@ machine, then each head waits for its operator: 2.5 min of handling x 4 heads pe
 head and 192 an operator in an 8 h shift, with 0.25 operators and 1 person needed, limited by the operator. Slowing the
 head to 450 or 650 spm gives the same output; 6 heads per operator give 32 a head and the same 192 an operator.
 
+### S8 — The floor's own face (【M】 Dec 20)
+Given a job, when the answer shows, then it reads the way a supervisor plans a job: the rate first, as pieces an
+hour then a shift, per head, per operator, then the whole job; then the time to finish (machine hours, shifts,
+weeks); then the people and heads needed. The inputs follow the order a job arrives: the logo (stitches, colors),
+the order (quantity, due date), the floor (machine, its speed, heads per operator). The PDF and the XLSX open in the
+same order, with the logo and order details after the people and the math at the end. For the S7 small logo: 6 an
+hour and 48 a shift per head, 24 and 192 per operator; the head waits 4.77 min a piece for its operator.
+
+### S9 — A due date (【M】 Dec 20, "One and two")
+Given the S7 small logo of 1,000 pieces due in 14 days, then the answer says it is 74.67 h short (92 machine hours
+against 166.67) and that 2 heads of this kind and 1 person would finish it by then. A due date of today or earlier
+stops with a message that names it.
+
 ## Expectations
 
 - 【M】 It estimates; it does not measure. mm per stitch is an effective average that moves with density, underlay,
@@ -133,6 +146,8 @@ estimated and flagged until verified. Lengths show in yards and inches by defaul
 | Heads per operator (the everyday default) | Configurator | 4 | 【M】 Dec 20 |
 | Single heads hooped on | Configurator | machine (or frames) | 【C】 Dec 20, a proposal: a single head is hooped on the machine unless the shop uses spare frames; a multi-head machine is taken as hooped on spare frames |
 | Machine hours per week (per machine) | Configurator | legal weekly maximum in Mexico for the plan year; a PowerUser can lower it | 【M】 Dec 16, shared with the cutting room and harness calculators |
+| Due date | Everyday, optional | none | A date after today, up to 3,660 days ahead; left empty, no due-date answer 【M】 Dec 20 |
+| Shift length | Configurator | 8 h (0.5 to 24) | The rate per shift and the shifts for the order 【M】 Dec 20; the 8 h default is 【C】 Dec 20, from S7's 8 h shift |
 
 ### Formulas
 
@@ -162,6 +177,14 @@ shown in yards and inches unless the metric switch is on (1 yd = 0.9144 m, 1 in 
   60 / head minutes per piece x heads per operator; operator hours per order = machine hours per order x operators.
 - Capacity: pieces per machine hour = 60 / machine minutes per piece; pieces per week = that x machine hours per
   week. No blended pool of hours; any reduction would be one named setting, and there is none.
+- Rate (【M】 Dec 20): pieces an hour per head = 60 / head minutes per piece (with the operator model off, cycle x
+  logos / pieces per hoop); per operator = pieces per operator hour; whole job = pieces per machine hour. Each per
+  shift = per hour x shift length. Shifts for the order = machine hours per order / shift length.
+- Head waiting per piece = head minutes per piece − machine side (0 when the machine sets the pace).
+- Due date (【M】 Dec 20): machine hours to the due date = days from today x machine hours per week / 7; hours to
+  spare = those − machine hours per order (short when below 0). Heads to finish by then = head minutes per piece x
+  quantity / (hours to the due date x 60), rounded up, of the picked machine's kind, on as many machines as it takes
+  (【C】 Dec 20); people = those heads / heads per operator, rounded up, with the operator model on.
 - Heads compared: for 1 head up to the heads the person picks (1 to 24; left empty, the picked machine's own heads),
   machine minutes per piece = cycle x logos / (heads x pieces per hoop), with
   pieces per machine hour, pieces per week, machine hours for the order and weeks for the order, using the picked
@@ -174,9 +197,16 @@ result names the inputs that used one (*Filled with defaults*), on screen and in
 
 ### Outputs
 
-- **The answer leads:** pieces per week, with the order's weeks and machine hours under it and, with the operator
-  model on, the people the machine needs beside its heads and what limits the pace; the materials to buy sit
-  beside it.
+- **The answer leads, in the floor's order (【M】 Dec 20):** the rate (pieces an hour, then a shift; per head, per
+  operator, then the whole job), then the time to finish (machine hours, shifts, weeks, and the due date when there
+  is one), then the people and heads needed, what limits the pace and how long a head waits; the materials to buy
+  sit beside it. The slim bar a scrolled page keeps at the top holds the rate and the people needed. The time bar
+  measures the order against the machine hours to the due date, and turns amber only for hours short of it; with no
+  due date it measures against one week as a yardstick, with no warning color, and the words under it say which.
+- **Tables:** each row gives its value per piece, per order, or per period (an hour, a shift, a week or a cycle), in
+  that column, with its unit.
+- **XLSX:** every formula also stores its calculated value, so a previewer that does not calculate shows the numbers
+  and sentences; a spreadsheet program recalculates on open.
 - **The math:** every result is a named formula in plain words, every group in parentheses, followed by the same
   formula with this run's numbers. Each formula uses the shown numbers of the one before it, so it can be redone by
   hand. The backend builds it once (`backend/app/mathview.py`) for the screen, the PDF and the XLSX;
@@ -189,12 +219,13 @@ result names the inputs that used one (*Filled with defaults*), on screen and in
   (hours and weeks); the number is saved with the result, so the screen and every export show the same rows.
 - **Cost:** thread cost per piece and per order, PowerUser and Admin only.
 - Each result is saved add-only with its inputs, the settings version, one-run changes, who and when.
-- **Exports:** CSV, XLSX, PDF and the JSON hand-off file, each a copy of a saved result. The PDF is a report: the
-  cover with the four answers (capacity, cycle time, materials, cost for PowerUser and Admin), each linking to its
-  section; each section stands alone with the question it answers, the conditions it used (defaults and estimates
-  marked), the answer, a chart and its math; the full tables close it. The XLSX has the same sections, a sheet each,
-  with live formulas on named cells (code-style names such as `pieces_week`) that start from an Inputs sheet, then the
-  result tables.
+- **Exports:** CSV, XLSX, PDF and the JSON hand-off file, each a copy of a saved result. The PDF is a report in the
+  screen's order (【M】 Dec 20): the cover with one line per answer (rate, time to finish, people and heads, logo and
+  order, materials, cost for PowerUser and Admin), each linking to its section; each section stands alone with the
+  question it answers, the conditions it used (defaults and estimates marked), the answer and a chart; the math
+  behind every number follows the sections, and the full tables close it. The XLSX has the same sections, a sheet
+  each, then a Math sheet with live formulas on named cells (code-style names such as `pieces_week`) that start from
+  an Inputs sheet, then the result tables.
 
 ## Approaches considered
 
@@ -219,8 +250,10 @@ result names the inputs that used one (*Filled with defaults*), on screen and in
 | AC8 | The hand-off file carries no rate or cost, whoever exports it | `test_api.py`, `examples/handoff-example.json` |
 | AC9 | Every page call reaches a backend route, and every route has a caller | `backend/tests/test_no_orphans.py` |
 | AC10 | The User Guide's worked examples run through the API and match | `backend/tests/test_guide.py` |
-| AC12 | Every formula in the math view evaluates to the number shown, and the XLSX formulas recalculate to it | `backend/tests/test_mathview.py`, `backend/tests/test_report.py` |
+| AC12 | Every formula in the math view evaluates to the number shown, and the XLSX formulas recalculate to it and store that value | `backend/tests/test_mathview.py`, `backend/tests/test_report.py` |
 | AC13 | Capacity is the slower of machine and operator; the people needed, the operators per heads row and the operators' minutes come from the same calculation on the screen, the exports and the hand-off file | `backend/tests/test_operator.py`, `test_api.py::test_heads_per_operator_is_an_everyday_input_named_when_it_takes_its_default`, `test_report.py`, e2e `calculator.spec.ts` |
+| AC14 | The answer, the PDF and the XLSX follow the floor's order (rate, time, people; per head, per operator, whole job; an hour, then a shift), and the inputs the order a job arrives | `backend/tests/test_report.py`, `frontend/tests/unit/answer-people.test.ts`, e2e `calculator.spec.ts` |
+| AC15 | A due date says whether the order fits, with the hours to spare or short, and the heads and people that would finish it by then; a date of today or earlier stops with its name | `backend/tests/test_face.py`, `test_api.py::test_a_due_date_reaches_the_answer_the_tables_and_the_report`, the guide's third worked example |
 | AC11 | Solo mode binds to 127.0.0.1 only, and answers only this computer | README, `frontend/scripts/backend.js`, `backend/app/auth.py`, `test_solo_mode_answers_only_this_computer` |
 
 ## Known-answer checks
@@ -248,6 +281,8 @@ Inputs: one logo of 10,000 stitches, 5 colors, 6 trims, 1,500 pieces, 1 piece pe
 | Small logo on one head (operator model on): 2,000 stitches, 3 colors, 1,000 pieces, Machine 1 | cycle 2.5 + 14 / 60 = 2.733 min (no hoop change); machine side 2.733 + 2.5 = 5.233 min; operator side 2.5 x 4 = 10 min, the limit; 48 pieces a head and 192 an operator in 8 h; 10,000 machine minutes; 1,104 pieces per operator a week at 46 h | exact to the shown digits | by hand from the defaults |
 | Same, at 450 or 650 spm | machine side 7.178 or 5.810 min, still under 10: the same 48 and 192 | exact to the shown digits | by hand |
 | Same, 6 heads per operator | 2.5 x 6 = 15 min a head: 32 a head, 192 an operator in 8 h | exact | by hand |
+| Same, rate (4 heads per operator) | 6 an hour and 48 a shift per head; 24 and 192 per operator; 20.83 shifts of 8 h for 1,000 pieces; the head waits 10 − 5.233 = 4.77 min a piece | exact to the shown digits | by hand |
+| Same, due in 14 days | 14 / 7 x 46 = 92 machine hours; 92 − 166.67 = 74.67 h short; 10 x 1,000 / (92 x 60) = 1.81, so 2 heads; 2 / 4 = 0.5, so 1 person | exact to the shown digits | by hand |
 
 ## Sources (retrieved 2026-12-14)
 
@@ -319,4 +354,5 @@ written from that calculator's spec, run against the same known-answer tests. It
 
 Waits on the owner's recorded approval. Changes after approval: 【M】 Dec 20, the operator model (handling time per
 piece, heads per operator, capacity the slower of machine and operator, people needed); its multi-head and frames
-rule is 【C】, a proposal.
+rule is 【C】, a proposal. 【M】 Dec 20, the floor's own face (S8, AC14) and the due date (S9, AC15); the 8 h shift
+default and the due-date heads spanning machines are 【C】, proposals.

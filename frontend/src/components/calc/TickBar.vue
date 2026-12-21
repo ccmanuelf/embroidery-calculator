@@ -3,8 +3,10 @@ import { computed } from 'vue'
 
 // How full the horizon is, at a glance beside the answer: a row of thin ticks fills with the share used. Past the
 // horizon, the ticks rescale so the horizon sits at a line, and the ticks past it turn amber. Its words are in the
-// answer card; the bar itself is hidden from screen readers.
-const props = withDefaults(defineProps<{ used: number, horizon: number, ticks?: number }>(), { ticks: 48 })
+// answer card; the bar itself is hidden from screen readers. With warn off (a horizon that is only a yardstick, such
+// as one week with no due date to meet), the ticks past the line stay in the filled color: going past it is no warning.
+const props = withDefaults(defineProps<{ used: number, horizon: number, ticks?: number, warn?: boolean }>(),
+  { ticks: 48, warn: true })
 
 const cells = computed(() => {
   const total = props.ticks
@@ -15,7 +17,8 @@ const cells = computed(() => {
     return Array.from({ length: total }, (_, i) => (i < filled ? 'filled' : 'empty'))
   }
   const at = Math.min(total - 1, Math.max(1, Math.round((props.horizon / props.used) * total)))
-  return Array.from({ length: total }, (_, i) => (i < at ? 'filled' : i === at ? 'over horizon' : 'over'))
+  const past = props.warn ? 'over' : 'filled'
+  return Array.from({ length: total }, (_, i) => (i < at ? 'filled' : i === at ? `${past} horizon` : past))
 })
 </script>
 

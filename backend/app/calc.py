@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
+from datetime import date
 
 from app import threadmath as tm
 
@@ -57,6 +58,10 @@ INPUT_MAX = 100_000_000
 MAX_HEADS = 24
 # Heads one operator tends, as the setting's own ceiling in the seed file.
 MAX_HEADS_PER_OPERATOR = 100
+# How far ahead a due date can be, in days (ten years): past it a date is more likely a typing slip than a plan.
+MAX_DUE_DAYS = 3660
+# The shift length a result falls back to when it was saved before the setting existed (the seed file's value).
+DEFAULT_SHIFT_HOURS = 8
 # Inputs that take a default when left empty (SPEC 2): everything but stitches, colors and quantity.
 DEFAULTED_INPUTS = ("trims", "logos", "pieces_per_hoop", "layers", "hoop_id", "topping", "thread_item_id",
                     "machine_id", "bobbin_id", "compare_heads", "heads_per_operator")
@@ -170,11 +175,67 @@ def _material(kind: str, cut_l_in: float, cut_w_in: float, pieces_per_garment: f
     return out
 
 
-def calculate(inputs: dict, settings: dict, lists: dict) -> dict:
-    """Run one job. inputs: everyday values; settings: name -> value; lists: the four lists."""
+def _due_date(inputs: dict, today: date) -> date | None:
+    """The order's due date, an ISO date (YYYY-MM-DD), or None when it is left empty. It must fall after today,
+    since the days left before it are what the order can use."""
+    value = inputs.get("due_date")
+    if value in (None, ""):
+        return None
+    if not isinstance(value, str):
+        raise InputError("not_a_date", "due_date")
+    try:
+        due = date.fromisoformat(value.strip())
+    except ValueError:
+        raise InputError("not_a_date", "due_date") from None
+    if due <= today:
+        raise InputError("due_after_today", "due_date", today=today.isoformat())
+    if (due - today).days > MAX_DUE_DAYS:
+        raise InputError("due_too_far", "due_date", maximum=MAX_DUE_DAYS)
+    return due
+
+
+def rate_block(machine: dict, capacity: dict, operator: dict | None, shift_hours: float) -> dict:
+    """Pieces per hour, then per shift, per head, per operator and for the whole job (owner, Dec 20).
+
+    One head makes a piece every head minutes per piece: the machine's minutes per piece times its heads, in both
+    modes (with the operator model on, minutes per piece is the head pace divided by the heads). The whole job is the
+    machine with all its heads; an operator's rate exists only with the operator model on.
+    """
+    head_min = machine["min_per_piece"] * machine["heads"]
+    head_hour = 60 / head_min
+    op_hour = operator["pieces_per_operator_hour"] if operator else None
+    job_hour = capacity["pieces_per_machine_hour"]
+    return {
+        "shift_hours": shift_hours,
+        "head_min_per_piece": head_min,
+        "per_head_hour": head_hour,
+        "per_head_shift": head_hour * shift_hours,
+        "per_operator_hour": op_hour,
+        "per_operator_shift": op_hour * shift_hours if operator else None,
+        "per_job_hour": job_hour,
+        "per_job_shift": job_hour * shift_hours,
+        "shifts_for_order": machine["hours_per_order"] / shift_hours,
+    }
+
+
+def with_face(output: dict, settings: dict) -> dict:
+    """A result saved before the rate block existed gets it from its own stored numbers, at the shift length its
+    settings carry or, saved before that setting existed, the seed file's 8 h. Nothing stored changes."""
+    if "rate" in output:
+        return output
+    shift = settings.get("shift_hours") or DEFAULT_SHIFT_HOURS
+    return {**output, "rate": rate_block(output["machine"], output["capacity"], output.get("operator"), shift),
+            "due": output.get("due")}
+
+
+def calculate(inputs: dict, settings: dict, lists: dict, today: date | None = None) -> dict:
+    """Run one job. inputs: everyday values; settings: name -> value; lists: the four lists; today: the day the run
+    counts a due date from (the computer's own date when not given)."""
+    today = today or date.today()
     stitches = _require_int(inputs, "stitches", 1)
     colors = _require_int(inputs, "colors", 1)
     quantity = _require_int(inputs, "quantity", 1)
+    due = _due_date(inputs, today)
     trims = _require_int(inputs, "trims", 0, default=0)
     logos = _require_int(inputs, "logos", 1, default=1)
     per_hoop = _require_int(inputs, "pieces_per_hoop", 1, default=1)
@@ -446,6 +507,8 @@ def calculate(inputs: dict, settings: dict, lists: dict) -> dict:
         operators = heads / per_operator
         operator = {
             "handling_min": handling,
+            # How long a head stands sewn and waiting for its operator on each piece; 0 when the machine sets the pace.
+            "head_wait_min": head_pace - head_machine,
             "heads_per_operator": per_operator,
             "hooping": "machine" if hooped_on_machine else "frames",
             "head_min_machine": head_machine,
@@ -476,6 +539,32 @@ def calculate(inputs: dict, settings: dict, lists: dict) -> dict:
             "operators": n_heads / per_operator if operator_on else None,
         })
 
+    rate = rate_block(machine_out, capacity, operator, _setting(settings, "shift_hours"))
+
+    # The due date (owner, Dec 20, "One and two"): the weeks left to it, at the machine hours a week capacity already
+    # uses, say whether the order fits; and at this machine's pace per head, how many heads, and with the operator
+    # model on how many people, would finish it by then. Heads may be more than one machine has: they are heads of
+    # this machine's kind, on as many machines as it takes.
+    due_out = None
+    if due is not None:
+        days = (due - today).days
+        hours_available = days / 7 * hours_week
+        heads_exact = head_pace * quantity / (hours_available * 60)
+        heads_due = tm.whole_up(heads_exact)
+        due_out = {
+            "due_date": due.isoformat(),
+            "from_date": today.isoformat(),
+            "days_left": days,
+            "weeks_left": days / 7,
+            "hours_available": hours_available,
+            "hours_spare": hours_available - machine_out["hours_per_order"],
+            "fits": machine_out["hours_per_order"] <= hours_available,
+            "heads_needed_exact": heads_exact,
+            "heads_needed": heads_due,
+            "operators_needed_exact": heads_due / per_operator if operator_on else None,
+            "people_needed": tm.whole_up(heads_due / per_operator) if operator_on else None,
+        }
+
     # Cost: needle thread only (SPEC 4), PowerUser and Admin see it
     price = _setting(settings, "cone_price")
     cost = {
@@ -498,6 +587,7 @@ def calculate(inputs: dict, settings: dict, lists: dict) -> dict:
             "hoop_id": hoop["id"], "thread_item_id": thread_item["id"], "machine_id": machine["id"],
             "bobbin_id": bobbin["id"], "topping": topping_on, "compare_heads": compare_heads,
             "bobbin_stitches": bobbin_typed, "heads_per_operator": per_operator,
+            "due_date": due.isoformat() if due else None,
             "stitches_per_color": [{"stitches": s, "thread_item_id": it["id"]} for it, s in rows] if per_color else [],
         },
         "defaults_used": defaults_used,
@@ -508,6 +598,8 @@ def calculate(inputs: dict, settings: dict, lists: dict) -> dict:
         "machine": machine_out,
         "capacity": capacity,
         "operator": operator,
+        "rate": rate,
+        "due": due_out,
         "head_comparison": head_comparison,
         "cost": cost,
         "cross_check": cross_check,

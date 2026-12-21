@@ -121,6 +121,7 @@ def first_run(db: Session) -> None:
     upgrade_thread_items(db)
     upgrade_bobbin_change(db)
     upgrade_operator_model(db)
+    upgrade_shift_hours(db)
 
 
 def upgrade_thread_items(db: Session) -> None:
@@ -181,6 +182,19 @@ def upgrade_operator_model(db: Session) -> None:
         settings[name] = seed[name]
     db.add(SettingsVersion(version=current.version + 1, settings=settings, lists=copy.deepcopy(current.lists),
                            saved_by="upgrade", note="operator model added: handling time and heads per operator"))
+    db.commit()
+
+
+def upgrade_shift_hours(db: Session) -> None:
+    """Settings saved before the shift length existed get one new version that adds it from the seed file. It only
+    adds the per-shift rates and the shifts for the order; no earlier number changes."""
+    current = latest_settings(db)
+    if "shift_hours" in current.settings:
+        return
+    settings = copy.deepcopy(current.settings)
+    settings["shift_hours"] = seed_settings()["shift_hours"]
+    db.add(SettingsVersion(version=current.version + 1, settings=settings, lists=copy.deepcopy(current.lists),
+                           saved_by="upgrade", note="shift length added: rate per shift and shifts for the order"))
     db.commit()
 
 

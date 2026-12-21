@@ -39,7 +39,8 @@
     "heads_per_operator": {"group": "operator", "value": 4, "unit": "heads", "kind": "number", "min": 1, "max": 100, "integer": true, "source": "default", "estimated": false},
     "single_head_hooping": {"group": "operator", "value": "machine", "unit": "", "kind": "choice", "choices": ["machine", "frames"], "source": "default", "estimated": false},
     "plan_year": {"group": "capacity", "value": 2027, "unit": "", "kind": "number", "min": 2026, "integer": true, "source": "default", "estimated": false},
-    "machine_hours_per_week": {"group": "capacity", "value": null, "unit": "h", "kind": "number", "min": 0.1, "optional": true, "source": "table", "estimated": false, "note": "blank: the legal weekly maximum for the plan year"}
+    "machine_hours_per_week": {"group": "capacity", "value": null, "unit": "h", "kind": "number", "min": 0.1, "optional": true, "source": "table", "estimated": false, "note": "blank: the legal weekly maximum for the plan year"},
+    "shift_hours": {"group": "capacity", "value": 8, "unit": "h", "kind": "number", "min": 0.5, "max": 24, "source": "default", "estimated": false}
   },
   "lists": {
     "thread_items": [

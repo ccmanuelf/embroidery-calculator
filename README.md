@@ -5,10 +5,13 @@ and machine run time, per piece and per order. Each output feeds one of two purp
 quantities) or **capacity planning** (machine hours, pieces per week and the people the machines need). The formulas and a worked example for each
 are in the app's own Guide tab and in [SPEC.md](SPEC.md).
 
-The answer leads: pieces per week, with the materials to buy beside it. *See the math* opens every result as a named
-formula with this run's numbers, so it can be checked by hand. Only the stitch count, colors and quantity are needed;
-every other input has a default, and the result names the ones it used. A first visit opens a sample order taken
-from a published textile study.
+The inputs come in the order a job arrives: the logo (stitch count and colors), then the order (quantity and an
+optional due date), then the floor (machine, heads per operator and the rest). The answer reads in the order an
+embroidery supervisor asks: the rate first (pieces an hour and a shift, for one head, one operator's heads and the
+whole job), then the time to finish the order (and, with a due date, whether it fits), then the people and heads it
+needs. *See the math* opens every result as a named formula with this run's numbers, so it can be checked by hand.
+Only the stitch count, colors and quantity are needed; every other input has a default, and the result names the
+ones it used. A first visit opens a sample order taken from a published textile study.
 
 Capacity counts the operator as well as the machine: each head makes a piece no faster than the machine sews it or
 the operator serves it, whichever is slower, and the answer says how many people the machine needs. The handling time
@@ -67,7 +70,7 @@ four roles:
 | PowerUser | Change settings, lists, rates and costs; see costs; change a setting for one run. |
 | Admin | All of that, plus accounts and the mode. |
 
-Only PowerUser and Admin see a rate or a cost, on screen or in an export.
+Only PowerUser and Admin see a pay rate or a cost, on screen or in an export; the pieces-an-hour rate is for everyone.
 
 To serve a team from another address (for example behind a reverse proxy), set two variables before starting the
 backend:
@@ -101,11 +104,12 @@ the operator model on, it has a second work line, the operators' minutes for the
 fields follow the Calculator conventions note v1.3 (`docs/CONVENTIONS.md`), section 6; an example is
 `examples/handoff-example.json`.
 
-The PDF is a report. Its cover gives the four answers (capacity, cycle time, materials and, for PowerUser and Admin,
-cost), each linking to its section; each section stands alone with its question, conditions, answer, a chart and its
-math; the full tables come last. The XLSX has the same sections, one sheet each, with live formulas on named cells
-that start from an *Inputs* sheet, so changing an input there recalculates every section: the numbers, the conditions,
-the answer sentences and the chart data. The PDF's layout lives in
+The PDF is a report in the same order as the screen. Its cover gives one line for each answer (rate, time to finish,
+people and heads, logo and order, materials and, for PowerUser and Admin, cost), each linking to its section; each
+section stands alone with its question, conditions, answer and a chart; the math behind every number follows the
+sections, and the full tables come last. The XLSX has the same sections, one sheet each, then a *Math* sheet, with
+live formulas on named cells that start from an *Inputs* sheet, so changing an input there recalculates every
+section: the numbers, the conditions, the answer sentences and the chart data. The PDF's layout lives in
 `backend/app/report_kit.py`, which knows nothing about embroidery, so another calculator can reuse it.
 
 ## The shared thread math

@@ -69,6 +69,7 @@ const JOB_FIELDS: Record<string, string> = {
   bobbin_id: 'job.bobbin',
   compare_heads: 'job.compareHeads',
   heads_per_operator: 'job.headsPerOperator',
+  due_date: 'job.dueDate',
   stitches_per_color: 'job.perColor',
   username: 'signIn.username',
   password: 'signIn.password',

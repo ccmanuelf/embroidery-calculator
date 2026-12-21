@@ -242,8 +242,8 @@ def test_every_export_is_a_copy_of_the_saved_result(solo):
     assert any(r[1] == "Cones to buy" and r[3] == "22" for r in rows if len(r) > 3)
     assert any(r[1] == "Needle thread cost on cones to buy" and r[3] == "220.00" for r in rows if len(r) > 3)
     book = load_workbook(io.BytesIO(solo.get(f"{base}/xlsx").content))
-    assert book.sheetnames == ["Summary", "Capacity", "Cycle time", "Materials", "Cost", "Inputs", "Result",
-                               "Heads compared", "Settings used", "Warnings"]
+    assert book.sheetnames == ["Summary", "Rate", "Time to finish", "People and heads", "Logo and order", "Materials",
+                               "Cost", "Math", "Inputs", "Result", "Heads compared", "Settings used", "Warnings"]
     pdf = solo.get(f"{base}/pdf")
     assert pdf.headers["content-type"] == "application/pdf"
     assert "Cones to buy" in pdf_text(pdf.content).splitlines()
@@ -352,11 +352,79 @@ def test_heads_per_operator_is_an_everyday_input_named_when_it_takes_its_default
     # the people the machine needs and the heads table's operators reach the page as the backend works them out
     shown = solo.get(f"/api/results/{view['id']}?lang=en&units=us").json()["shown"]
     assert shown["head_columns"][-1] == "Operators" and shown["heads"][-1][-1] == "0.25"
-    assert ["Capacity planning", "People needed", "", "1", ""] in shown["rows"]
-    assert ["Capacity planning", "Operator hours", "", "41.67", "h"] in shown["rows"]
+    assert ["Capacity planning", "People needed", "", "1", "", ""] in shown["rows"]
+    assert ["Capacity planning", "Operator hours", "", "41.67", "", "h"] in shown["rows"]
     assert any(r[1] == "Hooping: on the machine, the head stands still while each piece is handled" for r in shown["rows"])
     bad = solo.post("/api/calculate", json={"inputs": {**single, "heads_per_operator": "0"}})
     assert bad.status_code == 422 and bad.json()["detail"]["field"] == "heads_per_operator"
+
+
+def test_a_due_date_reaches_the_answer_the_tables_and_the_report(solo):
+    from datetime import date, timedelta
+    single = {"stitches": 2000, "colors": 3, "quantity": 1000, "machine_id": "machine-1"}
+    due = (date.today() + timedelta(days=14)).isoformat()
+    view = solo.post("/api/calculate", json={"inputs": {**single, "due_date": due}}).json()
+    out = view["output"]
+    # 14 days at 46 h a week: 92 machine hours, against 166.67 for the order: 74.67 h short; 2 heads, 1 person
+    assert out["due"]["due_date"] == due and out["due"]["from_date"] == date.today().isoformat()
+    assert out["due"]["hours_available"] == pytest.approx(92) and out["due"]["fits"] is False
+    assert out["due"]["heads_needed"] == 2 and out["due"]["people_needed"] == 1
+    assert out["inputs_used"]["due_date"] == due
+    rows = solo.get(f"/api/results/{view['id']}?lang=en&units=us").json()["shown"]["rows"]
+    assert ["Capacity planning", f"Due date: {due}", "", "", "", ""] in rows
+    assert ["Capacity planning", "Hours to spare (short when below 0)", "", "-74.67", "", "h"] in rows
+    assert ["Capacity planning", "Heads to finish by the due date", "", "2", "", "heads"] in rows
+    assert ["Capacity planning", "Pieces per shift, per head", "", "", "48.0", "pieces"] in rows
+    assert ["Capacity planning", "Pieces per shift, per operator", "", "", "192.0", "pieces"] in rows
+    assert ["Capacity planning", "Head waiting per piece", "4.77", "", "", "min"] in rows
+    steps = {s["key"]: s for s in view["math"]}
+    assert steps["due"]["result"] == "1 person" and steps["rate"]["result"] == "6 pieces per hour"
+    # the last inputs keep the due date, so a returning person finds it
+    assert solo.get("/api/last-inputs").json()["inputs"]["due_date"] == due
+    for value, code in (("2020-01-01", "due_after_today"), ("someday", "not_a_date")):
+        bad = solo.post("/api/preview", json={"inputs": {**single, "due_date": value}})
+        assert bad.status_code == 422 and bad.json()["detail"] == {
+            "error": code, "field": "due_date", "params": bad.json()["detail"]["params"]}
+
+
+def test_a_result_saved_before_the_rate_existed_still_opens_and_exports(solo, app):
+    from app import db as store
+    view = solo.post("/api/calculate", json={"inputs": JOB}).json()
+    with app.state.sessionmaker() as s:
+        row = s.get(store.Result, view["id"])
+        old = {k: v for k, v in row.output.items() if k not in ("rate", "due")}
+        used = {part: {k: v for k, v in row.settings_used[part].items() if k != "shift_hours"}
+                for part in ("values", "metas")}
+        s.execute(store.Result.__table__.update().where(store.Result.id == view["id"]).values(
+            output=old, settings_used={**row.settings_used, **used}))
+        s.commit()
+    again = solo.get(f"/api/results/{view['id']}?lang=en&units=us").json()
+    # its rate comes from its own stored numbers at the seed file's 8 h: 26.34 a machine hour, 210.7 a shift
+    assert again["output"]["rate"]["per_job_shift"] == pytest.approx(8 * view["output"]["capacity"]["pieces_per_machine_hour"])
+    for kind in ("csv", "xlsx", "pdf"):
+        assert solo.get(f"/api/results/{view['id']}/export/{kind}").status_code == 200, kind
+
+
+def test_settings_saved_before_the_shift_length_get_it_in_one_new_version(tmp_path):
+    from app import db as store
+    from app.defaults import seed_lists, seed_settings
+
+    factory = store.make_sessionmaker(f"sqlite:///{tmp_path / 'old.sqlite'}")
+    with factory() as s:
+        settings = seed_settings()
+        settings.pop("shift_hours")
+        settings["hoop_change_s"] = {**settings["hoop_change_s"], "value": 20}
+        s.add(store.SettingsVersion(version=2, settings=settings, lists=seed_lists(), saved_by="Admin 1", note="old"))
+        s.commit()
+    factory = store.make_sessionmaker(f"sqlite:///{tmp_path / 'old.sqlite'}")
+    with factory() as s:
+        latest = store.latest_settings(s)
+        assert latest.version == 3 and latest.saved_by == "upgrade"
+        assert latest.settings["shift_hours"]["value"] == 8
+        assert latest.settings["hoop_change_s"]["value"] == 20
+    factory = store.make_sessionmaker(f"sqlite:///{tmp_path / 'old.sqlite'}")
+    with factory() as s:
+        assert store.latest_settings(s).version == 3
 
 
 def test_the_metric_switch_shows_meters(solo):
@@ -364,11 +432,11 @@ def test_the_metric_switch_shows_meters(solo):
     rows = list(csv.reader(io.StringIO(
         solo.get(f"/api/results/{view['id']}/export/csv?units=metric").content.decode("utf-8-sig"))))
     needle = next(r for r in rows if len(r) > 4 and r[1].endswith("length") and r[1].startswith("Needle"))
-    assert needle[2:] == ["72.00", "108,000.00", "m"]
+    assert needle[2:] == ["72.00", "108,000.00", "", "m"]
     rows = list(csv.reader(io.StringIO(
         solo.get(f"/api/results/{view['id']}/export/csv").content.decode("utf-8-sig"))))
     needle = next(r for r in rows if len(r) > 4 and r[1].endswith("length") and r[1].startswith("Needle"))
-    assert needle[2:] == ["78.74", "118,110.24", "yd"]
+    assert needle[2:] == ["78.74", "118,110.24", "", "yd"]
 
 
 def test_the_hand_off_file_carries_quantities_and_minutes_never_a_rate_or_cost(solo):
@@ -540,8 +608,8 @@ def test_the_page_shows_the_same_rows_the_exports_write(solo):
             for row in shown["rows"] + shown["settings"]:
                 assert row in rows
     es = solo.get(f"/api/results/{view['id']}?lang=es").json()["shown"]
-    assert ["Planeación de capacidad", "Ciclo (Machine 2, 6 cabezas)", "13.667", "", "min"] in es["rows"]
-    assert any(r[4] == "conos" for r in es["rows"])
+    assert ["Planeación de capacidad", "Ciclo (Machine 2, 6 cabezas)", "", "", "13.667", "min"] in es["rows"]
+    assert any(r[5] == "conos" for r in es["rows"])
 
 
 def test_a_reader_sees_the_result_rows_without_cost(app):

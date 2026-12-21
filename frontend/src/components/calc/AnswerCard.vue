@@ -16,6 +16,8 @@ const props = withDefaults(defineProps<{
   unit: string
   /** The line under the number, e.g. "0.63 of an 8 h shift". */
   second?: string
+  /** What the slim bar shows after the number while the card is scrolled away; the second line when not given. */
+  slimSecond?: string
   /** What to enter to get an answer; shown when value is null. */
   empty: string
   /** The answer is a minimum: some input is not counted yet. */
@@ -23,7 +25,7 @@ const props = withDefaults(defineProps<{
   /** The heading while the answer is a minimum, e.g. "At least this many hours". */
   atLeastLabel?: string
   tone?: 'normal' | 'warning'
-}>(), { second: '', atLeast: false, atLeastLabel: '', tone: 'normal' })
+}>(), { second: '', slimSecond: '', atLeast: false, atLeastLabel: '', tone: 'normal' })
 
 const { t } = useI18n()
 const card = ref<HTMLElement | null>(null)
@@ -46,9 +48,19 @@ watch(() => props.value, (now, before) => {
   }
   // Said to a screen reader once the typing pauses, not on every key.
   clearTimeout(sayTimer)
-  sayTimer = setTimeout(() => {
-    said.value = now == null ? props.empty : `${props.atLeast ? `${t('calc.atLeast')} ` : ''}${now} ${props.unit}`
-  }, 700)
+  sayTimer = setTimeout(say, 700)
+})
+
+function say() {
+  said.value = props.value == null ? props.empty : `${props.atLeast ? `${t('calc.atLeast')} ` : ''}${props.value} ${props.unit}`
+}
+
+// A language switch changes the words around the same number: what a screen reader is told follows at once. A card
+// that opens on an answer already worked out (back from another tab) holds it from the start.
+watch(() => [props.unit, props.empty], say)
+onMounted(() => {
+  if (props.value != null)
+    say()
 })
 
 onMounted(() => {
@@ -118,7 +130,7 @@ function backToCard() {
       <span v-if="atLeast">{{ t('calc.atLeast') }}</span>
       <span class="slim-big num">{{ value }}</span>
       <span>{{ unit }}</span>
-      <span v-if="second" class="slim-second">{{ second }}</span>
+      <span v-if="slimSecond || second" class="slim-second" data-testid="slim-second">{{ slimSecond || second }}</span>
     </button>
   </div>
 </template>

@@ -20,7 +20,7 @@ router = APIRouter(prefix="/api")
 
 INPUT_KEYS = ("stitches", "stitches_per_color", "colors", "trims", "logos", "pieces_per_hoop", "quantity",
               "thread_item_id", "bobbin_id", "hoop_id", "layers", "topping", "machine_id",
-              "compare_heads", "bobbin_stitches", "heads_per_operator")
+              "compare_heads", "bobbin_stitches", "heads_per_operator", "due_date")
 
 
 def _bad(code: str, where: str, **params):
@@ -64,9 +64,12 @@ def result_view(r: Result, caller: Caller) -> dict:
     return {
         "id": r.id, "name": r.name, "run_by": r.run_by, "run_at": r.run_at.isoformat(),
         "settings_version": r.settings_version, "inputs": r.inputs,
-        "output": _redact_output(r.output, caller), "settings": settings_rows,
+        "output": _redact_output(calc.with_face(r.output, r.settings_used["values"]), caller),
+        "settings": settings_rows,
         "lists": r.settings_used["lists"],
-        "settings_values": {k: v for k, v in r.settings_used["values"].items() if k not in hidden},
+        # A result saved before the shift length existed shows its per-shift rates at the seed file's 8 h.
+        "settings_values": {"shift_hours": calc.DEFAULT_SHIFT_HOURS,
+                            **{k: v for k, v in r.settings_used["values"].items() if k not in hidden}},
         "one_run_changes": {k: v for k, v in r.one_run_changes.items() if k not in hidden},
         "shows_costs": caller.sees_costs,
     }
