@@ -65,6 +65,65 @@ export interface DesignFile {
   stitches_per_color: number[]
 }
 
+/** A color region of a logo's picture, measured in pixels (backend/app/picture.py), with the type the person picked
+ * for it, or 'auto' to let its average stroke width decide. */
+export type RegionType = 'auto' | 'fill' | 'satin' | 'line' | 'ignore'
+export interface PictureRegion {
+  color: string
+  pixels: number
+  edges: number
+  type: RegionType
+}
+
+/** What the backend read from a logo's picture, plus the size the person typed for one of its sides, in mm. The
+ * picture itself is not kept: these fields travel back with a run, and the picture does not. */
+export interface Picture {
+  name: string
+  format: 'PNG' | 'JPEG'
+  /** The logo's artwork, trimmed of any margin, at the size it was measured. */
+  width_px: number
+  height_px: number
+  source_width_px: number
+  source_height_px: number
+  /** The artwork in the picture's own pixels. */
+  artwork_width_px: number
+  artwork_height_px: number
+  background: string
+  regions: PictureRegion[]
+  size_side: 'width' | 'height'
+  size_mm: number | null
+}
+
+/** A stroke near a width limit is counted partly as each type: a running line to a satin, or a satin to a fill. */
+export type BlendType = 'line_satin' | 'satin_fill'
+export type AutoType = Exclude<RegionType, 'auto' | 'ignore'> | BlendType
+
+export interface EstimatedRegion extends PictureRegion {
+  area_mm2: number
+  outline_mm: number
+  stroke_mm: number
+  auto_type: AutoType
+  /** A blend's share of the wider type, 0 to 1; null for a single type. */
+  share: number | null
+  used_type: AutoType | 'ignore'
+  low: number
+  high: number
+}
+
+/** The stitch range for a picture at its typed size: its middle fills the stitch count, its regions the colors. */
+export interface PictureEstimate {
+  scale_mm_per_px: number
+  width_mm: number
+  height_mm: number
+  /** Where each blend begins and ends, in mm of stroke width. */
+  bands: Record<BlendType, [number, number]>
+  regions: EstimatedRegion[]
+  low: number
+  high: number
+  middle: number
+  colors: number
+}
+
 // Numbers travel as the text the person typed; the backend checks them and names the field it refuses.
 export interface Inputs {
   stitches: string
@@ -85,6 +144,7 @@ export interface Inputs {
   due_date: string
   stitches_per_color?: ColorRow[]
   design_file?: DesignFile
+  picture?: Picture
 }
 
 export interface Shown {
@@ -182,6 +242,10 @@ export const api = {
     call<ResultView>('POST', `/api/preview?${new URLSearchParams({ lang, units })}`, body),
   readDesignFile: (file: File) =>
     call<DesignFile>('POST', `/api/design-file?${new URLSearchParams({ name: file.name })}`, file),
+  readPicture: (file: File) =>
+    call<Picture>('POST', `/api/picture?${new URLSearchParams({ name: file.name })}`, file),
+  estimatePicture: (body: { picture: Picture, one_run: Record<string, unknown> }) =>
+    call<PictureEstimate>('POST', '/api/picture/estimate', body),
   lastInputs: () => call<{ inputs: Partial<Inputs> | null }>('GET', '/api/last-inputs'),
   results: () => call<ResultRow[]>('GET', '/api/results'),
   result: (id: number, lang: Lang, units: Units) =>

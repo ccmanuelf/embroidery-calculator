@@ -40,7 +40,16 @@
     "single_head_hooping": {"group": "operator", "value": "machine", "unit": "", "kind": "choice", "choices": ["machine", "frames"], "source": "default", "estimated": false},
     "plan_year": {"group": "capacity", "value": 2027, "unit": "", "kind": "number", "min": 2026, "integer": true, "source": "default", "estimated": false},
     "machine_hours_per_week": {"group": "capacity", "value": null, "unit": "h", "kind": "number", "min": 0.1, "optional": true, "source": "table", "estimated": false, "note": "blank: the legal weekly maximum for the plan year"},
-    "shift_hours": {"group": "capacity", "value": 8, "unit": "h", "kind": "number", "min": 0.5, "max": 24, "source": "default", "estimated": false}
+    "shift_hours": {"group": "capacity", "value": 8, "unit": "h", "kind": "number", "min": 0.5, "max": 24, "source": "default", "estimated": false},
+    "picture_fill_low": {"group": "picture", "value": 110, "unit": "stitches per cm²", "kind": "number", "min": 1, "source": "estimated", "estimated": true, "note": "published low"},
+    "picture_fill_high": {"group": "picture", "value": 310, "unit": "stitches per cm²", "kind": "number", "min": 1, "source": "estimated", "estimated": true, "note": "published high"},
+    "picture_satin_low": {"group": "picture", "value": 44, "unit": "stitches per cm", "kind": "number", "min": 1, "source": "estimated", "estimated": true, "note": "published low"},
+    "picture_satin_high": {"group": "picture", "value": 90, "unit": "stitches per cm", "kind": "number", "min": 1, "source": "estimated", "estimated": true, "note": "estimate; published 60, raised for underlay"},
+    "picture_line_low": {"group": "picture", "value": 10, "unit": "stitches per cm", "kind": "number", "min": 1, "source": "estimated", "estimated": true, "note": "published low"},
+    "picture_line_high": {"group": "picture", "value": 16, "unit": "stitches per cm", "kind": "number", "min": 1, "source": "estimated", "estimated": true, "note": "published high"},
+    "picture_line_max_mm": {"group": "picture", "value": 1, "unit": "mm", "kind": "number", "min": 0.1, "source": "estimated", "estimated": true, "note": "estimate; no free source"},
+    "picture_satin_max_mm": {"group": "picture", "value": 10, "unit": "mm", "kind": "number", "min": 0.1, "source": "estimated", "estimated": true, "note": "published"},
+    "picture_blend_percent": {"group": "picture", "value": 50, "unit": "%", "kind": "number", "min": 0, "max": 80, "source": "estimated", "estimated": true, "note": "estimate; no free source"}
   },
   "lists": {
     "thread_items": [

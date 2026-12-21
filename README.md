@@ -13,7 +13,11 @@ needs. *See the math* opens every result as a named formula with this run's numb
 Only the stitch count, colors and quantity are needed; every other input has a default, and the result names the
 ones it used. *Read a DST file* fills the stitch count, colors and trims from the logo's Tajima DST file (read by
 [pyembroidery](https://github.com/EmbroidePy/pyembroidery) in memory; the file itself is not kept). A DST file's
-records carry no thread colors, so colors counts the blocks of stitches between its color stops. A first visit opens a sample order taken from a
+records carry no thread colors, so colors counts the blocks of stitches between its color stops. With no design file,
+*Estimate from a picture* reads a JPEG or PNG picture of the logo (with [Pillow](https://python-pillow.org), in
+memory; the picture itself is not kept) and, for the width or height typed, gives a range of stitches from published
+densities (a satin's high raised for the underlay a picture does not show): its middle fills the stitch count and its
+color regions the colors, each marked as an estimate and editable. A first visit opens a sample order taken from a
 published textile study.
 
 Capacity counts the operator as well as the machine: each head makes a piece no faster than the machine sews it or

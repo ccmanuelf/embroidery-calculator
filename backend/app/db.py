@@ -122,6 +122,7 @@ def first_run(db: Session) -> None:
     upgrade_bobbin_change(db)
     upgrade_operator_model(db)
     upgrade_shift_hours(db)
+    upgrade_picture_estimate(db)
 
 
 def upgrade_thread_items(db: Session) -> None:
@@ -195,6 +196,27 @@ def upgrade_shift_hours(db: Session) -> None:
     settings["shift_hours"] = seed_settings()["shift_hours"]
     db.add(SettingsVersion(version=current.version + 1, settings=settings, lists=copy.deepcopy(current.lists),
                            saved_by="upgrade", note="shift length added: rate per shift and shifts for the order"))
+    db.commit()
+
+
+PICTURE_SETTINGS = ("picture_fill_low", "picture_fill_high", "picture_satin_low", "picture_satin_high",
+                    "picture_line_low", "picture_line_high", "picture_line_max_mm", "picture_satin_max_mm",
+                    "picture_blend_percent")
+
+
+def upgrade_picture_estimate(db: Session) -> None:
+    """Settings saved before the picture estimate existed get one new version that adds its densities and widths
+    from the seed file. They are read only when a run uses a picture, so no earlier number changes."""
+    current = latest_settings(db)
+    missing = [name for name in PICTURE_SETTINGS if name not in current.settings]
+    if not missing:
+        return
+    settings = copy.deepcopy(current.settings)
+    seed = seed_settings()
+    for name in missing:
+        settings[name] = seed[name]
+    db.add(SettingsVersion(version=current.version + 1, settings=settings, lists=copy.deepcopy(current.lists),
+                           saved_by="upgrade", note="picture estimate added: stitch densities, stroke widths and blend"))
     db.commit()
 
 

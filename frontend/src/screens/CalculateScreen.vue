@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { DesignFile, Inputs, Lang } from '@/api'
+import type { DesignFile, Inputs, Lang, Picture, PictureEstimate, RegionType } from '@/api'
 import type { RequiredField } from '@/lib/embroidery'
 import type { PasteField, PasteProblem } from '@/lib/paste'
 import {
@@ -11,11 +11,12 @@ import {
   IconEraser,
   IconFileUpload,
   IconPalette,
+  IconPhoto,
   IconPlus,
   IconSettings,
   IconX,
 } from '@tabler/icons-vue'
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, toRaw, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
 import CalcLayout from '@/components/calc/CalcLayout.vue'
@@ -29,7 +30,7 @@ import ResultDetails from '@/components/embroidery/ResultDetails.vue'
 import { api, ApiError } from '@/api'
 import { useGuide } from '@/composables/useGuide'
 import { useUndoNote } from '@/composables/useUndoNote'
-import { blankInputs, DESIGN_FILE_MAX_BYTES, designSize, hasRequired, numberFormat, payload, requiredFields, sampleInputs } from '@/lib/embroidery'
+import { blankInputs, DESIGN_FILE_MAX_BYTES, designSize, estimateMoves, hasRequired, numberFormat, otherSideMm, payload, PICTURE_MAX_BYTES, requiredFields, sampleInputs, sharePercent, shownArea, shownLength, typedSizeMm } from '@/lib/embroidery'
 import { kept, resetKept } from '@/lib/calcState'
 import type { KeptRow } from '@/lib/calcState'
 import { isRowPaste, readRows } from '@/lib/paste'
@@ -44,7 +45,7 @@ const undoNote = useUndoNote()
 const lists = computed(() => store.settings!.lists)
 
 // The job and its answer live in calcState, so they are still here after the person opens another tab and comes back.
-const { job, colorRows, designFile, name, oneRun, sample, view, problem, savedId } = kept
+const { job, colorRows, designFile, picture, pictureEstimate, name, oneRun, sample, view, problem, savedId } = kept
 type Row = KeptRow
 const oneRunPick = ref('')
 const pasteProblems = ref<Record<string, PasteProblem>>({})
@@ -78,6 +79,8 @@ onMounted(async () => {
     }
     colorRows.value = (inputs.stitches_per_color ?? []).map(row => ({ id: kept.nextRow.value++, stitches: String(row.stitches ?? ''), thread_item_id: row.thread_item_id }))
     designFile.value = inputs.design_file ?? null
+    picture.value = inputs.picture ?? null
+    syncSides()
   }
   else {
     Object.assign(job, sampleInputs(lists.value))
@@ -94,6 +97,9 @@ function body() {
     inputs.stitches_per_color = rows
   if (designFile.value)
     inputs.design_file = designFile.value
+  // The picture goes with the run once its stitches are estimated, so the result compares the numbers it filled.
+  if (picture.value && pictureEstimate.value)
+    inputs.picture = picture.value
   return { name: name.value, inputs, one_run: canOverride.value ? { ...oneRun } : {} }
 }
 
@@ -101,10 +107,10 @@ let timer: ReturnType<typeof setTimeout> | undefined
 let asked = 0
 // A change to the job makes a new result to save; a change of language or units only redraws the same result, so a
 // saved one stays saved and its export links follow the new language and units.
-watch([job, colorRows, designFile, oneRun], () => {
+watch([job, colorRows, designFile, picture, oneRun], () => {
   savedId.value = null
 }, { deep: true })
-watch([job, colorRows, designFile, oneRun, locale, () => store.units], () => {
+watch([job, colorRows, designFile, pictureEstimate, oneRun, locale, () => store.units], () => {
   clearTimeout(timer)
   if (!canRun.value)
     return
@@ -183,17 +189,34 @@ function setField(key: keyof Inputs, value: string | boolean) {
   edited()
 }
 
-const snapshot = () => ({ job: { ...job }, rows: colorRows.value.map(row => ({ ...row })), file: designFile.value, sample: sample.value })
+const snapshot = () => ({
+  job: { ...job },
+  rows: colorRows.value.map(row => ({ ...row })),
+  file: designFile.value,
+  picture: picture.value ? structuredClone(toRaw(picture.value)) : null,
+  estimate: pictureEstimate.value,
+  sample: sample.value,
+})
 function restore(saved: ReturnType<typeof snapshot>) {
   Object.assign(job, saved.job)
   colorRows.value = saved.rows
   designFile.value = saved.file
+  fillOnEstimate = false
+  picture.value = saved.picture
+  pictureEstimate.value = saved.estimate
+  syncSides()
   fileError.value = null
+  pictureError.value = null
   sample.value = saved.sample
   pasteProblems.value = {}
 }
 const isEmpty = computed(() => Object.entries(job).every(([k, v]) => (k === 'topping' ? !v : v === '')) && !colorRows.value.length
-  && !designFile.value)
+  && !designFile.value && !picture.value)
+function clearPicture() {
+  picture.value = null
+  pictureEstimate.value = null
+  pictureError.value = null
+}
 
 function loadSample() {
   const saved = snapshot()
@@ -202,6 +225,7 @@ function loadSample() {
   colorRows.value = []
   designFile.value = null
   fileError.value = null
+  clearPicture()
   sample.value = true
   if (hadOwn)
     undoNote.show({ text: t('job.sampleLoaded'), undoLabel: t('job.undoSample'), undo: () => restore(saved), dropOnEdit: true })
@@ -214,6 +238,7 @@ function startOwn() {
   colorRows.value = []
   designFile.value = null
   fileError.value = null
+  clearPicture()
   sample.value = false
   pasteProblems.value = {}
   if (!wasSample)
@@ -289,6 +314,8 @@ async function onFile(event: Event) {
     for (const key of FILE_FIELDS)
       job[key] = String(read[key])
     designFile.value = read
+    // A job has one logo source: the file takes the picture's place.
+    clearPicture()
     edited()
     undoNote.show({ text: t('job.file.read', { name: read.name || t('job.file.unnamed') }), undoLabel: t('job.file.undo'), undo: () => restore(saved), dropOnEdit: true })
   }
@@ -300,6 +327,219 @@ async function onFile(event: Event) {
     reading.value = false
   }
 }
+// ----------------------------------------------------------------- the logo's picture
+// With no design file, a JPEG or PNG picture and one side of the logo's size give a range of stitches (the backend
+// reads the picture in memory and keeps nothing). The middle of the range fills the stitch count and the regions the
+// colors, each marked like the file's numbers; the person can change a region's type or type over either number.
+const pictureInput = ref<HTMLInputElement | null>(null)
+const pictureError = ref<unknown>(null)
+const pictureProblem = computed(() => (pictureError.value === null ? '' : errorText(pictureError.value)))
+const readingPicture = ref(false)
+const estimating = ref(false)
+const PICTURE_FIELDS = ['stitches', 'colors'] as const
+type PictureField = typeof PICTURE_FIELDS[number]
+const isPictureField = (key: string): key is PictureField => (PICTURE_FIELDS as readonly string[]).includes(key)
+const guessOf = (est: PictureEstimate, key: PictureField) => (key === 'stitches' ? est.middle : est.colors)
+// The first estimate after a picture is read fills both fields; a later one moves only a field still holding the
+// last estimate's number, so a number the person typed stays theirs.
+let fillOnEstimate = false
+function pictureMark(key: string): '' | 'picture' | 'typed' {
+  const est = pictureEstimate.value
+  if (!picture.value || !est || !isPictureField(key))
+    return ''
+  const typed = String(job[key]).trim()
+  if (typed === '')
+    return ''
+  return Number(typed) === guessOf(est, key) ? 'picture' : 'typed'
+}
+function pictureNumber(key: string) {
+  const est = pictureEstimate.value
+  return est && isPictureField(key) ? numberFormat(locale.value)(guessOf(est, key), 0) : ''
+}
+// One mark per logo field: from the file, from the picture, or typed over either.
+function logoMark(key: string): { kind: string, text: string } | null {
+  const file = fileMark(key)
+  if (file)
+    return { kind: file, text: t(`job.file.mark.${file}`, { n: fileNumber(key) }) }
+  const pic = pictureMark(key)
+  if (pic)
+    return { kind: pic === 'picture' ? 'file' : 'typed', text: t(`job.picture.mark.${pic}`, { n: pictureNumber(key) }) }
+  return null
+}
+async function onPicture(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (!file || readingPicture.value)
+    return
+  pictureError.value = null
+  if (file.size > PICTURE_MAX_BYTES) {
+    pictureError.value = new ApiError(413, { error: 'picture_too_large', field: 'picture', params: { maximum_mb: PICTURE_MAX_BYTES / 1_000_000 } })
+    return
+  }
+  readingPicture.value = true
+  const owner = kept.owner.value
+  try {
+    const read: Picture = await api.readPicture(file)
+    if (kept.owner.value !== owner)
+      return
+    const saved = snapshot()
+    // A job has one logo source: the picture takes the design file's place.
+    designFile.value = null
+    fileError.value = null
+    picture.value = read
+    pictureEstimate.value = null
+    fillOnEstimate = true
+    syncSides()
+    edited()
+    undoNote.show({ text: t('job.picture.read', { name: read.name || t('job.picture.unnamed') }), undoLabel: t('job.picture.undo'), undo: () => restore(saved), dropOnEdit: true })
+    nextTick(() => document.getElementById('job-picture-width')?.focus())
+  }
+  catch (error) {
+    if (kept.owner.value === owner)
+      pictureError.value = error
+  }
+  finally {
+    readingPicture.value = false
+  }
+}
+function pickPicture() {
+  if (!readingPicture.value)
+    pictureInput.value?.click()
+}
+function dropPicture() {
+  const saved = snapshot()
+  clearPicture()
+  edited()
+  undoNote.show({ text: t('job.picture.dropped'), undoLabel: t('job.picture.undoDrop'), undo: () => restore(saved) })
+}
+// The two sides as text: the typed one as the person typed it, the other from the picture's proportions.
+const sides = ref({ width: '', height: '' })
+const sideUnit = computed(() => (store.units === 'metric' ? 'mm' : 'in'))
+function sideText(mm: number | null) {
+  if (mm === null)
+    return ''
+  return store.units === 'metric' ? String(Math.round(mm * 10) / 10) : String(Math.round(mm / 25.4 * 100) / 100)
+}
+function syncSides() {
+  const pic = picture.value
+  if (!pic) {
+    sides.value = { width: '', height: '' }
+    return
+  }
+  const other = pic.size_side === 'width' ? 'height' : 'width'
+  sides.value = { ...sides.value, [pic.size_side]: sideText(pic.size_mm), [other]: sideText(otherSideMm(pic)) }
+}
+watch(() => store.units, syncSides)
+// Back from another tab with a picture kept: its sides show again.
+syncSides()
+function setSide(side: 'width' | 'height', text: string) {
+  const pic = picture.value
+  if (!pic)
+    return
+  pic.size_side = side
+  pic.size_mm = typedSizeMm(text, store.units)
+  const other = side === 'width' ? 'height' : 'width'
+  sides.value = { ...sides.value, [side]: text, [other]: sideText(otherSideMm(pic)) }
+  edited()
+}
+function setRegionType(n: number, type: RegionType) {
+  const pic = picture.value
+  if (!pic)
+    return
+  pic.regions[n].type = type
+  edited()
+}
+let estimateTimer: ReturnType<typeof setTimeout> | undefined
+let estimateAsked = 0
+watch([() => picture.value && { side: picture.value.size_side, mm: picture.value.size_mm, types: picture.value.regions.map(r => r.type) }, oneRun], () => {
+  clearTimeout(estimateTimer)
+  estimateTimer = setTimeout(estimate, 250)
+}, { deep: true })
+onBeforeUnmount(() => clearTimeout(estimateTimer))
+async function estimate() {
+  const mine = ++estimateAsked
+  const pic = picture.value
+  if (!pic || pic.size_mm === null) {
+    pictureEstimate.value = null
+    estimating.value = false
+    return
+  }
+  estimating.value = true
+  try {
+    const est = await api.estimatePicture({ picture: pic, one_run: canOverride.value ? { ...oneRun } : {} })
+    if (mine !== estimateAsked || picture.value !== pic)
+      return
+    const before = pictureEstimate.value
+    for (const key of PICTURE_FIELDS) {
+      if (estimateMoves(String(job[key]), before === null ? null : guessOf(before, key), fillOnEstimate))
+        job[key] = String(guessOf(est, key))
+    }
+    fillOnEstimate = false
+    pictureEstimate.value = est
+    pictureError.value = null
+  }
+  catch (error) {
+    if (mine !== estimateAsked)
+      return
+    pictureEstimate.value = null
+    pictureError.value = error
+  }
+  finally {
+    if (mine === estimateAsked)
+      estimating.value = false
+  }
+}
+const pictureLine = computed(() => {
+  const pic = picture.value
+  if (!pic)
+    return ''
+  const f = numberFormat(locale.value)
+  return t('job.picture.summary', {
+    name: pic.name || t('job.picture.unnamed'),
+    regions: t('job.picture.regions', { n: pic.regions.length }, pic.regions.length),
+    artwork: `${f(pic.artwork_width_px, 0)} x ${f(pic.artwork_height_px, 0)}`,
+    pixels: `${f(pic.source_width_px, 0)} x ${f(pic.source_height_px, 0)}`,
+  })
+})
+const rangeLine = computed(() => {
+  const est = pictureEstimate.value
+  if (!est)
+    return ''
+  const f = numberFormat(locale.value)
+  // "fills the stitch count" only while the field holds the middle; a typed number is the person's own.
+  const fills = String(job.stitches).trim() !== '' && Number(job.stitches) === est.middle
+  return t(fills ? 'job.picture.range' : 'job.picture.rangePlain', {
+    low: f(est.low, 0),
+    high: f(est.high, 0),
+    middle: f(est.middle, 0),
+    colors: t('job.picture.colors', { n: est.colors }, est.colors),
+  })
+})
+const regionRows = computed(() => {
+  const est = pictureEstimate.value
+  const pic = picture.value
+  if (!est || !pic)
+    return []
+  const f = numberFormat(locale.value)
+  return est.regions.map((r, n) => ({
+    n,
+    color: r.color,
+    area: shownArea(r.area_mm2, store.units, locale.value),
+    stroke: shownLength(r.stroke_mm, store.units, locale.value, 3),
+    auto: r.share === null
+      ? t('job.picture.byWidth', { type: t(`job.picture.types.${r.auto_type}`) })
+      : t('job.picture.byWidthBlend', {
+          type: t(`job.picture.types.${r.auto_type}`),
+          share: sharePercent(r.share, locale.value),
+          wider: t(`job.picture.types.${r.auto_type === 'line_satin' ? 'satin' : 'fill'}`),
+        }),
+    type: pic.regions[n]?.type ?? 'auto',
+    stitches: r.used_type === 'ignore' ? '—' : t('job.picture.rangeCell', { low: f(r.low, 0), high: f(r.high, 0) }),
+  }))
+})
+const REGION_TYPES = ['fill', 'satin', 'line', 'ignore'] as const
+
 // The file's own number for a field, as the mark "typed over the file's N" shows it.
 function fileNumber(key: string) {
   const file = designFile.value
@@ -576,6 +816,82 @@ const oneRunNames = computed(() => Object.keys(view.value?.one_run_changes ?? {}
                 </button>
               </div>
             </div>
+            <div class="dfile" data-testid="picture">
+              <input
+                id="job-picture"
+                ref="pictureInput"
+                type="file"
+                accept=".png,.jpg,.jpeg,image/png,image/jpeg"
+                class="sr-only"
+                tabindex="-1"
+                aria-hidden="true"
+                data-testid="picture-input"
+                @change="onPicture"
+              >
+              <button type="button" class="obtn self-start" :aria-busy="readingPicture" aria-describedby="job-picture-hint" data-testid="picture-pick" @click="pickPicture">
+                <IconPhoto class="ic" aria-hidden="true" />{{ picture ? t('job.picture.again') : t('job.picture.pick') }}
+              </button>
+              <span class="sr-only" role="status">{{ readingPicture ? t('job.picture.reading') : '' }}</span>
+              <p v-if="readingPicture" class="aside" aria-hidden="true">{{ t('job.picture.reading') }}</p>
+              <p id="job-picture-hint" class="aside">{{ t('job.picture.hint') }}</p>
+              <p v-if="pictureProblem" role="alert" class="problem" data-testid="picture-problem">{{ pictureProblem }}</p>
+              <div v-if="picture" class="pbox" data-testid="picture-summary">
+                <div class="fline">
+                  <p class="num">{{ pictureLine }}</p>
+                  <button type="button" class="ibtn" :aria-label="t('job.picture.drop', { name: picture.name || t('job.picture.unnamed') })" data-testid="picture-drop" @click="dropPicture">
+                    <IconX class="ic" aria-hidden="true" />
+                  </button>
+                </div>
+                <div class="fields two">
+                  <div v-for="side in (['width', 'height'] as const)" :key="side" class="f">
+                    <label :for="`job-picture-${side}`">{{ t(`job.picture.${side}`, { unit: sideUnit }) }}</label>
+                    <input
+                      :id="`job-picture-${side}`"
+                      :value="sides[side]"
+                      inputmode="decimal"
+                      :aria-describedby="`job-picture-${side}-mark`"
+                      :data-testid="`picture-${side}`"
+                      @input="setSide(side, ($event.target as HTMLInputElement).value)"
+                    >
+                    <span v-if="picture.size_mm !== null" :id="`job-picture-${side}-mark`" class="mark" :class="{ file: picture.size_side !== side }">{{ picture.size_side === side ? t('job.picture.typedSide') : t('job.picture.otherSide') }}</span>
+                  </div>
+                </div>
+                <p v-if="picture.size_mm === null" class="aside" data-testid="picture-needs-size">{{ t('job.picture.needsSize') }}</p>
+                <p v-else-if="!pictureEstimate" class="aside" aria-live="polite">{{ estimating ? t('job.picture.estimating') : '' }}</p>
+                <template v-if="pictureEstimate && picture.size_mm !== null">
+                  <p class="num prange" data-testid="picture-range" aria-live="polite">{{ rangeLine }}</p>
+                  <h4 class="minor">{{ t('job.picture.regionsTitle') }}</h4>
+                  <p class="aside">{{ t('job.picture.regionsLead') }}</p>
+                  <div class="ptable-wrap">
+                    <table class="ptable" data-testid="picture-regions">
+                      <thead>
+                        <tr>
+                          <th scope="col">{{ t('job.picture.color') }}</th>
+                          <th scope="col" class="r">{{ t('job.picture.area') }}</th>
+                          <th scope="col" class="r">{{ t('job.picture.stroke') }}</th>
+                          <th scope="col">{{ t('job.picture.countedAs') }}</th>
+                          <th scope="col" class="r">{{ t('job.picture.stitches') }}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <tr v-for="r in regionRows" :key="r.n" :data-testid="`picture-region-${r.n + 1}`">
+                          <td><span class="swatch" :style="{ background: r.color }" aria-hidden="true" /><span class="num">{{ r.color }}</span></td>
+                          <td class="r num">{{ r.area }}</td>
+                          <td class="r num">{{ r.stroke }}</td>
+                          <td>
+                            <select :aria-label="t('job.picture.typeOf', { n: r.n + 1 })" :value="r.type" :data-testid="`picture-type-${r.n + 1}`" @change="setRegionType(r.n, ($event.target as HTMLSelectElement).value as RegionType)">
+                              <option value="auto">{{ r.auto }}</option>
+                              <option v-for="k in REGION_TYPES" :key="k" :value="k">{{ t(`job.picture.types.${k}`) }}</option>
+                            </select>
+                          </td>
+                          <td class="r num">{{ r.stitches }}</td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </template>
+              </div>
+            </div>
             <div class="fields">
               <div v-for="o in logoFields" :key="o.key" class="f" :class="{ next: isNext(o.key) }">
                 <label :for="`job-${o.key}`">{{ o.label }}<i v-if="o.required" aria-hidden="true">*</i></label>
@@ -585,10 +901,10 @@ const oneRunNames = computed(() => Object.keys(view.value?.one_run_changes ?? {}
                   inputmode="numeric"
                   :required="o.required"
                   :placeholder="o.required ? undefined : (o.hint ?? t('job.defaultIs', { value: o.placeholder }))"
-                  :aria-describedby="[describedBy(o.key), fileMark(o.key) ? `job-${o.key}-mark` : ''].filter(Boolean).join(' ') || undefined"
+                  :aria-describedby="[describedBy(o.key), logoMark(o.key) ? `job-${o.key}-mark` : ''].filter(Boolean).join(' ') || undefined"
                   @input="setField(o.key, ($event.target as HTMLInputElement).value)"
                 >
-                <span v-if="fileMark(o.key)" :id="`job-${o.key}-mark`" class="mark" :class="fileMark(o.key)" :data-testid="`mark-${o.key}`">{{ t(`job.file.mark.${fileMark(o.key)}`, { n: fileNumber(o.key) }) }}</span>
+                <span v-if="logoMark(o.key)" :id="`job-${o.key}-mark`" class="mark" :class="logoMark(o.key)!.kind" :data-testid="`mark-${o.key}`">{{ logoMark(o.key)!.text }}</span>
               </div>
             </div>
             <div class="fields two">
@@ -803,6 +1119,18 @@ const oneRunNames = computed(() => Object.keys(view.value?.one_run_changes ?? {}
 .fline { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; align-items: start; border: 1px solid var(--border); border-radius: 10px; padding: 8px 8px 8px 12px; font-size: 15px; }
 .fline .aside { grid-column: 1; margin-top: 0; }
 .fline .ibtn { grid-row: 1 / span 2; grid-column: 2; }
+.pbox { display: flex; flex-direction: column; gap: 6px; border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px 12px; }
+.pbox .fline { border: 0; padding: 0; }
+.prange { font-size: 15px; font-weight: 600; }
+.ptable-wrap { overflow-x: auto; }
+.ptable { width: 100%; border-collapse: collapse; font-size: 14px; }
+.ptable th, .ptable td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.ptable th { font-weight: 600; color: var(--muted-foreground); }
+.ptable .r { text-align: right; }
+.ptable select { min-height: 36px; border: 1px solid var(--border-strong); border-radius: 8px; padding: 0 8px; background: var(--background); }
+.ptable select:focus { outline: 2px solid var(--ring); outline-offset: 2px; }
+.swatch { display: inline-block; width: 14px; height: 14px; border-radius: 3px; border: 1px solid var(--border-strong); margin-right: 6px; vertical-align: -2px; }
+.minor { font-size: 14px; font-weight: 600; color: var(--muted-foreground); margin: 8px 0 0; }
 .check { display: inline-flex; align-items: center; gap: 8px; font-size: 15px; min-height: 44px; }
 .check input { width: 18px; height: 18px; }
 .group { display: flex; flex-direction: column; gap: 6px; border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px 14px; margin-top: 14px; }

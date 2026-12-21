@@ -1,0 +1,73 @@
+# Judgment log
+
+What reviews changed. One entry per change a review made, in the same commit as the change.
+
+- **2026-12-21 — The picture estimate's middle rounds a half up, as the XLSX does** (pull request for the picture estimate)
+  - Produced: the middle of the stitch range, and every shown number of the math view, rounded with Python's round,
+    which takes a half to the even number (3,312.5 became 3,312).
+  - Wrong: the XLSX's ROUND takes a half away from zero, so a recalculated sheet and a reader redoing the math by hand
+    got 3,313; a picture's low plus high is odd about half the time.
+  - Caught by: the reviewer agent.
+  - Decision: settled by the agent: the math view and the estimate now round a half away from zero, as the XLSX does,
+    with a test on a middle that falls on a half.
+- **2026-12-21 — A logo size too small to measure stops with a message** (pull request for the picture estimate)
+  - Produced: a typed size so small that a region's outline rounded to 0 was accepted.
+  - Wrong: the math view divided by that 0, so a run answered a server error, and a saved result could no longer be
+    opened or exported.
+  - Caught by: the reviewer agent.
+  - Decision: settled by the agent: the estimate refuses such a size by name before anything is saved, with a test
+    that nothing is saved.
+- **2026-12-21 — The result's range line no longer says the middle fills the stitch count** (pull request for the
+  picture estimate)
+  - Produced: the result and the form said "the middle fills the stitch count" even when a number was typed over it.
+  - Wrong: a label the code did not make true.
+  - Caught by: the reviewer agent.
+  - Decision: settled by the agent: the result shows the range and its middle without that claim, and the form says it
+    only while the stitch count holds the middle.
+- **2026-12-21 — A margin around the logo is no longer part of its size** (pull request for the picture estimate)
+  - Produced: the typed width or height was spread over the whole picture, its transparent margin included.
+  - Wrong: on a logo whose artwork filled about four fifths of its picture's height, 3 in high gave a logo about a
+    fifth narrower than its artwork, and every area and length with it.
+  - Caught by: the owner, testing two logos on their own computer before merge.
+  - Decision: settled by the owner: the picture is trimmed to its artwork before it is sized, and the page shows the
+    trimmed size beside the picture's.
+- **2026-12-21 — A small change of size no longer jumps a region from a running line to a satin** (pull request for the
+  picture estimate)
+  - Produced: a region counted as a running line up to 1 mm of stroke and as a satin column past it, at about four
+    times the stitches.
+  - Wrong: two strokes just under 1 mm crossed it when the size was corrected, and the logo's middle went up about
+    two and a half times.
+  - Caught by: the owner, testing two logos on their own computer before merge.
+  - Decision: settled by the owner (smooth the step); the agent chose how: a band of 50% of each width limit on each
+    side, where a region counts as both types by its share, a setting that 0 turns off, with a test that no 1% change
+    of size moves the count by 10% or more.
+- **2026-12-21 — Blended edge colors are no longer counted as colors** (pull request for the picture estimate)
+  - Produced: four regions under a pixel wide on average, the blended colors a drawing program leaves along edges,
+    each counted as a color.
+  - Wrong: the logo had four colors, and the estimate said eight.
+  - Caught by: the owner, testing two logos on their own computer before merge.
+  - Decision: settled by the owner (fold them in); the agent chose how: a region under 1.5 pixels wide joins the region
+    it touches most, or the background when it touches none, with a test on a made-up rim and sliver.
+- **2026-12-21 — The satin's high density is raised for the underlay a picture does not show** (pull request for the
+  picture estimate)
+  - Produced: satin columns counted at the published 44 to 60 stitches a cm.
+  - Wrong: two real designs, drawn as pictures and checked against their own design files, held more stitches than the
+    estimate's high, one by about a third; the underlay a digitizer lays under a satin is not in a picture.
+  - Caught by: the owner's private check against real design files, before merge.
+  - Decision: settled by the agent: the satin's high is 90 a cm, marked an estimate, so both fell inside the range; the
+    low stays at the published 44, and the range stays wide rather than fitted to two designs.
+- **2026-12-21 — The blend's stated maximum is one the settings accept** (pull request for the picture estimate)
+  - Produced: the blend setting said up to 90%, and the settings refused anything over about 81% with the default
+    widths.
+  - Wrong: a limit shown that the app did not keep.
+  - Caught by: the owner's private check, before merge.
+  - Decision: settled by the agent: the maximum is 80%, which the default widths accept; other widths still refuse a
+    blend whose bands overlap, by name.
+- **2026-12-21 — A logo drawn only in thin lines is no longer refused as blank** (pull request for the picture
+  estimate)
+  - Produced: a picture whose every region was under 1.5 pixels wide folded all of them into the background and was
+    refused as showing no logo.
+  - Wrong: the lines were the logo, and the message named the wrong cause.
+  - Caught by: the owner's private check, before merge.
+  - Decision: settled by the agent: a thin region touching no other region is left out only while a wider region
+    remains, with a test on a made-up line drawing.

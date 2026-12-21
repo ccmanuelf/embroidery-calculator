@@ -87,6 +87,22 @@ ones typed over it, each with the file's own number (【M】 Dec 21: "Fix all th
 its numbers as typed values. A file that is not a DST design, is cut short, has no stitches, is over the size limit
 or past the design limits stops with a message that says which, and leaves the fields as they were.
 
+### S11 — Stitches estimated from a picture (【M】 Dec 20 and 21)
+Given no design file, when a Creator reads a JPEG or PNG picture of a logo and types its width on the garment, then
+the stitch count fills with the middle of an estimated range and the colors with the picture's color regions, each
+marked "from the picture"; the range shows beside them, and a table lists each region with the type its stroke width
+gave it, which the person can change (fill, satin, running line or left out). A number typed over either field is
+marked "typed over the estimate's N". For the made-up three-shape picture of the known answers, 70 mm wide: 1,969
+to 5,292 stitches, middle 3,631, 3 colors. The result, the PDF, the XLSX, the CSV and the hand-off file carry the
+picture's name, size, range and marks. A file that is not a JPEG or PNG picture, is cut short, is too large or shows
+nothing apart from its background stops with a message that says which, and leaves the fields as they were. 【C】 Dec
+21, proposals: the region table shows each region's color, area, average stroke width and low to high stitches beside
+its type; reading a picture stops using a design file read before it, and reading a design file stops using the
+picture, each with Undo; the X beside the picture stops using it, with Undo, and keeps its numbers as typed values, as
+with a design file. 【M】 Dec 21, after the first check on the owner's own logos: the size typed is the logo's, so a
+margin around the artwork is trimmed and the trimmed size shows; a small change of size never more than doubles the
+count; slivers of blended color along an edge are not counted as colors of their own.
+
 ## Expectations
 
 - 【M】 It estimates; it does not measure. mm per stitch is an effective average that moves with density, underlay,
@@ -100,6 +116,15 @@ or past the design limits stops with a message that says which, and leaves the f
   returns to a color counts that block again. The page and the guide say so.
 - 【M】 Every rate and cost value is a flat round placeholder. Real rates are set by each user and never enter this
   repository.
+- 【M】 A picture gives an estimate, not a digitized design: a range from published densities, editable and marked as an
+  estimate (Dec 20). 【C】 Dec 21: the published fill densities differ almost three times (110 to 310 stitches per
+  cm²), so the range is wide; an outline traced along pixel edges reads up to about 27% long on curves and slants
+  (4 / π), which leans satin and line counts high; a JPEG is smoothed with a 3 x 3 median before it is measured, so
+  a stroke under two pixels may be lost; the picture is taken as the logo's artwork, not a photo of a sewn garment.
+  【C】 Dec 21, after the owner's private check of two real designs drawn as pictures: a picture shows no underlay, the
+  stitches a digitizer lays under a satin column, so the published satin densities read low; the satin's high is
+  raised to 90 a cm, an estimate, so both designs fell inside the range. Two designs are not a calibration: the range
+  stays wide, and a narrow satin can still read high.
 
 ## Goals
 
@@ -118,6 +143,9 @@ estimated and flagged until verified. Lengths show in yards and inches by defaul
 |---|---|---|---|
 | Stitch count per logo | Everyday | required | Read from the design file: the stitch records of a DST file are counted (*Reading a DST file*) |
 | Design file (DST) | Everyday, optional | none | Fills stitch count, colors and trims, which stay editable (【M】 Dec 20); read in memory by the backend, the file itself not kept, its name, size and numbers saved with the result (【C】 Dec 21, *Reading a DST file*) |
+| Logo picture (JPEG or PNG) | Everyday, optional | none | Fills stitch count (the middle of the range) and colors (the regions counted), which stay editable (【M】 Dec 20 and 21); read in memory by the backend, the picture itself not kept, its name, measurements, typed size and region types saved with the result (*Estimating from a picture*) |
+| Logo width or height on the garment | Everyday, with a picture | none: the estimate waits for it | One side typed, the other from the picture's proportions (【M】 Dec 21) |
+| Type of each picture region | Everyday, with a picture | by its stroke width | Fill, satin, running line or left out (【M】 Dec 21) |
 | Stitches per color | Everyday | not given: one total | Needed only to count cones per color |
 | Colors | Everyday | required | Design file |
 | Trims | Everyday | 0 | Wilcom runtime settings |
@@ -160,6 +188,12 @@ estimated and flagged until verified. Lengths show in yards and inches by defaul
 | Single heads hooped on | Configurator | machine (or frames) | 【C】 Dec 20, a proposal: a single head is hooped on the machine unless the shop uses spare frames; a multi-head machine is taken as hooped on spare frames |
 | Machine hours per week (per machine) | Configurator | legal weekly maximum in Mexico for the plan year; a PowerUser can lower it | 【M】 Dec 16, shared with the cutting room and harness calculators |
 | Due date | Everyday, optional | none | A date after today, up to 3,660 days ahead; left empty, no due-date answer 【M】 Dec 20 |
+| Fill density, low and high | Configurator | 110 and 310 stitches per cm² (low at most high) | Holderby (promotional fill, 110); Blank Style (2,000 per in² = 310 per cm²); estimated |
+| Satin density, low and high | Configurator | 44 and 90 stitches per cm of column | Low: Holderby (narrow satin, promotional). High: Holderby's premium wide satin is 60; raised to 90 (【C】 Dec 21, an estimate) for the underlay a digitizer adds under a satin, which a picture does not show: two real designs the owner checked privately held more than 60 a cm in their satin columns |
+| Running line density, low and high | Configurator | 10 and 16 stitches per cm | Holderby (normal and fine running stitch); estimated |
+| Widest running line | Configurator | 1 mm (narrower than the widest satin) | Estimate, no free source (【C】 Dec 21) |
+| Widest satin column | Configurator | 10 mm | Wilcom, satin and tatami stitch types |
+| Blend around each width limit | Configurator | 50% (0 to 80; the two bands may not overlap, which 80 meets with the default widths) | Estimate, no free source (【C】 Dec 21) |
 | Shift length | Configurator | 8 h (0.5 to 24) | The rate per shift and the shifts for the order 【M】 Dec 20; the 8 h default is 【C】 Dec 20, from S7's 8 h shift |
 
 ### Formulas
@@ -231,6 +265,56 @@ counts both).
 The file's stitches per color block show beside it and on the result, but do not fill the stitches per color rows:
 a design that returns to a color would count a cone for each block (【C】 Dec 21, a proposal).
 
+### Estimating from a picture
+
+【M】 Dec 20: JPEG and PNG only; the result is a range, an estimate, editable and marked. 【M】 Dec 21: color regions the
+person can correct (option 1 of the plan); the middle of the range fills the stitch count; one side of the size typed,
+the other from the picture's proportions. 【M】 Dec 21, after the first check on the owner's logos: trim the margin,
+no doubling from a small size change, no colors from blended edges. The reading rules below are 【C】 Dec 21,
+proposals for the owner's approval.
+
+The backend opens the bytes as JPEG or PNG only (Pillow, pinned), at most 8 MB and 40 million pixels, in memory; the
+read writes no file and no database row (`test_the_page_reads_a_picture_and_nothing_is_kept`).
+
+- The picture is measured at no more than 1,200 pixels on its longer side (shrunk by averaging). A JPEG is smoothed
+  with a 3 x 3 median, which takes out the ring of off colors its compression leaves along edges.
+- Background: a PNG's pixels at least half transparent; otherwise the most common color along the picture's edge.
+- Regions: the picture is reduced to 32 colors; a color under 1% of the logo's pixels, or closer than 48 (RGB
+  distance) to a larger kept color, joins its nearest kept color, or the background where that is nearer; past 12
+  regions the smallest join their nearest neighbour.
+- Slivers: a region under 1.5 pixels wide on average (2 x pixels / edges) is the blended edge a drawing program leaves
+  between colors, not a color of its own. Smallest first, it joins the region it touches most (within one pixel), or
+  is left out with the background when it touches no other region. A logo drawn only in such thin lines keeps them: a
+  thin region touching no other region is left out only while a wider region remains.
+- Artwork: the picture is trimmed to the bounding box of the regions left, so a margin is not part of the logo's size;
+  the page shows the trimmed size in the picture's own pixels beside the picture's.
+- Each region: its pixels, and its pixel edges (the sides a region pixel shares with any other pixel, the artwork's
+  border included).
+
+For the size typed, with every step rounded as the math view shows it:
+
+- Millimetres per pixel = typed side (mm) / that side of the artwork, in pixels (6 decimals).
+- Area (mm², 2 decimals) = pixels x (mm per pixel) x (mm per pixel); outline (mm, 2 decimals) = edges x mm per
+  pixel; average stroke width (mm, 2 decimals) = (2 x area) / outline.
+- Type: a stroke width up to the widest running line is a running line, up to the widest satin column a satin
+  column, wider a fill; the person can pick another type, or leave the region out, and a type picked is counted
+  whole.
+- Blends: around each limit, a band from limit x (1 − blend / 100) to limit x (1 + blend / 100) (3 decimals; 0.5 to
+  1.5 mm and 5 to 15 mm by default). A stroke inside a band is counted as both types: share of the wider type =
+  (stroke − band start) / (band end − band start) (4 decimals); low = ((1 − share) x the narrower type's low) +
+  (share x the wider type's low), each count worked out as below, and the high the same. With a blend of 0 the band
+  is the limit itself and a region takes one type or the other. Without the band, a stroke just past 1 mm counts
+  about five times its count just under it (`test_a_small_change_of_size_never_jumps_a_region_from_one_count_to_another`).
+- A fill: low = (area / 100) x fill density low; high the same with the high density (stitches per cm²).
+- A satin column or a running line, by its length, half its outline: low = ((outline / 2) / 10) x its density low;
+  high the same with its high density (stitches per cm). Each region's low and high are rounded to whole stitches.
+- Whole logo: low and high are the sums over the regions counted; middle = (low + high) / 2, rounded to a whole
+  stitch; colors = the regions counted.
+- An input is "from the picture" while it holds the estimate's number (stitches the middle, colors the regions
+  counted); typed over, it is "typed over the estimate's N". The run works the estimate out again with its own
+  settings and compares, and computes from the inputs, as with a design file. A job has one logo source: a design
+  file and a picture together stop with a message.
+
 ### Outputs
 
 - **The answer leads, in the floor's order (【M】 Dec 20):** the rate (pieces an hour, then a shift; per head, per
@@ -291,6 +375,7 @@ a design that returns to a color would count a cone for each block (【C】 Dec 
 | AC14 | The answer, the PDF and the XLSX follow the floor's order (rate, time, people; per head, per operator, whole job; an hour, then a shift), and the inputs the order a job arrives | `backend/tests/test_report.py`, `frontend/tests/unit/answer-people.test.ts`, e2e `calculator.spec.ts` |
 | AC15 | A due date says whether the order fits, with the hours to spare or short, and the heads and people that would finish it by then; a date of today or earlier stops with its name | `backend/tests/test_face.py`, `test_api.py::test_a_due_date_reaches_the_answer_the_tables_and_the_report`, the guide's third worked example |
 | AC16 | A DST file fills stitches, colors and trims, marked "from file" on the form, the result, the PDF, the XLSX, the CSV and the hand-off file; a number typed over one is marked "typed over the file's N" in the same places; a bad, cut-short, empty or oversized file stops with its reason and changes no field; the read writes no file or database row; the file's size reads the same on the screen and in the exports (one rounding rule, tested on both sides) | `backend/tests/test_designfile.py`, `frontend/tests/unit/design-file.test.ts`, e2e `calculator.spec.ts` |
+| AC17 | A JPEG or PNG picture and one side of the size give a stitch range whose middle fills the stitch count and whose regions fill the colors, marked "from the picture" on the form, the result, the PDF, the XLSX, the CSV and the hand-off file, and "typed over the estimate's N" when typed over; a region's type can be changed; a margin around the logo is not part of its size, a sliver of blended color is not a color, and no 1% change of size moves the count by 10% or more at the default blend; every step of the estimate is in the math view and lands on the shown number; a file that is not such a picture, is cut short, too large or blank stops with its reason; the read writes no file or database row | `backend/tests/test_picture.py`, `frontend/tests/unit/picture.test.ts`, e2e `calculator.spec.ts` |
 | AC11 | Solo mode binds to 127.0.0.1 only, and answers only this computer | README, `frontend/scripts/backend.js`, `backend/app/auth.py`, `test_solo_mode_answers_only_this_computer` |
 
 ## Known-answer checks
@@ -320,6 +405,9 @@ Inputs: one logo of 10,000 stitches, 5 colors, 6 trims, 1,500 pieces, 1 piece pe
 | Same, 6 heads per operator | 2.5 x 6 = 15 min a head: 32 a head, 192 an operator in 8 h | exact | by hand |
 | Same, rate (4 heads per operator) | 6 an hour and 48 a shift per head; 24 and 192 per operator; 20.83 shifts of 8 h for 1,000 pieces; the head waits 10 − 5.233 = 4.77 min a piece | exact to the shown digits | by hand |
 | A DST file built by hand: 30 stitches 0.1 mm right, three jumps, a color stop, 20 stitches 0.1 mm down, the end | 50 stitches; 2 colors (blocks of 30 and 20); 1 trim; 3.2 x 2.0 mm = 0.13 x 0.08 in | exact | the DST record layout, by hand (`test_the_known_answer_built_by_hand_from_the_record_layout`) |
+| A made-up picture of 200 x 100 pixels: a 100 x 60 block, a 10 x 80 bar, a 2 x 90 line, with a 10-pixel margin left and above; 70 mm wide | Artwork 140 x 90 pixels: 0.5 mm per pixel, 70 x 45 mm. Bands 0.5 to 1.5 mm and 5 to 15 mm. Block 6,000 pixels, 320 edges: 1,500 mm², 160 mm, stroke 18.75 mm, a fill, 15 cm² x 110 = 1,650 to x 310 = 4,650. Bar 800, 180: 200 mm², 90 mm, 4.44 mm, a satin, 4.5 cm x 44 = 198 to x 90 = 405. Line 180, 184: 45 mm², 92 mm, 0.98 mm, share of satin (0.98 − 0.5) / 1 = 0.48: 0.52 x 46 + 0.48 x 202.4 = 121.072, shown 121, to 0.52 x 73.6 + 0.48 x 414 = 236.992, shown 237. Whole logo 1,969 to 5,292, middle 3,630.5, shown 3,631; 3 colors | exact | by hand from the defaults (`test_the_known_answer_worked_by_hand_from_the_three_shapes`) |
+| Same, the block counted as satin and the bar left out | block 8 cm x 44 = 352 to x 90 = 720; whole logo 473 to 957, middle 715; 2 colors | exact | by hand |
+| Same, blend 0 | the line a running line, 4.6 cm x 10 = 46 to x 16 = 73.6, shown 74; whole logo 1,894 to 5,129, middle 3,511.5, shown 3,512 | exact | by hand |
 | Same, due in 14 days | 14 / 7 x 46 = 92 machine hours; 92 − 166.67 = 74.67 h short; 10 x 1,000 / (92 x 60) = 1.81, so 2 heads; 2 / 4 = 0.5, so 1 person | exact to the shown digits | by hand |
 
 ## Sources (retrieved 2026-12-14)
@@ -340,18 +428,30 @@ estimates; every default can be changed in the settings.
 - SWPEA, stabilizer to cut for a hoop: https://swpea.com/blogs/machine-embroidery-blogs/how-much-stabiliser-do-i-need-to-cut-for-my-hoop
 - Anita Goodesign, hooping fabric: https://anitagoodesign.com/blogs/knowledge/hooping-fabric-for-machine-embroidery
 
+### Sources for the picture estimate (retrieved 2026-12-21)
+
+- Holderby, Estimating Stitches (fill per cm², satin and running stitch per cm, lettering): https://www.chholderby.com/tips-tricks-and-help/estimating-stitches/
+  The page writes "/cm" for each density; its method counts square centimetres for each type, read here as cm² for a
+  fill and cm of length for a satin column and a running stitch, which its satin lettering averages agree with.
+- Blank Style, embroidery stitch estimator (2,000 stitches per solid square inch): https://www.blankstyle.com/embroidery-stitch-estimator.pdf
+- Wilcom, satin and tatami stitch types (satin within 10 mm; tatami spacing 0.38 mm, length 4 mm): https://wilcom.com/resources/blog/mastering-basic-stitch-types-satin-stitch-and-tatami-stitch
+- Wilcom, stitch count and scaling (stitch count is not exactly proportional to area): https://help.wilcom.com/portal/en/kb/wilcom-international/embroidery-web-api/faqs/articles/stitch-count-scaling
+
 ## Where data goes
 
 Nothing leaves the machine, as far as the backend's code paths (`backend/app/`) and the page's network calls
 (`frontend/src/api.ts`, all to its own `/api`) show. Exports are files the user downloads. A DST file goes to the
 app's own backend (`POST /api/design-file`, the one call the page makes with it), which reads it in memory; the file
-itself is not kept, and a saved result keeps its name, size and numbers.
+itself is not kept, and a saved result keeps its name, size and numbers. A logo picture goes the same way to
+`POST /api/picture`; its estimate is asked of `POST /api/picture/estimate`, whose call in `frontend/src/api.ts`
+(`estimatePicture`) sends the numbers read, not the picture;
+the picture itself is not kept, and a saved result keeps its name, measurements, typed size and region types.
 
 ## Out of scope
 
 - 【M】 Pricing and quoting beyond thread cost; labor cost (the operator model counts people and minutes, never a
   rate, 【M】 Dec 20) and the single-head vs multi-head suggestion;
-  reading EMB files; personalized names; stitch-count estimation from an image.
+  reading EMB files; personalized names.
 - Any core-app connection beyond the JSON hand-off file.
 
 ## Stack and deployment
@@ -396,4 +496,7 @@ Waits on the owner's recorded approval. Changes after approval: 【M】 Dec 20, 
 piece, heads per operator, capacity the slower of machine and operator, people needed); its multi-head and frames
 rule is 【C】, a proposal. 【M】 Dec 20, the floor's own face (S8, AC14) and the due date (S9, AC15); the 8 h shift
 default and the due-date heads spanning machines are 【C】, proposals. 【M】 Dec 20, reading the logo from its DST file
-(S10, AC16); the reading rules and leaving the stitches per color rows unfilled are 【C】, proposals.
+(S10, AC16); the reading rules and leaving the stitches per color rows unfilled are 【C】, proposals. 【M】 Dec 20 and
+21, the stitch range estimated from a picture (S11, AC17); its reading rules, the widest running line and the 50%
+blend are 【C】, proposals. 【M】 Dec 21, after the first check on the owner's logos: trim the margin, no doubling from a
+small size change, no colors from blended edges (S11).

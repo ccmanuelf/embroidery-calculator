@@ -299,6 +299,55 @@ def typed_over_line(view: dict, lang: str) -> str:
                      for n in view["output"].get("typed_over_file", []))
 
 
+def picture_line(view: dict, units: str) -> str | None:
+    """The logo picture's name and the size it was estimated at, as one line, when the logo came from a picture."""
+    pic, est = view["output"]["inputs_used"].get("picture"), view["output"].get("picture")
+    if not pic or not est:
+        return None
+    return f'{pic["name"] or pic["format"]} · {design_size(est, units)}'
+
+
+def picture_range_line(view: dict, lang: str) -> str:
+    """The picture's stitch range, its middle and the colors it counts."""
+    est = view["output"]["picture"]
+    return WORDS[lang]["picture_range"].format(low=_num(est["low"], 0), high=_num(est["high"], 0),
+                                               middle=_num(est["middle"], 0), colors=est["colors"])
+
+
+def from_picture_line(view: dict, lang: str) -> str:
+    """The inputs that still hold the picture's estimate, by name and value."""
+    used = view["output"]["inputs_used"]
+    return ", ".join(f'{INPUT_LABELS[lang][n]} {_num(used[n], 0)}' for n in view["output"].get("from_picture", []))
+
+
+def picture_guess(view: dict, name: str) -> float:
+    """The picture's own number for a logo input: the middle of the range for stitches, the regions for colors."""
+    est = view["output"]["picture"]
+    return est["middle"] if name == "stitches" else est["colors"]
+
+
+def typed_over_picture_line(view: dict, lang: str) -> str:
+    """The inputs typed over the picture's estimate: the value used, then the estimate's own number."""
+    used = view["output"]["inputs_used"]
+    word = WORDS[lang]["estimate_value"]
+    return ", ".join(f'{INPUT_LABELS[lang][n]} {_num(used[n], 0)} ({word} {_num(picture_guess(view, n), 0)})'
+                     for n in view["output"].get("typed_over_picture", []))
+
+
+def picture_region_rows(view: dict, lang: str) -> list[list[str]]:
+    """One row per region of the picture: its color, the type it was counted as and its low to high stitches."""
+    w = WORDS[lang]
+    rows = []
+    for k, r in enumerate(view["output"]["picture"]["regions"], start=1):
+        kind = mathview.region_kind(lang, r["used_type"], r.get("share"))
+        if r["used_type"] != r["auto_type"]:
+            kind += f' ({w["chosen"]})'
+        rows.append([w["picture_region"].format(n=k, color=r["color"]),
+                     kind if r["used_type"] == "ignore" else
+                     f'{kind} · {_num(r["low"], 0)} {w["to"]} {_num(r["high"], 0)}'])
+    return rows
+
+
 def _header(view: dict, lang: str, units: str = "us") -> list[list[str]]:
     w = WORDS[lang]
     rows = [[w["result"], view["name"]], [w["run_by"], view["run_by"]], [w["run_at"], view["run_at"]],
@@ -309,6 +358,14 @@ def _header(view: dict, lang: str, units: str = "us") -> list[list[str]]:
         typed = typed_over_line(view, lang)
         if typed:
             rows.append([w["typed_over_inputs"], typed])
+    line = picture_line(view, units)
+    if line:
+        rows += [[w["picture"], line], [w["picture_estimate"], picture_range_line(view, lang)],
+                 [w["from_picture_inputs"], from_picture_line(view, lang) or w["none"]]]
+        typed = typed_over_picture_line(view, lang)
+        if typed:
+            rows.append([w["typed_over_picture_inputs"], typed])
+        rows += picture_region_rows(view, lang)
     return rows
 
 
@@ -443,6 +500,14 @@ def _source(q: "mathview.Q", view: dict, lang: str) -> str:
             # The file's own number beside the typed one, as the PDF, the CSV and the hand-off file give it.
             file = view["output"]["inputs_used"]["design_file"]
             return r["src_typed_over"].format(n=_num(file[name], 0))
+        if name in view["output"].get("from_picture", []):
+            return r["src_picture"]
+        if name in view["output"].get("typed_over_picture", []):
+            return r["src_typed_over_picture"].format(n=_num(picture_guess(view, name), 0))
+        return r["src_typed"]
+    if kind == "picture":
+        return r["src_picture_measured"]
+    if kind == "picture_size":
         return r["src_typed"]
     if kind == "setting":
         row = next((s for s in view["settings"] if s["name"] == name), None)
@@ -996,11 +1061,15 @@ def pdf_report(view: dict, lang: str, units: str) -> report_kit.Report:
 
     from_file = set(out.get("from_file", []))
     typed_over = set(out.get("typed_over_file", []))
+    from_picture = set(out.get("from_picture", []))
+    typed_over_picture = set(out.get("typed_over_picture", []))
 
     def inp(label: str, name: str, value: str, live: K.Live | None = None) -> K.Condition:
         tags = ([x["default"]] if name in defaults else [x["from_file"]] if name in from_file
                 else [x["typed_over_file"].format(n=_num(used["design_file"][name], 0))] if name in typed_over
-                else [])
+                else [x["from_picture"]] if name in from_picture
+                else [x["typed_over_picture"].format(n=_num(picture_guess(view, name), 0))]
+                if name in typed_over_picture else [])
         return K.Condition(label, value, tags, live=live)
 
     def setting(name: str, value: str | None = None, code: str | None = None) -> K.Condition:
@@ -1230,6 +1299,12 @@ def pdf_report(view: dict, lang: str, units: str) -> report_kit.Report:
     if design:
         file_conditions = [K.Condition(x["c_design_file"], design["name"] or "DST"),
                            K.Condition(x["c_design_size"], design_size(design, units))]
+    # A picture the same way, with its range: an estimate, marked as one.
+    pic, est = used.get("picture"), out.get("picture")
+    if pic and est:
+        file_conditions = [K.Condition(x["c_picture"], pic["name"] or pic["format"]),
+                           K.Condition(x["c_design_size"], design_size(est, units)),
+                           K.Condition(x["c_picture_range"], picture_range_line(view, lang), [x["estimate"]])]
     cycle_conditions = [
         *file_conditions,
         stitches_condition,
@@ -1494,6 +1569,15 @@ def handoff(view: dict, purpose: str) -> dict:
         typed = typed_over_line(view, "en")
         if typed:
             flags.append(f"Typed over the design file: {typed}")
+    if out["inputs_used"].get("picture") and out.get("picture"):
+        pic = out["inputs_used"]["picture"]
+        flags.append(f'Estimated from the picture {pic["name"] or pic["format"]}: {picture_range_line(view, "en")}')
+        read = from_picture_line(view, "en")
+        if read:
+            flags.append(f"From the picture's estimate: {read}")
+        typed = typed_over_picture_line(view, "en")
+        if typed:
+            flags.append(f"Typed over the picture's estimate: {typed}")
     flags += [warning_text("en", x) for x in out["warnings"]]
     return {
         "format_version": FORMAT_VERSION,

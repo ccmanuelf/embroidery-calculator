@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app import auth, calc, designfile, exports, mathview
+from app import auth, calc, designfile, exports, mathview, picture
 from app.labels import screen_labels
 from app.auth import Caller, current_caller, get_db, require
 from app.db import AppState, LastInputs, Result, SettingsVersion, User, latest_settings, now
@@ -21,7 +21,8 @@ router = APIRouter(prefix="/api")
 
 INPUT_KEYS = ("stitches", "stitches_per_color", "colors", "trims", "logos", "pieces_per_hoop", "quantity",
               "thread_item_id", "bobbin_id", "hoop_id", "layers", "topping", "machine_id",
-              "compare_heads", "bobbin_stitches", "heads_per_operator", "due_date", "design_file")
+              "compare_heads", "bobbin_stitches", "heads_per_operator", "due_date", "design_file",
+              "picture")
 
 
 def _bad(code: str, where: str, **params):
@@ -53,8 +54,10 @@ def result_view(r: Result, caller: Caller) -> dict:
     hidden = set() if caller.sees_costs else cost_settings()
     differs = set(differs_from_default(r.settings_used["values"]))
     settings_rows = []
+    # The picture's densities and widths are settings this result used only when its logo came from a picture.
+    used_picture = bool(r.output.get("picture"))
     for name, meta in r.settings_used["metas"].items():
-        if name in hidden:
+        if name in hidden or (meta["group"] == "picture" and not used_picture):
             continue
         settings_rows.append({
             "name": name, "value": r.settings_used["values"][name], "unit": meta["unit"],
@@ -274,12 +277,77 @@ async def read_design_file(request: Request, name: str = Query("", max_length=25
         _bad(err.code, "design_file", **err.params)
 
 
+# ---------------------------------------------------------------- the logo's picture
+
+@router.post("/picture")
+async def read_logo_picture(request: Request, name: str = Query("", max_length=255),
+                            caller: Caller = Depends(require("creator"))) -> dict:
+    """Reads a JPEG or PNG picture of the logo, sent as the request body, and answers its color regions in pixels. The
+    bytes are read in memory and this route writes no file and no database row; the file name comes back as text."""
+    chunks, total = [], 0
+    async for chunk in request.stream():
+        total += len(chunk)
+        if total > picture.MAX_BYTES:
+            raise HTTPException(413, detail=picture.too_large())
+        chunks.append(chunk)
+    try:
+        # Decoding and measuring a large picture takes a moment; it runs off the event loop.
+        return await run_in_threadpool(picture.read_picture, b"".join(chunks), name)
+    except picture.PictureError as err:
+        _bad(err.code, "picture", **err.params)
+
+
+class PictureEstimate(BaseModel):
+    picture: dict
+    one_run: dict = Field(default_factory=dict)
+
+
+@router.post("/picture/estimate")
+def estimate_picture(body: PictureEstimate, db: Session = Depends(get_db),
+                     caller: Caller = Depends(require("creator"))) -> dict:
+    """The stitch range for a picture already read, at the size and region types the page sends, with the settings a
+    run would use (one-run changes included, for PowerUser and Admin). The run itself works it out again the same
+    way, so the numbers the page fills in are the ones the result compares."""
+    values = _run_values(db, caller, body.one_run)
+    try:
+        return picture.estimate(picture.check_picture(body.picture), values)
+    except picture.PictureError as err:
+        _bad(err.code, "picture", **err.params)
+
+
 # ---------------------------------------------------------------- runs
 
 class Run(BaseModel):
     name: str = Field(default="", max_length=120)
     inputs: dict
     one_run: dict = Field(default_factory=dict)
+
+
+def _with_one_run(metas: dict, changes: dict) -> tuple[dict, dict]:
+    """The saved settings' values with this run's one-run changes on top, each change checked by its own rule."""
+    values = {n: m["value"] for n, m in metas.items()}
+    one_run = {}
+    for name, value in changes.items():
+        if name not in metas:
+            _bad("unknown_setting", name)
+        try:
+            one_run[name] = check_value(name, metas[name], value)
+        except RuleError as err:
+            _bad(err.code, err.where, **err.params)
+    values.update(one_run)
+    return values, one_run
+
+
+def _run_values(db: Session, caller: Caller, changes: dict) -> dict:
+    """The settings a run would use, for an answer that comes before the run (the picture's estimate)."""
+    if changes and not caller.at_least("poweruser"):
+        raise HTTPException(403, detail={"error": "role_needed", "role": "poweruser"})
+    metas = latest_settings(db).settings
+    values, _ = _with_one_run(metas, changes)
+    try:
+        return check_settings(values, metas)
+    except RuleError as err:
+        _bad(err.code, err.where, **err.params)
 
 
 def _run(body: Run, db: Session, caller: Caller) -> Result:
@@ -297,16 +365,7 @@ def _run(body: Run, db: Session, caller: Caller) -> Result:
         _bad("not_a_choice", "topping", choices=[True, False])
     current = latest_settings(db)
     metas = current.settings
-    values = {n: m["value"] for n, m in metas.items()}
-    one_run = {}
-    for name, value in body.one_run.items():
-        if name not in metas:
-            _bad("unknown_setting", name)
-        try:
-            one_run[name] = check_value(name, metas[name], value)
-        except RuleError as err:
-            _bad(err.code, err.where, **err.params)
-    values.update(one_run)
+    values, one_run = _with_one_run(metas, body.one_run)
     try:
         check_settings(values, metas)
         output = calc.calculate(body.inputs, values, current.lists)

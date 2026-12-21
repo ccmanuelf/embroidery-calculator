@@ -13,7 +13,7 @@ import math
 from dataclasses import dataclass, field
 from datetime import date
 
-from app import designfile
+from app import designfile, picture
 from app import threadmath as tm
 
 OZ_PER_SQ_YD_IN_G_PER_SQ_M = 33.906  # unit definition, SPEC 2.3
@@ -209,6 +209,22 @@ def _design_file(inputs: dict) -> dict | None:
             **{k: float(value[k]) for k in DESIGN_FILE_SIZES}, "stitches_per_color": list(per_color)}
 
 
+def _picture(inputs: dict, settings: dict, design: dict | None) -> dict | None:
+    """The logo's picture, as the page sends it back (app.picture), with the stitch range for its size worked out
+    with this run's settings. Like the design file, no other formula reads it: its estimate is compared with the
+    stitch count and colors the formulas use. A job has one logo source, a design file or a picture."""
+    value = inputs.get("picture")
+    if value in (None, ""):
+        return None
+    if design is not None:
+        raise InputError("one_logo_source", "picture")
+    try:
+        checked = picture.check_picture(value)
+        return {**checked, "estimate": picture.estimate(checked, settings)}
+    except picture.PictureError as err:
+        raise InputError(err.code, "picture", **err.params) from None
+
+
 def _due_date(inputs: dict, today: date) -> date | None:
     """The order's due date, an ISO date (YYYY-MM-DD), or None when it is left empty. It must fall after today,
     since the days left before it are what the order can use."""
@@ -326,6 +342,11 @@ def calculate(inputs: dict, settings: dict, lists: dict, today: date | None = No
                  and used == design[name]]
     typed_over_file = [name for name, used in logo if design is not None and name not in defaults_used
                        and used != design[name]]
+    # The same for a picture: the stitch count against the middle of its range, the colors against its regions.
+    pic = _picture(inputs, settings, design)
+    guess = {"stitches": pic["estimate"]["middle"], "colors": pic["estimate"]["colors"]} if pic else {}
+    from_picture = [name for name, used in logo[:2] if pic is not None and used == guess[name]]
+    typed_over_picture = [name for name, used in logo[:2] if pic is not None and used != guess[name]]
 
     warnings: list[Warning_] = []
 
@@ -629,11 +650,15 @@ def calculate(inputs: dict, settings: dict, lists: dict, today: date | None = No
             "bobbin_id": bobbin["id"], "topping": topping_on, "compare_heads": compare_heads,
             "bobbin_stitches": bobbin_typed, "heads_per_operator": per_operator,
             "due_date": due.isoformat() if due else None, "design_file": design,
+            "picture": {k: v for k, v in pic.items() if k != "estimate"} if pic else None,
             "stitches_per_color": [{"stitches": s, "thread_item_id": it["id"]} for it, s in rows] if per_color else [],
         },
         "defaults_used": defaults_used,
         "from_file": from_file,
         "typed_over_file": typed_over_file,
+        "picture": pic["estimate"] if pic else None,
+        "from_picture": from_picture,
+        "typed_over_picture": typed_over_picture,
         "needle": needle,
         "bobbin": bobbin_out,
         "backing": backing,

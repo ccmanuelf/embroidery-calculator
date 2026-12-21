@@ -178,6 +178,53 @@
         "file": "from file",
         "typed": "typed over the file's {n}"
       }
+    },
+    "picture": {
+      "field": "Logo picture",
+      "pick": "Estimate from a picture",
+      "again": "Read another picture",
+      "reading": "Reading the picture…",
+      "hint": "With no design file: a JPEG or PNG picture of the logo and its width or height on the garment give a range of stitches. The picture is read on this computer and not kept.",
+      "summary": "{name}: {regions}; the logo is {artwork} of the picture's {pixels} pixels",
+      "regions": "{n} color region | {n} color regions",
+      "unnamed": "the picture",
+      "read": "Read {name}: type the logo's width or height to estimate its stitches.",
+      "undo": "Undo reading the picture",
+      "drop": "Stop using {name}",
+      "dropped": "The picture is no longer used; its numbers stay as typed values.",
+      "undoDrop": "Undo",
+      "width": "Logo width ({unit})",
+      "height": "Logo height ({unit})",
+      "typedSide": "typed",
+      "otherSide": "from the picture's proportions",
+      "needsSize": "Type the logo's width or height on the garment to estimate its stitches.",
+      "estimating": "Estimating…",
+      "range": "Estimated {low} to {high} stitches; the middle, {middle}, fills the stitch count. {colors}.",
+      "rangePlain": "Estimated {low} to {high} stitches, middle {middle}. {colors}.",
+      "colors": "{n} color | {n} colors",
+      "regionsTitle": "Color regions",
+      "regionsLead": "Each region is counted by its type: a fill by its area, a satin column or running line by its length. The average stroke width picks the type; pick another where it reads wrong.",
+      "color": "Color",
+      "area": "Area",
+      "stroke": "Stroke width",
+      "countedAs": "Counted as",
+      "stitches": "Stitches",
+      "typeOf": "Type of region {n}",
+      "byWidth": "{type} (by width)",
+      "byWidthBlend": "{type}, {share}% {wider} (by width)",
+      "rangeCell": "{low} to {high}",
+      "types": {
+        "fill": "fill",
+        "satin": "satin",
+        "line": "running line",
+        "ignore": "left out",
+        "line_satin": "running line to satin",
+        "satin_fill": "satin to fill"
+      },
+      "mark": {
+        "picture": "from the picture",
+        "typed": "typed over the estimate's {n}"
+      }
     }
   },
   "result": {
@@ -199,7 +246,11 @@
     "fromFile": "Read from the design file",
     "fromFileNone": "No logo input holds the file's numbers now.",
     "typedOverFile": "Typed over the file",
-    "typedOverValue": "{value} (file {file})"
+    "typedOverValue": "{value} (file {file})",
+    "fromPicture": "Estimated from the picture",
+    "fromPictureNone": "No logo input holds the estimate's numbers now.",
+    "typedOverPicture": "Typed over the estimate",
+    "typedOverEstimate": "{value} (estimate {estimate})"
   },
   "results": {
     "title": "Saved results",
@@ -225,7 +276,8 @@
       "topping": "Topping",
       "machine": "Machine time",
       "capacity": "Capacity",
-      "operator": "Operators"
+      "operator": "Operators",
+      "picture": "Estimate from a picture"
     },
     "source": "Source",
     "default": "Default {value}",
@@ -332,7 +384,20 @@
     "no_stitches": "The DST file has no stitches.",
     "not_a_design_file": "{field} is not valid. Read the file again.",
     "too_many_colors": "The DST file has more than {maximum} color blocks, more than this app takes. Check that it is the right file.",
-    "design_too_big": "The DST design is more than {maximum} mm across, more than this app takes. Check that it is the right file."
+    "design_too_big": "The DST design is more than {maximum} mm across, more than this app takes. Check that it is the right file.",
+    "picture_too_large": "The picture is bigger than {maximum_mb} MB. Save a smaller copy of the logo and read that.",
+    "not_a_picture": "That is not a JPEG or PNG picture. Save the logo as .png or .jpg and read that.",
+    "too_many_pixels": "The picture has more than {maximum_mp} million pixels. Save a smaller copy of the logo and read that.",
+    "picture_cut_short": "The picture looks cut short and cannot be read. Save it again.",
+    "no_logo": "The picture shows nothing apart from its background.",
+    "not_a_picture_estimate": "{field} is not valid. Read the picture again.",
+    "picture_size_needed": "Type the logo's width or height to estimate its stitches.",
+    "picture_size_too_big": "The logo is more than {maximum} mm across, more than this app takes. Check the size.",
+    "one_logo_source": "A job takes one logo source: a design file or a picture.",
+    "low_above_high": "{field} must be at least the low density, {low}.",
+    "line_not_narrower": "{field} must be wider than the widest running line, {line} mm.",
+    "blend_bands_overlap": "{field} is too wide: the running line's blend would pass the satin's start ({line} mm and {satin} mm).",
+    "picture_size_too_small": "The size is too small to measure the logo's regions. Check the width or height."
   },
   "guide": {
     "title": "Guide"
