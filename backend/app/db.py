@@ -200,7 +200,8 @@ def upgrade_shift_hours(db: Session) -> None:
 
 
 PICTURE_SETTINGS = ("picture_fill_low", "picture_fill_high", "picture_satin_low", "picture_satin_high",
-                    "picture_line_low", "picture_line_high", "picture_line_max_mm", "picture_satin_max_mm")
+                    "picture_line_low", "picture_line_high", "picture_line_max_mm", "picture_satin_max_mm",
+                    "picture_blend_percent")
 
 
 def upgrade_picture_estimate(db: Session) -> None:
@@ -215,7 +216,7 @@ def upgrade_picture_estimate(db: Session) -> None:
     for name in missing:
         settings[name] = seed[name]
     db.add(SettingsVersion(version=current.version + 1, settings=settings, lists=copy.deepcopy(current.lists),
-                           saved_by="upgrade", note="picture estimate added: stitch densities and stroke widths"))
+                           saved_by="upgrade", note="picture estimate added: stitch densities, stroke widths and blend"))
     db.commit()
 
 

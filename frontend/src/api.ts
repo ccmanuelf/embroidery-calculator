@@ -80,22 +80,32 @@ export interface PictureRegion {
 export interface Picture {
   name: string
   format: 'PNG' | 'JPEG'
+  /** The logo's artwork, trimmed of any margin, at the size it was measured. */
   width_px: number
   height_px: number
   source_width_px: number
   source_height_px: number
+  /** The artwork in the picture's own pixels. */
+  artwork_width_px: number
+  artwork_height_px: number
   background: string
   regions: PictureRegion[]
   size_side: 'width' | 'height'
   size_mm: number | null
 }
 
+/** A stroke near a width limit is counted partly as each type: a running line to a satin, or a satin to a fill. */
+export type BlendType = 'line_satin' | 'satin_fill'
+export type AutoType = Exclude<RegionType, 'auto' | 'ignore'> | BlendType
+
 export interface EstimatedRegion extends PictureRegion {
   area_mm2: number
   outline_mm: number
   stroke_mm: number
-  auto_type: Exclude<RegionType, 'auto' | 'ignore'>
-  used_type: Exclude<RegionType, 'auto'>
+  auto_type: AutoType
+  /** A blend's share of the wider type, 0 to 1; null for a single type. */
+  share: number | null
+  used_type: AutoType | 'ignore'
   low: number
   high: number
 }
@@ -105,6 +115,8 @@ export interface PictureEstimate {
   scale_mm_per_px: number
   width_mm: number
   height_mm: number
+  /** Where each blend begins and ends, in mm of stroke width. */
+  bands: Record<BlendType, [number, number]>
   regions: EstimatedRegion[]
   low: number
   high: number

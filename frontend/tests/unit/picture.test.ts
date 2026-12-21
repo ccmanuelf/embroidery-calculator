@@ -4,20 +4,23 @@ import { createApp, h, nextTick } from 'vue'
 import { api } from '@/api'
 import ResultDetails from '@/components/embroidery/ResultDetails.vue'
 import { i18n } from '@/i18n'
-import { estimateMoves, otherSideMm, shownArea, shownLength, typedSizeMm } from '@/lib/embroidery'
+import { estimateMoves, otherSideMm, sharePercent, shownArea, shownLength, typedSizeMm } from '@/lib/embroidery'
 import { store } from '@/store'
 
 // Estimating a logo's stitches from a picture: the page sends the picture as it is to its own backend, turns the side
 // the person types into millimetres, and a result says which logo inputs still hold the estimate's numbers.
 
-// The three made-up shapes of backend/tests/test_picture.py, read at 200 x 100 pixels and estimated at 100 mm wide.
+// The three made-up shapes of backend/tests/test_picture.py: a picture of 200 x 100 pixels whose artwork, trimmed of its
+// margin, is 140 x 90, estimated at 70 mm wide.
 const PICTURE: Picture = {
   name: 'Logo 7.png',
   format: 'PNG',
-  width_px: 200,
-  height_px: 100,
+  width_px: 140,
+  height_px: 90,
   source_width_px: 200,
   source_height_px: 100,
+  artwork_width_px: 140,
+  artwork_height_px: 90,
   background: 'transparent',
   regions: [
     { color: '#c80000', pixels: 6000, edges: 320, type: 'auto' },
@@ -25,16 +28,17 @@ const PICTURE: Picture = {
     { color: '#0000c8', pixels: 180, edges: 184, type: 'auto' },
   ],
   size_side: 'width',
-  size_mm: 100,
+  size_mm: 70,
 }
 const ESTIMATE: PictureEstimate = {
   scale_mm_per_px: 0.5,
-  width_mm: 100,
-  height_mm: 50,
+  width_mm: 70,
+  height_mm: 45,
+  bands: { line_satin: [0.5, 1.5], satin_fill: [5, 15] },
   regions: [],
-  low: 1894,
-  high: 4994,
-  middle: 3444,
+  low: 1969,
+  high: 5091,
+  middle: 3530,
   colors: 3,
 }
 
@@ -75,9 +79,9 @@ describe('the size the person types', () => {
       expect(typedSizeMm(bad, 'us')).toBeNull()
   })
 
-  it('gives the other side from the picture\'s proportions', () => {
-    expect(otherSideMm(PICTURE)).toBe(50)
-    expect(otherSideMm({ ...PICTURE, size_side: 'height', size_mm: 50 })).toBe(100)
+  it('gives the other side from the logo\'s proportions, its margin trimmed', () => {
+    expect(otherSideMm(PICTURE)).toBe(45)
+    expect(otherSideMm({ ...PICTURE, size_side: 'height', size_mm: 45 })).toBe(70)
     expect(otherSideMm({ ...PICTURE, size_mm: null })).toBeNull()
   })
 
@@ -87,12 +91,18 @@ describe('the size the person types', () => {
     expect(shownLength(4.44, 'metric', 'en')).toBe('4.4 mm')
     expect(shownLength(25.4, 'us', 'en', 3)).toBe('1.000 in')
   })
+
+  it('writes a blend\'s share as the exports write it', () => {
+    expect(sharePercent(0.48, 'en')).toBe('48')
+    expect(sharePercent(0.145, 'en')).toBe('14.5')
+    expect(sharePercent(0.0525, 'es')).toBe('5.25')
+  })
 })
 
 function view(fromPicture: string[], typedOver: string[]): ResultView {
   return {
     output: {
-      inputs_used: { stitches: typedOver.includes('stitches') ? 4000 : 3444, colors: 3, trims: 0, picture: PICTURE },
+      inputs_used: { stitches: typedOver.includes('stitches') ? 4000 : 3530, colors: 3, trims: 0, picture: PICTURE },
       picture: ESTIMATE,
       from_picture: fromPicture,
       typed_over_picture: typedOver,
@@ -127,10 +137,10 @@ describe('which logo fields a new estimate moves', () => {
 describe('a result estimated from a picture', () => {
   it('names the picture, its size and range, and the inputs still holding the estimate', async () => {
     const panel = await render(view(['stitches', 'colors'], []))
-    expect(panel?.textContent).toContain('Logo 7.png · 3.94 x 1.97 in')
+    expect(panel?.textContent).toContain('Logo 7.png · 2.76 x 1.77 in')
     expect(panel?.querySelector('[data-testid="from-picture-range"]')?.textContent)
-      .toBe('Estimated 1,894 to 4,994 stitches, middle 3,444. 3 colors.')
-    expect(panel?.querySelector('[data-testid="from-picture-chips"]')?.textContent).toContain('3,444')
+      .toBe('Estimated 1,969 to 5,091 stitches, middle 3,530. 3 colors.')
+    expect(panel?.querySelector('[data-testid="from-picture-chips"]')?.textContent).toContain('3,530')
     expect(panel?.querySelector('[data-testid="typed-over-picture"]')).toBeNull()
   })
 
@@ -138,8 +148,8 @@ describe('a result estimated from a picture', () => {
     i18n.global.locale.value = 'es'
     store.units = 'metric'
     const panel = await render(view(['colors'], ['stitches']))
-    expect(panel?.textContent).toContain('100.0 x 50.0 mm')
-    expect(panel?.querySelector('[data-testid="typed-over-picture"]')?.textContent).toContain('4,000 (estimado 3,444)')
+    expect(panel?.textContent).toContain('70.0 x 45.0 mm')
+    expect(panel?.querySelector('[data-testid="typed-over-picture"]')?.textContent).toContain('4,000 (estimado 3,530)')
   })
 
   it('shows nothing for a result whose logo did not come from a picture', async () => {

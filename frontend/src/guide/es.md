@@ -30,20 +30,20 @@ Un campo llenado dice "del archivo"; si lo cambia, dice "escrito sobre el 3 del 
 
 ## Estime desde una imagen
 
-Sin archivo de diseño, Estimar desde una imagen lee una imagen JPEG o PNG del logo. Escriba su ancho o su alto en la prenda; el otro lado sigue las proporciones de la imagen. El fondo (transparente, o el color de la orilla) queda fuera, y lo demás se agrupa en 12 regiones de color como máximo. La aplicación lee la imagen en esta computadora y guarda su nombre y sus números, no la imagen.
+Sin archivo de diseño, Estimar desde una imagen lee una imagen JPEG o PNG del logo. Escriba su ancho o su alto en la prenda; el otro lado sigue las proporciones del logo. El fondo (transparente, o el color de la orilla) queda fuera, y también el margen alrededor del logo: la medida que escribe es la del logo, no la de la imagen. Lo demás se agrupa en 12 regiones de color como máximo; una franja de color demasiado delgada para coser, como la orilla mezclada que un programa de dibujo deja alrededor de una forma, se une a la región que más toca. La aplicación lee la imagen en esta computadora y guarda su nombre y sus números, no la imagen.
 
-El ancho promedio del trazo de cada región es 2 × área ÷ contorno: hasta 1 mm una línea corrida, hasta 10 mm una columna de satín, más ancha un relleno. Un relleno se cuenta por su área, una columna de satín o una línea por su largo (la mitad de su contorno), cada uno con una densidad publicada baja y una alta, así que la respuesta es un rango. Su punto medio llena las puntadas y las regiones llenan los colores, marcados "de la imagen". Cambie el tipo de una región en la tabla, o escriba sobre cualquiera de los dos números. Es un estimado: un contorno trazado en píxeles sale hasta una cuarta parte más largo en las curvas.
+El ancho promedio del trazo de cada región es 2 × área ÷ contorno: hasta 1 mm una línea corrida, hasta 10 mm una columna de satín, más ancha un relleno. Cerca de cada uno de esos dos límites la cuenta pasa poco a poco de un tipo al otro, en una franja del 50% del límite a cada lado (0.5 a 1.5 mm, luego 5 a 15 mm), así que un cambio pequeño de medida nunca salta una región de una cuenta a la otra. Un relleno se cuenta por su área, una columna de satín o una línea por su largo (la mitad de su contorno), cada uno con una densidad publicada baja y una alta, así que la respuesta es un rango. Su punto medio llena las puntadas y las regiones llenan los colores, marcados "de la imagen". Cambie el tipo de una región en la tabla, o escriba sobre cualquiera de los dos números. Es un estimado: un contorno trazado en píxeles sale hasta una cuarta parte más largo en las curvas.
 
 ```picture-example
-Ancho del logo (mm): 100
-Ancho de la imagen (píxeles): 200
+Ancho del logo (mm): 70
+Ancho del logo en la imagen (píxeles): 140
 Región 1: 6,000 píxeles, 320 bordes
 Región 2: 800 píxeles, 180 bordes
 Región 3: 180 píxeles, 184 bordes
 => Región 1: relleno, 1,650 a 4,650
 => Región 2: satín, 198 a 270
-=> Región 3: línea corrida, 46 a 74
-=> Todo el logo: 1,894 a 4,994, punto medio 3,444
+=> Región 3: línea corrida a satín, 48% satín, 121 a 171
+=> Todo el logo: 1,969 a 5,091, punto medio 3,530
 ```
 
 ## Lea la respuesta
@@ -145,7 +145,7 @@ Los ajustes de operador son el modelo de operador, encendido o apagado; el tiemp
 
 La capacidad usa las horas de máquina por semana. Vacío, es el máximo legal semanal del año del plan; un PowerUser puede poner un número menor, como 40. El año del plan también es un ajuste, y también la duración del turno que usan el ritmo por turno y los turnos para la orden; la capacidad sigue por semana.
 
-Los ajustes de la imagen son las densidades baja y alta de un relleno (puntadas por cm²), una columna de satín y una línea corrida (puntadas por cm), y la línea corrida y la columna de satín más anchas. Un resultado los muestra solo cuando su logo vino de una imagen.
+Los ajustes de la imagen son las densidades baja y alta de un relleno (puntadas por cm²), una columna de satín y una línea corrida (puntadas por cm), la línea corrida y la columna de satín más anchas, y la mezcla alrededor de cada límite de ancho (0 para un salto directo). Un resultado los muestra solo cuando su logo vino de una imagen.
 
 PowerUser y Admin también pueden cambiar cualquier ajuste para una sola corrida, en Configuración solo para este cálculo. Los ajustes guardados quedan como están, y el resultado dice qué ajustes cambió esa corrida.
 

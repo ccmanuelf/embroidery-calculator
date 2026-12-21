@@ -185,7 +185,7 @@
       "again": "Read another picture",
       "reading": "Reading the picture…",
       "hint": "With no design file: a JPEG or PNG picture of the logo and its width or height on the garment give a range of stitches. The picture is read on this computer and not kept.",
-      "summary": "{name}: {regions}, {pixels} pixels",
+      "summary": "{name}: {regions}; the logo is {artwork} of the picture's {pixels} pixels",
       "regions": "{n} color region | {n} color regions",
       "unnamed": "the picture",
       "read": "Read {name}: type the logo's width or height to estimate its stitches.",
@@ -211,12 +211,15 @@
       "stitches": "Stitches",
       "typeOf": "Type of region {n}",
       "byWidth": "{type} (by width)",
+      "byWidthBlend": "{type}, {share}% {wider} (by width)",
       "rangeCell": "{low} to {high}",
       "types": {
         "fill": "fill",
         "satin": "satin",
         "line": "running line",
-        "ignore": "left out"
+        "ignore": "left out",
+        "line_satin": "running line to satin",
+        "satin_fill": "satin to fill"
       },
       "mark": {
         "picture": "from the picture",
@@ -393,6 +396,7 @@
     "one_logo_source": "A job takes one logo source: a design file or a picture.",
     "low_above_high": "{field} must be at least the low density, {low}.",
     "line_not_narrower": "{field} must be wider than the widest running line, {line} mm.",
+    "blend_bands_overlap": "{field} is too wide: the running line's blend would pass the satin's start ({line} mm and {satin} mm).",
     "picture_size_too_small": "The size is too small to measure the logo's regions. Check the width or height."
   },
   "guide": {

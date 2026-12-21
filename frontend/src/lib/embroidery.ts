@@ -74,6 +74,12 @@ export function numberFormat(locale: string) {
     new Intl.NumberFormat(intl, { minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(value)
 }
 
+/** A blend's share of the wider type as a percent, as the exports write it: up to two decimals, no trailing zeros. */
+export function sharePercent(share: number, locale: string) {
+  const intl = locale === 'es' ? 'es-MX' : 'en-US'
+  return new Intl.NumberFormat(intl, { maximumFractionDigits: 2 }).format(Math.round(share * 10000) / 100)
+}
+
 /** The largest design file the page sends, the backend's own limit (backend/app/designfile.py, MAX_BYTES). */
 export const DESIGN_FILE_MAX_BYTES = 1_000_000
 

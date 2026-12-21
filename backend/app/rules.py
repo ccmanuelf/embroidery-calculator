@@ -72,6 +72,10 @@ def check_settings(values: dict, metas: dict) -> dict:
     line, satin = cleaned.get("picture_line_max_mm"), cleaned.get("picture_satin_max_mm")
     if line is not None and satin is not None and line >= satin:
         raise RuleError("line_not_narrower", "picture_satin_max_mm", line=line)
+    # The two blends may not overlap: the line's band ends at or before the satin's begins.
+    blend = cleaned.get("picture_blend_percent")
+    if line is not None and satin is not None and blend is not None and line * (100 + blend) > satin * (100 - blend):
+        raise RuleError("blend_bands_overlap", "picture_blend_percent", line=line, satin=satin)
     return cleaned
 
 

@@ -24,3 +24,27 @@ What reviews changed. One entry per change a review made, in the same commit as 
   - Caught by: the reviewer agent.
   - Decision: settled by the agent: the result shows the range and its middle without that claim, and the form says it
     only while the stitch count holds the middle.
+- **2026-12-21 — A margin around the logo is no longer part of its size** (pull request for the picture estimate)
+  - Produced: the typed width or height was spread over the whole picture, its transparent margin included.
+  - Wrong: on a logo whose artwork filled about four fifths of its picture's height, 3 in high gave a logo about a
+    fifth narrower than its artwork, and every area and length with it.
+  - Caught by: the owner, testing two logos on their own computer before merge.
+  - Decision: settled by the owner: the picture is trimmed to its artwork before it is sized, and the page shows the
+    trimmed size beside the picture's.
+- **2026-12-21 — A small change of size no longer jumps a region from a running line to a satin** (pull request for the
+  picture estimate)
+  - Produced: a region counted as a running line up to 1 mm of stroke and as a satin column past it, at about four
+    times the stitches.
+  - Wrong: two strokes just under 1 mm crossed it when the size was corrected, and the logo's middle went up about
+    two and a half times.
+  - Caught by: the owner, testing two logos on their own computer before merge.
+  - Decision: settled by the owner (smooth the step); the agent chose how: a band of 50% of each width limit on each
+    side, where a region counts as both types by its share, a setting that 0 turns off, with a test that no 1% change
+    of size moves the count by 10% or more.
+- **2026-12-21 — Blended edge colors are no longer counted as colors** (pull request for the picture estimate)
+  - Produced: four regions under a pixel wide on average, the blended colors a drawing program leaves along edges,
+    each counted as a color.
+  - Wrong: the logo had four colors, and the estimate said eight.
+  - Caught by: the owner, testing two logos on their own computer before merge.
+  - Decision: settled by the owner (fold them in); the agent chose how: a region under 1.5 pixels wide joins the region
+    it touches most, or the background when it touches none, with a test on a made-up rim and sliver.

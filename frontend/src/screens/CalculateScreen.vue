@@ -30,7 +30,7 @@ import ResultDetails from '@/components/embroidery/ResultDetails.vue'
 import { api, ApiError } from '@/api'
 import { useGuide } from '@/composables/useGuide'
 import { useUndoNote } from '@/composables/useUndoNote'
-import { blankInputs, DESIGN_FILE_MAX_BYTES, designSize, estimateMoves, hasRequired, numberFormat, otherSideMm, payload, PICTURE_MAX_BYTES, requiredFields, sampleInputs, shownArea, shownLength, typedSizeMm } from '@/lib/embroidery'
+import { blankInputs, DESIGN_FILE_MAX_BYTES, designSize, estimateMoves, hasRequired, numberFormat, otherSideMm, payload, PICTURE_MAX_BYTES, requiredFields, sampleInputs, sharePercent, shownArea, shownLength, typedSizeMm } from '@/lib/embroidery'
 import { kept, resetKept } from '@/lib/calcState'
 import type { KeptRow } from '@/lib/calcState'
 import { isRowPaste, readRows } from '@/lib/paste'
@@ -498,6 +498,7 @@ const pictureLine = computed(() => {
   return t('job.picture.summary', {
     name: pic.name || t('job.picture.unnamed'),
     regions: t('job.picture.regions', { n: pic.regions.length }, pic.regions.length),
+    artwork: `${f(pic.artwork_width_px, 0)} x ${f(pic.artwork_height_px, 0)}`,
     pixels: `${f(pic.source_width_px, 0)} x ${f(pic.source_height_px, 0)}`,
   })
 })
@@ -526,7 +527,13 @@ const regionRows = computed(() => {
     color: r.color,
     area: shownArea(r.area_mm2, store.units, locale.value),
     stroke: shownLength(r.stroke_mm, store.units, locale.value, 3),
-    auto: t('job.picture.byWidth', { type: t(`job.picture.types.${r.auto_type}`) }),
+    auto: r.share === null
+      ? t('job.picture.byWidth', { type: t(`job.picture.types.${r.auto_type}`) })
+      : t('job.picture.byWidthBlend', {
+          type: t(`job.picture.types.${r.auto_type}`),
+          share: sharePercent(r.share, locale.value),
+          wider: t(`job.picture.types.${r.auto_type === 'line_satin' ? 'satin' : 'fill'}`),
+        }),
     type: pic.regions[n]?.type ?? 'auto',
     stitches: r.used_type === 'ignore' ? '—' : t('job.picture.rangeCell', { low: f(r.low, 0), high: f(r.high, 0) }),
   }))

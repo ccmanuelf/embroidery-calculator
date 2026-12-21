@@ -185,7 +185,7 @@
       "again": "Leer otra imagen",
       "reading": "Leyendo la imagen…",
       "hint": "Sin archivo de diseño: una imagen JPEG o PNG del logo y su ancho o alto en la prenda dan un rango de puntadas. La imagen se lee en esta computadora y no se guarda.",
-      "summary": "{name}: {regions}, {pixels} píxeles",
+      "summary": "{name}: {regions}; el logo ocupa {artwork} de los {pixels} píxeles de la imagen",
       "regions": "{n} región de color | {n} regiones de color",
       "unnamed": "la imagen",
       "read": "Se leyó {name}: escriba el ancho o el alto del logo para estimar sus puntadas.",
@@ -211,12 +211,15 @@
       "stitches": "Puntadas",
       "typeOf": "Tipo de la región {n}",
       "byWidth": "{type} (por ancho)",
+      "byWidthBlend": "{type}, {share}% {wider} (por ancho)",
       "rangeCell": "{low} a {high}",
       "types": {
         "fill": "relleno",
         "satin": "satín",
         "line": "línea corrida",
-        "ignore": "sin contar"
+        "ignore": "sin contar",
+        "line_satin": "línea corrida a satín",
+        "satin_fill": "satín a relleno"
       },
       "mark": {
         "picture": "de la imagen",
@@ -393,6 +396,7 @@
     "one_logo_source": "Un trabajo usa un solo origen del logo: un archivo de diseño o una imagen.",
     "low_above_high": "{field} debe ser al menos la densidad baja, {low}.",
     "line_not_narrower": "{field} debe ser más ancho que la línea corrida más ancha, {line} mm.",
+    "blend_bands_overlap": "{field} es demasiado ancha: la mezcla de la línea corrida pasaría el inicio de la del satín ({line} mm y {satin} mm).",
     "picture_size_too_small": "El tamaño es demasiado pequeño para medir las regiones del logo. Revise el ancho o el alto."
   },
   "guide": {

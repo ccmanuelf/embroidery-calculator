@@ -331,14 +331,22 @@ N = {
     "people_due": ("People to finish by the due date", "Personas para terminar a la fecha"),
     "pic_width_typed": ("Logo width, typed (mm)", "Ancho del logo, escrito (mm)"),
     "pic_height_typed": ("Logo height, typed (mm)", "Alto del logo, escrito (mm)"),
-    "pic_width_px": ("Picture width (pixels)", "Ancho de la imagen (píxeles)"),
-    "pic_height_px": ("Picture height (pixels)", "Alto de la imagen (píxeles)"),
+    "pic_width_px": ("Logo width in the picture (pixels)", "Ancho del logo en la imagen (píxeles)"),
+    "pic_height_px": ("Logo height in the picture (pixels)", "Alto del logo en la imagen (píxeles)"),
     "pic_scale": ("Millimetres per pixel", "Milímetros por píxel"),
     "pic_pixels": ("Pixels", "Píxeles"),
     "pic_edges": ("Pixel edges on the outline", "Bordes de píxel en el contorno"),
     "pic_area": ("Area (mm²)", "Área (mm²)"),
     "pic_outline": ("Outline (mm)", "Contorno (mm)"),
     "pic_stroke": ("Average stroke width (mm)", "Ancho promedio del trazo (mm)"),
+    "line_max": ("Widest running line (mm)", "Línea corrida más ancha (mm)"),
+    "satin_max": ("Widest satin column (mm)", "Columna de satín más ancha (mm)"),
+    "blend": ("Blend around each width limit (%)", "Mezcla alrededor de cada límite de ancho (%)"),
+    "line_satin_from": ("Running line to satin blend, from (mm)", "Mezcla de línea corrida a satín, desde (mm)"),
+    "line_satin_to": ("Running line to satin blend, to (mm)", "Mezcla de línea corrida a satín, hasta (mm)"),
+    "satin_fill_from": ("Satin to fill blend, from (mm)", "Mezcla de satín a relleno, desde (mm)"),
+    "satin_fill_to": ("Satin to fill blend, to (mm)", "Mezcla de satín a relleno, hasta (mm)"),
+    "pic_share": ("Share of the wider type", "Parte del tipo más ancho"),
     "mm2_per_cm2": ("mm² per cm²", "mm² por cm²"),
     "mm_per_cm": ("mm per cm", "mm por cm"),
     "fill_low": ("Fill density, low (stitches per cm²)", "Densidad de relleno, baja (puntadas por cm²)"),
@@ -390,9 +398,20 @@ UNITS = {
 
 # A picture region's type, as its name reads in the math (app.picture.TYPES).
 REGION_WORDS = {
-    "en": {"region": "region", "fill": "fill", "satin": "satin", "line": "running line", "ignore": "left out"},
-    "es": {"region": "región", "fill": "relleno", "satin": "satín", "line": "línea corrida", "ignore": "sin contar"},
+    "en": {"region": "region", "fill": "fill", "satin": "satin", "line": "running line", "ignore": "left out",
+           "line_satin": "running line to satin", "satin_fill": "satin to fill"},
+    "es": {"region": "región", "fill": "relleno", "satin": "satín", "line": "línea corrida", "ignore": "sin contar",
+           "line_satin": "línea corrida a satín", "satin_fill": "satín a relleno"},
 }
+
+
+def region_kind(lang: str, kind: str, share: float | None) -> str:
+    """A region's type in words; a blend adds its share of the wider type ("running line to satin, 34% satin")."""
+    w = REGION_WORDS[lang]
+    if share is None or kind not in ("line_satin", "satin_fill"):
+        return w[kind]
+    wider = "satin" if kind == "line_satin" else "fill"
+    return f"{w[kind]}, {show_number(100 * share, 2)}% {w[wider]}"
 
 
 # A unit after a result of exactly 1 reads in the singular, in both languages.
@@ -749,9 +768,12 @@ def build(view: dict, lang: str, units: str) -> Builder:
 
 def _picture_step(b: Builder, pic: dict, est: dict, values: dict) -> None:
     """The stitch range from the picture: millimetres per pixel from the typed side, then for each region its area,
-    outline and average stroke width, and its low and high stitches by its type; then the totals and the middle."""
+    outline and average stroke width, and its low and high stitches by its type; then the totals and the middle. When a
+    region's stroke falls near a width limit, the step first shows where each blend begins and ends, then the region's
+    share of the wider type, and counts it as that share of one type and the rest of the other."""
     C = lambda key, v: b.q(key, v, constant=True)  # noqa: E731
-    w = REGION_WORDS["en" if b.i == 0 else "es"]
+    lang = "en" if b.i == 0 else "es"
+    w = REGION_WORDS[lang]
     on_width = pic["size_side"] == "width"
     typed = b.q("pic_width_typed" if on_width else "pic_height_typed", pic["size_mm"], src="picture_size")
     side_px = b.q("pic_width_px" if on_width else "pic_height_px",
@@ -759,10 +781,27 @@ def _picture_step(b: Builder, pic: dict, est: dict, values: dict) -> None:
     scale = b.f("pic_scale", div(typed, side_px), 6, "mm_px", est["scale_mm_per_px"])
     s = scale.result
     two, per_cm2, per_cm = C("two_n", 2), C("mm2_per_cm2", 100), C("mm_per_cm", 10)
+    one, pct = C("one", 1), C("pct", 100)
     density = {kind: (b.q(f"{kind}_low", values[f"picture_{kind}_low"], src=f"setting:picture_{kind}_low"),
                       b.q(f"{kind}_high", values[f"picture_{kind}_high"], src=f"setting:picture_{kind}_high"))
                for kind in ("fill", "satin", "line")}
     fs = [scale]
+    # Where each blend begins and ends, shown once, before the first region counted as a blend.
+    band: dict[str, tuple[Q, Q]] = {}
+    blended = {r["used_type"] for r in est["regions"] if r["used_type"] in ("line_satin", "satin_fill")}
+    if blended:
+        blend = b.q("blend", values["picture_blend_percent"], src="setting:picture_blend_percent")
+        limits = {"line_satin": b.q("line_max", values["picture_line_max_mm"], src="setting:picture_line_max_mm"),
+                  "satin_fill": b.q("satin_max", values["picture_satin_max_mm"], src="setting:picture_satin_max_mm")}
+        part = div(blend, pct)
+        for kind in ("line_satin", "satin_fill"):
+            if kind not in blended:
+                continue
+            start, end = est["bands"][kind]
+            f_from = b.f(f"{kind}_from", mul(limits[kind], sub(one, part)), 3, "mm", start)
+            f_to = b.f(f"{kind}_to", mul(limits[kind], add(one, part)), 3, "mm", end)
+            fs += [f_from, f_to]
+            band[kind] = (f_from.result, f_to.result)
     lows, highs = [], []
     for k, r in enumerate(est["regions"], start=1):
         sfx, cs = f'{w["region"]} {k} ({r["color"]})', f"_{k}"
@@ -777,9 +816,19 @@ def _picture_step(b: Builder, pic: dict, est: dict, values: dict) -> None:
             continue
         tsfx = f'{sfx}, {w[kind]}'
         # A fill by its area in cm²; a satin column or a running line by its length, half its outline, in cm.
-        amount = div(area.result, per_cm2) if kind == "fill" else div(div(outline.result, two), per_cm)
-        low = b.f("pic_low", mul(amount, density[kind][0]), 0, "stitches", r["low"], tsfx, cs)
-        high = b.f("pic_high", mul(amount, density[kind][1]), 0, "stitches", r["high"], tsfx, cs)
+        amount = {"fill": div(area.result, per_cm2), "satin": div(div(outline.result, two), per_cm),
+                  "line": div(div(outline.result, two), per_cm)}
+        if kind in band:
+            narrow, wide = ("line", "satin") if kind == "line_satin" else ("satin", "fill")
+            start, end = band[kind]
+            share = b.f("pic_share", div(sub(stroke.result, start), sub(end, start)), 4, "", r["share"], sfx, cs)
+            fs.append(share)
+            terms = [add(mul(sub(one, share.result), mul(amount[narrow], density[narrow][i])),
+                         mul(share.result, mul(amount[wide], density[wide][i]))) for i in (0, 1)]
+        else:
+            terms = [mul(amount[kind], density[kind][i]) for i in (0, 1)]
+        low = b.f("pic_low", terms[0], 0, "stitches", r["low"], tsfx, cs)
+        high = b.f("pic_high", terms[1], 0, "stitches", r["high"], tsfx, cs)
         fs += [low, high]
         lows.append(low.result)
         highs.append(high.result)

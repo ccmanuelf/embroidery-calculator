@@ -339,7 +339,7 @@ def picture_region_rows(view: dict, lang: str) -> list[list[str]]:
     w = WORDS[lang]
     rows = []
     for k, r in enumerate(view["output"]["picture"]["regions"], start=1):
-        kind = mathview.REGION_WORDS[lang][r["used_type"]]
+        kind = mathview.region_kind(lang, r["used_type"], r.get("share"))
         if r["used_type"] != r["auto_type"]:
             kind += f' ({w["chosen"]})'
         rows.append([w["picture_region"].format(n=k, color=r["color"]),

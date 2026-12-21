@@ -50,6 +50,7 @@ SETTINGS = {
         "picture_line_high": "Running line density, high",
         "picture_line_max_mm": "Widest running line",
         "picture_satin_max_mm": "Widest satin column",
+        "picture_blend_percent": "Blend around each width limit",
     },
     "es": {
         "needle_mm_per_stitch": "Hilo de aguja por puntada",
@@ -100,6 +101,7 @@ SETTINGS = {
         "picture_line_high": "Densidad de línea corrida, alta",
         "picture_line_max_mm": "Línea corrida más ancha",
         "picture_satin_max_mm": "Columna de satín más ancha",
+        "picture_blend_percent": "Mezcla alrededor de cada límite de ancho",
     },
 }
 
