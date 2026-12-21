@@ -77,6 +77,19 @@ test('a job answers while it is typed, names its defaults, and its saved result 
   await expect(page.getByTestId('result').getByTestId('answer-value')).toHaveText('4.4')
 })
 
+test('a saved job keeps its export links when the person opens another tab and comes back', async ({ page }) => {
+  await workedJob(page)
+  await page.getByLabel('Result name (optional)').fill('E2E tabs')
+  await page.getByTestId('save').click()
+  await expect(page.getByTestId('exports')).toBeVisible()
+  await page.getByRole('tab', { name: 'Guide' }).click()
+  await expect(page.getByTestId('guide')).toBeVisible()
+  await page.getByRole('tab', { name: 'Calculate' }).click()
+  await expect(page.getByTestId('exports')).toBeVisible()
+  await expect(page.getByTestId('save')).toHaveText('Saved')
+  await expect(page.getByLabel('Stitch count per logo')).toHaveValue('10000')
+})
+
 test('the math behind every number shows each formula with this run\'s numbers', async ({ page }) => {
   await workedJob(page)
   await page.getByRole('button', { name: 'See the math' }).click()
@@ -115,7 +128,9 @@ test('a due date says whether the order fits and what would finish it', async ({
   await form.getByLabel('Due date (optional)').fill(iso)
   // The guide's due-date example: 92 machine hours left against the 166.67 the order takes
   await expect(page.getByTestId('answer-due')).toContainText('The order is 74.67 h short')
-  await expect(page.getByTestId('answer-people')).toContainText(`To finish by ${iso}: 2 heads of this kind and 1 person`)
+  // The date is kept whole on screen with a word joiner beside each hyphen
+  const shown = iso.replaceAll('-', '\u2060-\u2060')
+  await expect(page.getByTestId('answer-people')).toContainText(`To finish by ${shown}: 2 heads of this kind and 1 person`)
 })
 
 test('the heads table goes as far as the person picks', async ({ page }) => {

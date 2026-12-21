@@ -30,7 +30,7 @@ async function render(locale: 'en' | 'es', v: ResultView) {
   app.use(createI18n({ legacy: false, locale, messages: { en, es } }))
   app.mount(host)
   await nextTick()
-  const text = (id: string) => host.querySelector(`[data-testid="${id}"]`)?.textContent?.replace(/\s+/g, ' ').trim() ?? ''
+  const text = (id: string) => host.querySelector(`[data-testid="${id}"]`)?.textContent?.replace(/\u2060/g, '').replace(/\s+/g, ' ').trim() ?? ''
   return { host, text }
 }
 
@@ -85,6 +85,13 @@ describe('the answer, in the floor\'s order', () => {
     expect(text('answer-people')).toContain('To finish by 2027-01-18: 2 heads of this kind and 1 person')
     const fits = { ...short, hours_available: 184, hours_spare: 17.33, fits: true, heads_needed: 1 }
     expect((await render('es', view(ONE, 1, { due: fits }))).text('answer-due')).toBe('Entrega 2027-01-18: quedan 14 días, 184.00 horas de máquina. La orden alcanza, con 17.33 h de sobra.')
+  })
+
+  it('keeps a due date whole: it never breaks at its hyphens', async () => {
+    const short = { due_date: '2027-01-18', days_left: 14, hours_available: 92, hours_spare: -74.67, fits: false, heads_needed: 2, people_needed: 1 }
+    const { host } = await render('en', view(ONE, 1, { due: short }))
+    for (const id of ['answer-due', 'answer-due-finish', 'answer-week'])
+      expect(host.querySelector(`[data-testid="${id}"]`)?.textContent).toContain('2027\u2060-\u206001\u2060-\u206018')
   })
 
   it('measures the time bar against the due date, warns only when the order is short, and says what the bar shows', async () => {

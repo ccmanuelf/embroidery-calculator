@@ -166,6 +166,8 @@ class Formula:
 
     def __post_init__(self):
         self.value = shown(evaluate(self.term), self.decimals)
+        if show_number(self.value, self.decimals) == "1":  # "1 cut piece", "1 corte", not "1 cortes"
+            self.unit = ONE.get(self.unit, self.unit)
 
     @property
     def result(self) -> Q:
@@ -354,6 +356,14 @@ UNITS = {
     "operators": ("operators", "operadores"), "people": ("people", "personas"),
     "operator": ("operator", "operador"), "person": ("person", "persona"),
 }
+
+
+# A unit after a result of exactly 1 reads in the singular, in both languages.
+ONE = {"cones": "cone", "conos": "cono", "bobbins": "bobbin", "bobinas": "bobina", "sheets": "sheet", "hojas": "hoja",
+       "rolls": "roll", "rollos": "rollo", "pieces": "piece", "piezas": "pieza", "weeks": "week", "semanas": "semana",
+       "stitches": "stitch", "puntadas": "puntada", "shifts": "shift", "turnos": "turno", "days": "day", "días": "día",
+       "heads": "head", "cabezas": "cabeza", "cut pieces": "cut piece", "cortes": "corte",
+       "operators": "operator", "operadores": "operador", "people": "person", "personas": "persona"}
 
 
 class Builder:

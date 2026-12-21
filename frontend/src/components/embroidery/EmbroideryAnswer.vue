@@ -23,6 +23,8 @@ const second = computed(() => (a.value
   : ''))
 
 const headWord = (n: number) => t('answer.headWord', n)
+// A date never breaks at its hyphens across two lines: a word joiner on each side keeps it whole.
+const unbroken = (date: string) => date.replaceAll('-', '\u2060-\u2060')
 const rateRows = computed(() => {
   const x = a.value
   if (!x)
@@ -53,7 +55,7 @@ const time = computed(() => {
       fits: d.fits,
       finish: dueFinish(d),
       text: t(d.fits ? 'answer.dueFits' : 'answer.dueShort', {
-        due: d.due_date,
+        due: unbroken(d.due_date),
         days: num.value(d.days_left, 0),
         available: num.value(d.hours_available, 2),
         spare: num.value(d.hours_spare, 2),
@@ -64,7 +66,7 @@ const time = computed(() => {
   // The bar measures the order against the hours to the due date when there is one, and against one week otherwise.
   const horizon = x.due ? x.due.hours_available : x.hoursPerWeek
   const bar = x.due
-    ? t('answer.barDue', { hours: num.value(x.hours, 2), available: num.value(x.due.hours_available, 2), due: x.due.due_date })
+    ? t('answer.barDue', { hours: num.value(x.hours, 2), available: num.value(x.due.hours_available, 2), due: unbroken(x.due.due_date) })
     : t('answer.barWeek', { hours: num.value(x.hours, 2), week: num.value(x.hoursPerWeek, 1), machine: x.machine, heads: x.heads }, x.heads)
   return { line, due, horizon, bar }
 })
@@ -72,8 +74,8 @@ const time = computed(() => {
 // The heads and people that would finish by the due date, shown beside the due line and again under People.
 function dueFinish(d: NonNullable<NonNullable<ReturnType<typeof answerOf>>['due']>) {
   return d.people_needed != null
-    ? t('answer.duePeople', { due: d.due_date, heads: d.heads_needed, headWord: headWord(d.heads_needed), people: d.people_needed, peopleWord: t('answer.personWord', d.people_needed) })
-    : t('answer.dueHeads', { due: d.due_date, heads: d.heads_needed, headWord: headWord(d.heads_needed) })
+    ? t('answer.duePeople', { due: unbroken(d.due_date), heads: d.heads_needed, headWord: headWord(d.heads_needed), people: d.people_needed, peopleWord: t('answer.personWord', d.people_needed) })
+    : t('answer.dueHeads', { due: unbroken(d.due_date), heads: d.heads_needed, headWord: headWord(d.heads_needed) })
 }
 
 // The people the machine needs lead this part, beside its heads; then which side sets the pace, how long a head waits

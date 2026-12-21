@@ -98,8 +98,10 @@ NOTE_WORDS = {
            "no commercial source": "sin fuente comercial", "no free source": "sin fuente gratuita"},
 }
 CHOICE_WORDS = {
-    "en": {"machine": "on the machine", "frames": "on spare frames"},
-    "es": {"machine": "en la máquina", "frames": "en bastidores de repuesto"},
+    "en": {"machine": "on the machine", "frames": "on spare frames", "sheet": "pre-cut sheets", "roll": "roll",
+           "lb": "pounds", "each": "each"},
+    "es": {"machine": "en la máquina", "frames": "en bastidores de repuesto", "sheet": "hojas precortadas",
+           "roll": "rollo", "lb": "libras", "each": "piezas"},
 }
 
 WORDS = {

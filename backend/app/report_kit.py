@@ -804,6 +804,20 @@ class _Draw:
         self.heading("table", t.title, 11.5)
         widths = [x * pdf.epw / sum(t.widths) for x in t.widths]
         size, line_h, pad = 8.3, 3.9, 1.0
+        # No word is cut: a column narrower than its longest word (a Spanish header runs longer) takes the room it
+        # needs from the columns that have room to spare.
+        need = []
+        for k in range(len(widths)):
+            longest = 0.0
+            for row_, style in [(t.columns, "B"), *((r, "") for r in t.rows)]:
+                pdf.set_font("Sans", style, size)
+                for word in str(row_[k]).split():
+                    longest = max(longest, pdf.get_string_width(word))
+            need.append(longest + 2 * pad + 2 * pdf.c_margin + 0.6)
+        short = sum(max(0.0, n - w) for n, w in zip(need, widths, strict=True))
+        spare = sum(max(0.0, w - n) for n, w in zip(need, widths, strict=True))
+        if short and spare >= short:
+            widths = [n if w < n else w - (w - n) * short / spare for n, w in zip(need, widths, strict=True)]
 
         def lines_of(text: str, width: float, style: str) -> list[str]:
             pdf.set_font("Sans", style, size)

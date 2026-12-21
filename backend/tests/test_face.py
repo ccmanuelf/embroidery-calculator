@@ -214,3 +214,45 @@ def test_a_math_line_wraps_between_words_never_inside_one():
               "111111", 4.2)
     assert len({y for y, _, _ in writes}) > 3                     # the line did wrap, several times
     assert [text for before, after, text in writes if after != before] == []
+
+
+# ------------------------------------------------------------------ the retest's findings (Dec 20, late)
+
+@pytest.mark.parametrize("days, first, second", [(14, "Machine hours to the due date", "Short"),
+                                                 (120, "The order needs", "To spare")])
+def test_the_spreadsheet_due_chart_labels_say_what_each_bar_is(app, tmp_path, days, first, second):
+    from openpyxl import load_workbook
+    from test_api import local
+    c = local(app)
+    due = (date.today() + timedelta(days=days)).isoformat()
+    view = c.post("/api/calculate", json={"inputs": {**SMALL_LOGO, "due_date": due}}).json()
+    path = tmp_path / "r.xlsx"
+    path.write_bytes(c.get(f"/api/results/{view['id']}/export/xlsx?lang=en&units=us").content)
+    sheet = load_workbook(path, data_only=True)["Time to finish"]
+    labels = [row[1] for row in sheet.iter_rows(values_only=True) if len(row) > 3 and isinstance(row[3], float)]
+    assert labels[-2:] == [first, second]
+    assert not any(isinstance(v, str) and " / " in v for row in sheet.iter_rows(values_only=True) for v in row)
+
+
+def test_a_result_of_one_reads_in_the_singular():
+    from app import mathview as mv
+    one = mv.Formula("cuts", "Cortes por prenda", mv._leaf(mv.Q("c", "c", 1.0, 0)), 0, "cortes", 1.0)
+    two = mv.Formula("cuts", "Cuts per garment", mv._leaf(mv.Q("c", "c", 2.0, 0)), 0, "cut pieces", 2.0)
+    assert (one.unit, two.unit) == ("corte", "cut pieces")
+
+
+def test_the_settings_table_shows_words_not_raw_values(saved_result):
+    exports, view = saved_result(SMALL_LOGO)
+    for lang in ("en", "es"):
+        shown = {row[1] for row in exports.settings_rows(view, lang)}
+        assert not shown & {"true", "false", "sheet", "roll", "lb", "each"}, lang
+    es = {row[0]: row[1] for row in exports.settings_rows(view, "es")}
+    assert "hojas precortadas" in es.values() and "sí" in es.values() and "no" in es.values()
+
+
+def test_a_pdf_table_header_is_never_cut_inside_a_word(saved_result):
+    from pdftext import pdf_text
+    exports, view = saved_result({**EXAMPLE, "compare_heads": 24})
+    lines = pdf_text(exports.to_pdf(view, "es", "us")).split("\n")
+    assert "Cabezas" in [line.strip() for line in lines]
+    assert not any(line.strip() in ("Cabez", "as", "precortad") for line in lines)

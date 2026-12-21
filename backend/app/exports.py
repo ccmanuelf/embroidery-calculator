@@ -229,7 +229,8 @@ def settings_rows(view: dict, lang: str) -> list[list[str]]:
         if s["one_run"]:
             flags.append(w["one_run"])
         value = s["value"]
-        shown = "" if value is None else (str(value).lower() if isinstance(value, bool) else f"{value:g}"
+        yes_no = REPORT[lang]
+        shown = "" if value is None else ((yes_no["yes"] if value else yes_no["no"]) if isinstance(value, bool) else f"{value:g}"
                                           if isinstance(value, (int, float)) else CHOICE_WORDS[lang].get(value, str(value)))
         source = SOURCES[lang].get(s["source"], s["source"])
         if s["name"] == "machine_hours_per_week" and value is None:
@@ -594,10 +595,17 @@ def to_xlsx(view: dict, lang: str, units: str) -> bytes:
                 title, parts = x["chart_cycle"], [(x["sewing"], "=sew_min"), (x["stops"], "=cycle_min-sew_min")]
             elif section.key == "time":
                 # The order against the hours to the due date: what it uses, then what is left or what it lacks.
+                # Each label follows the result, as the PDF's: when the order fits, the first bar is what it needs and
+                # the second what is left; when it is short, the first is the hours to the due date and the second
+                # the shortfall. The label cells recalculate with the numbers.
                 title = x["chart_due"]
-                parts = [(f'{x["order_needs"]} / {x["hours_to_due_plain"]}',
-                          "=MIN(hours_order,hours_available)"),
-                         (f'{x["to_spare"]} / {x["short"]}', "=ABS(hours_spare)")]
+                fits = view["output"]["due"]["fits"]
+
+                def pick(yes: str, no: str) -> tuple[str, str]:
+                    formula = f'=IF(hours_spare>=0,"{yes.replace(chr(34), chr(34) * 2)}","{no.replace(chr(34), chr(34) * 2)}")'
+                    return formula, yes if fits else no
+                parts = [(pick(x["order_needs"], x["hours_to_due_plain"]), "=MIN(hours_order,hours_available)"),
+                         (pick(x["to_spare"], x["short"]), "=ABS(hours_spare)")]
             else:
                 title = x["chart_cost"]
                 parts = [(x["thread_used"], "=cost_order"), (x["left_on_cones"], "=cost_order_up-cost_order")]
@@ -605,9 +613,16 @@ def to_xlsx(view: dict, lang: str, units: str) -> bytes:
             row += 1
             header_row(ws, row, ["", "", w["value"]], start=2)
             first = row + 1
+            label_cells = []
             for label, formula in parts:
                 row += 1
-                ws.cell(row, 2, label).font = body
+                if isinstance(label, tuple):  # a live label: its formula, and the words it shows now
+                    cell = ws.cell(row, 2, label[0])
+                    statics[(ws.title, cell.coordinate)] = label[1]
+                else:
+                    cell = ws.cell(row, 2, label)
+                cell.font = body
+                label_cells.append(cell.coordinate)
                 cell = ws.cell(row, 4, formula)
                 cell.font, cell.number_format = strong, "#,##0.00"
             chart = BarChart()
@@ -617,8 +632,14 @@ def to_xlsx(view: dict, lang: str, units: str) -> bytes:
                 chart.add_data(series_ref, titles_from_data=False)
                 chart.series[-1].tx = None
             from openpyxl.chart.series import SeriesLabel
+            from openpyxl.chart.data_source import StrRef
             for k, s_ in enumerate(chart.series):
-                s_.tx = SeriesLabel(v=parts[k][0])
+                label = parts[k][0]
+                if isinstance(label, tuple):
+                    col_, row_ = re.match(r"([A-Z]+)(\d+)", label_cells[k]).groups()
+                    s_.tx = SeriesLabel(strRef=StrRef(f"'{ws.title}'!${col_}${row_}"))
+                else:
+                    s_.tx = SeriesLabel(v=label)
             chart.title = title
         if chart is not None:
             row = max(row, rows_at[section.key] + 17)  # the chart sits beside the answer; the math starts below it

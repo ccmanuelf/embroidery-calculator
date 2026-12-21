@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { ColorRow, Inputs, Lang, ResultView } from '@/api'
+import type { Inputs, Lang } from '@/api'
 import type { RequiredField } from '@/lib/embroidery'
 import type { PasteField, PasteProblem } from '@/lib/paste'
 import {
@@ -14,7 +14,7 @@ import {
   IconSettings,
   IconX,
 } from '@tabler/icons-vue'
-import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { toast } from 'vue-sonner'
 import CalcLayout from '@/components/calc/CalcLayout.vue'
@@ -29,6 +29,8 @@ import { api } from '@/api'
 import { useGuide } from '@/composables/useGuide'
 import { useUndoNote } from '@/composables/useUndoNote'
 import { blankInputs, hasRequired, numberFormat, payload, requiredFields, sampleInputs } from '@/lib/embroidery'
+import { kept, resetKept } from '@/lib/calcState'
+import type { KeptRow } from '@/lib/calcState'
 import { isRowPaste, readRows } from '@/lib/paste'
 import { atLeast, errorText, fieldName, store } from '@/store'
 
@@ -40,20 +42,16 @@ const guide = useGuide('embroidery-calculator')
 const undoNote = useUndoNote()
 const lists = computed(() => store.settings!.lists)
 
-const job = reactive<Inputs>(blankInputs())
-let nextRow = 1
-type Row = ColorRow & { id: number }
-const colorRows = ref<Row[]>([])
-const name = ref('')
-const oneRun = reactive<Record<string, string | boolean>>({})
+// The job and its answer live in calcState, so they are still here after the person opens another tab and comes back.
+const { job, colorRows, name, oneRun, sample, view, problem, savedId } = kept
+type Row = KeptRow
 const oneRunPick = ref('')
-const sample = ref(false)
 const pasteProblems = ref<Record<string, PasteProblem>>({})
-
-const view = ref<ResultView | null>(null)
-const problem = ref('')
 const saving = ref(false)
-const savedId = ref<number | null>(null)
+const owner = `${store.me?.mode ?? ''}:${store.me?.username ?? ''}`
+const returning = kept.owner.value === owner
+if (!returning)
+  resetKept(owner)
 
 const canRun = computed(() => atLeast('creator'))
 const canOverride = computed(() => atLeast('poweruser'))
@@ -63,6 +61,13 @@ const canOverride = computed(() => atLeast('poweruser'))
 onMounted(async () => {
   if (!canRun.value)
     return
+  if (returning) {
+    // Back from another tab: the language or the units may have changed meanwhile, so the answer is asked again;
+    // a saved result stays saved.
+    if (hasRequired(job))
+      refresh()
+    return
+  }
   const { inputs } = await api.lastInputs()
   if (inputs) {
     for (const key of Object.keys(job) as (keyof Inputs)[]) {
@@ -70,7 +75,7 @@ onMounted(async () => {
       if (value !== undefined && value !== null)
         (job as any)[key] = typeof value === 'boolean' ? value : String(value)
     }
-    colorRows.value = (inputs.stitches_per_color ?? []).map(row => ({ id: nextRow++, stitches: String(row.stitches ?? ''), thread_item_id: row.thread_item_id }))
+    colorRows.value = (inputs.stitches_per_color ?? []).map(row => ({ id: kept.nextRow.value++, stitches: String(row.stitches ?? ''), thread_item_id: row.thread_item_id }))
   }
   else {
     Object.assign(job, sampleInputs(lists.value))
@@ -227,7 +232,7 @@ function questionLeft(event: FocusEvent) {
 // ----------------------------------------------------------------- stitches per color, with paste (rule 17)
 const rowId = (row: Row, key: string) => `color-${row.id}-${key}`
 async function addColor(focus = true) {
-  colorRows.value.push({ id: nextRow++, stitches: '', thread_item_id: lists.value.thread_items[0]?.id ?? '' })
+  colorRows.value.push({ id: kept.nextRow.value++, stitches: '', thread_item_id: lists.value.thread_items[0]?.id ?? '' })
   edited()
   if (focus) {
     await nextTick()
@@ -276,7 +281,7 @@ function onPaste(event: ClipboardEvent) {
   let flagged = 0
   pasted.rows.forEach((row, i) => {
     if (start + i >= colorRows.value.length)
-      colorRows.value.push({ id: nextRow++, stitches: '', thread_item_id: lists.value.thread_items[0]?.id ?? '' })
+      colorRows.value.push({ id: kept.nextRow.value++, stitches: '', thread_item_id: lists.value.thread_items[0]?.id ?? '' })
     const line = colorRows.value[start + i]
     if ('stitches' in row.values)
       line.stitches = String(row.values.stitches)
