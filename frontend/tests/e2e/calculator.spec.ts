@@ -88,6 +88,22 @@ test('a saved job keeps its export links when the person opens another tab and c
   await expect(page.getByTestId('exports')).toBeVisible()
   await expect(page.getByTestId('save')).toHaveText('Saved')
   await expect(page.getByLabel('Stitch count per logo')).toHaveValue('10000')
+  // A screen reader still hears the answer after the trip
+  await expect(page.getByTestId('answer-card').locator('[aria-live="polite"]')).toContainText('pieces')
+  // A language switch redraws the same saved result: it stays saved, and its export links follow the language
+  await page.getByRole('button', { name: 'Spanish' }).click()
+  await expect(page.getByTestId('save')).toHaveText('Guardado')
+  await expect(page.getByTestId('exports')).toBeVisible()
+  await expect(page.getByTestId('exports').getByRole('link', { name: 'CSV' })).toHaveAttribute('href', /lang=es/)
+  await expect(page.getByTestId('answer-card').locator('[aria-live="polite"]')).toContainText('piezas')
+})
+
+test('the settings show each default the way its dropdown names it', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('tab', { name: 'Settings and lists' }).click()
+  await expect(page.getByText('Default pre-cut sheets').first()).toBeVisible()
+  await expect(page.getByText('Default on the machine')).toBeVisible()
+  await expect(page.getByText('Default sheet', { exact: true })).toHaveCount(0)
 })
 
 test('the math behind every number shows each formula with this run\'s numbers', async ({ page }) => {
@@ -128,9 +144,7 @@ test('a due date says whether the order fits and what would finish it', async ({
   await form.getByLabel('Due date (optional)').fill(iso)
   // The guide's due-date example: 92 machine hours left against the 166.67 the order takes
   await expect(page.getByTestId('answer-due')).toContainText('The order is 74.67 h short')
-  // The date is kept whole on screen with a word joiner beside each hyphen
-  const shown = iso.replaceAll('-', '\u2060-\u2060')
-  await expect(page.getByTestId('answer-people')).toContainText(`To finish by ${shown}: 2 heads of this kind and 1 person`)
+  await expect(page.getByTestId('answer-people')).toContainText(`To finish by ${iso}: 2 heads of this kind and 1 person`)
 })
 
 test('the heads table goes as far as the person picks', async ({ page }) => {

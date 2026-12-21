@@ -42,4 +42,25 @@ describe('the answer card', () => {
     expect(watched[0]!.textContent).toContain('1,240')
     app.unmount()
   })
+
+  it('tells a screen reader the answer it opens on, and follows a language switch without a new number', async () => {
+    vi.stubGlobal('IntersectionObserver', FakeObserver)
+    const unit = ref('pieces an hour')
+    const host = document.createElement('div')
+    document.body.append(host)
+    // Opening on an answer already worked out, as the Calculate tab does on return from another tab
+    const app = createApp({
+      render: () => h(AnswerCard, { label: 'Pieces per hour', value: '6.0', unit: unit.value, empty: 'Enter the stitch count' }),
+    })
+    app.use(createI18n({ legacy: false, locale: 'en', messages: { en } }))
+    app.mount(host)
+    await nextTick()
+    const said = () => host.querySelector('[aria-live="polite"]')!.textContent
+    expect(said()).toBe('6.0 pieces an hour')
+    unit.value = 'piezas por hora'
+    await nextTick()
+    await nextTick()
+    expect(said()).toBe('6.0 piezas por hora')
+    app.unmount()
+  })
 })

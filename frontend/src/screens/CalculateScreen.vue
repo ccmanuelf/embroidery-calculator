@@ -95,8 +95,12 @@ function body() {
 
 let timer: ReturnType<typeof setTimeout> | undefined
 let asked = 0
-watch([job, colorRows, oneRun, locale, () => store.units], () => {
+// A change to the job makes a new result to save; a change of language or units only redraws the same result, so a
+// saved one stays saved and its export links follow the new language and units.
+watch([job, colorRows, oneRun], () => {
   savedId.value = null
+}, { deep: true })
+watch([job, colorRows, oneRun, locale, () => store.units], () => {
   clearTimeout(timer)
   if (!canRun.value)
     return

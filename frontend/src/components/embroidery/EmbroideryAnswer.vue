@@ -23,8 +23,15 @@ const second = computed(() => (a.value
   : ''))
 
 const headWord = (n: number) => t('answer.headWord', n)
-// A date never breaks at its hyphens across two lines: a word joiner on each side keeps it whole.
-const unbroken = (date: string) => date.replaceAll('-', '\u2060-\u2060')
+// A date never breaks at its hyphens across two lines: a line is drawn in pieces, the date in a piece that does not
+// wrap, so a copied date stays plain text.
+function pieces(text: string): { text: string, date: boolean }[] {
+  const date = a.value?.due?.due_date
+  if (!date || !text.includes(date))
+    return [{ text, date: false }]
+  return text.split(date).flatMap((part, i) => (i ? [{ text: date, date: true }, { text: part, date: false }] : [{ text: part, date: false }]))
+    .filter(piece => piece.text)
+}
 const rateRows = computed(() => {
   const x = a.value
   if (!x)
@@ -55,7 +62,7 @@ const time = computed(() => {
       fits: d.fits,
       finish: dueFinish(d),
       text: t(d.fits ? 'answer.dueFits' : 'answer.dueShort', {
-        due: unbroken(d.due_date),
+        due: d.due_date,
         days: num.value(d.days_left, 0),
         available: num.value(d.hours_available, 2),
         spare: num.value(d.hours_spare, 2),
@@ -66,7 +73,7 @@ const time = computed(() => {
   // The bar measures the order against the hours to the due date when there is one, and against one week otherwise.
   const horizon = x.due ? x.due.hours_available : x.hoursPerWeek
   const bar = x.due
-    ? t('answer.barDue', { hours: num.value(x.hours, 2), available: num.value(x.due.hours_available, 2), due: unbroken(x.due.due_date) })
+    ? t('answer.barDue', { hours: num.value(x.hours, 2), available: num.value(x.due.hours_available, 2), due: x.due.due_date })
     : t('answer.barWeek', { hours: num.value(x.hours, 2), week: num.value(x.hoursPerWeek, 1), machine: x.machine, heads: x.heads }, x.heads)
   return { line, due, horizon, bar }
 })
@@ -74,8 +81,8 @@ const time = computed(() => {
 // The heads and people that would finish by the due date, shown beside the due line and again under People.
 function dueFinish(d: NonNullable<NonNullable<ReturnType<typeof answerOf>>['due']>) {
   return d.people_needed != null
-    ? t('answer.duePeople', { due: unbroken(d.due_date), heads: d.heads_needed, headWord: headWord(d.heads_needed), people: d.people_needed, peopleWord: t('answer.personWord', d.people_needed) })
-    : t('answer.dueHeads', { due: unbroken(d.due_date), heads: d.heads_needed, headWord: headWord(d.heads_needed) })
+    ? t('answer.duePeople', { due: d.due_date, heads: d.heads_needed, headWord: headWord(d.heads_needed), people: d.people_needed, peopleWord: t('answer.personWord', d.people_needed) })
+    : t('answer.dueHeads', { due: d.due_date, heads: d.heads_needed, headWord: headWord(d.heads_needed) })
 }
 
 // The people the machine needs lead this part, beside its heads; then which side sets the pace, how long a head waits
@@ -163,17 +170,17 @@ function seeTheMath() {
     <section v-if="time && a" class="part" data-testid="answer-time" aria-labelledby="answer-time-title">
       <h3 id="answer-time-title" class="pt"><IconClockHour4 class="ic" aria-hidden="true" />{{ t('answer.timeTitle') }}</h3>
       <p class="pl strong num">{{ time.line }}</p>
-      <p v-if="time.due" class="due num" :class="{ short: !time.due.fits }" data-testid="answer-due">{{ time.due.text }}</p>
-      <p v-if="time.due" class="pl num" data-testid="answer-due-finish">{{ time.due.finish }}</p>
+      <p v-if="time.due" class="due num" :class="{ short: !time.due.fits }" data-testid="answer-due"><template v-for="(piece, i) in pieces(time.due.text)" :key="i"><span v-if="piece.date" class="keep">{{ piece.text }}</span><template v-else>{{ piece.text }}</template></template></p>
+      <p v-if="time.due" class="pl num" data-testid="answer-due-finish"><template v-for="(piece, i) in pieces(time.due.finish)" :key="i"><span v-if="piece.date" class="keep">{{ piece.text }}</span><template v-else>{{ piece.text }}</template></template></p>
       <TickBar :used="a.hours" :horizon="time.horizon" :warn="!!time.due" />
-      <p class="meter-words num" data-testid="answer-week">{{ time.bar }}</p>
+      <p class="meter-words num" data-testid="answer-week"><template v-for="(piece, i) in pieces(time.bar)" :key="i"><span v-if="piece.date" class="keep">{{ piece.text }}</span><template v-else>{{ piece.text }}</template></template></p>
     </section>
     <section v-if="people" class="part" data-testid="answer-people" aria-labelledby="answer-people-title">
       <h3 id="answer-people-title" class="pt"><IconUsers class="ic" aria-hidden="true" />{{ t('answer.peopleTitle') }}</h3>
       <p class="headline num" data-testid="answer-people-needed">
         <b>{{ people.headline.value }}</b> {{ people.headline.unit }}
       </p>
-      <p v-for="line in people.lines" :key="line" class="pl num">{{ line }}</p>
+      <p v-for="line in people.lines" :key="line" class="pl num"><template v-for="(piece, i) in pieces(line)" :key="i"><span v-if="piece.date" class="keep">{{ piece.text }}</span><template v-else>{{ piece.text }}</template></template></p>
     </section>
     <slot />
     <slot name="footnote" />
@@ -187,6 +194,7 @@ function seeTheMath() {
 </template>
 
 <style scoped>
+.keep { white-space: nowrap; }
 .rate { width: 100%; border-collapse: collapse; font-size: 15px; margin: 2px 0 6px; }
 .rate th, .rate td { padding: 5px 8px; border-bottom: 1px solid var(--border); }
 .rate thead th { font-size: 13px; font-weight: 600; color: var(--muted-foreground); text-align: right; }

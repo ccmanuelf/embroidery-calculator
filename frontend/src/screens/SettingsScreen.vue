@@ -66,7 +66,10 @@ function defaultText(name: string) {
   const meta = s.value.settings[name]
   if (meta.kind === 'bool')
     return meta.default ? t('settings.on') : t('settings.off')
-  return meta.default === null || meta.default === undefined ? t('settings.empty') : String(meta.default)
+  if (meta.default === null || meta.default === undefined)
+    return t('settings.empty')
+  // A choice reads as its dropdown does ("pre-cut sheets", not "sheet")
+  return meta.kind === 'choice' ? (words.value.choices[String(meta.default)] ?? String(meta.default)) : String(meta.default)
 }
 
 function listColumns(name: typeof LIST_NAMES[number]): ColDef[] {

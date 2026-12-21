@@ -55,9 +55,11 @@ function say() {
   said.value = props.value == null ? props.empty : `${props.atLeast ? `${t('calc.atLeast')} ` : ''}${props.value} ${props.unit}`
 }
 
-// A language switch changes the words around the same number: what a screen reader was told follows at once.
-watch(() => [props.unit, props.empty], () => {
-  if (said.value)
+// A language switch changes the words around the same number: what a screen reader is told follows at once. A card
+// that opens on an answer already worked out (back from another tab) holds it from the start.
+watch(() => [props.unit, props.empty], say)
+onMounted(() => {
+  if (props.value != null)
     say()
 })
 
