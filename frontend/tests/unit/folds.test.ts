@@ -80,3 +80,40 @@ describe('the math under the answer', () => {
     expect(button.textContent).toContain('Ver cómo se calculó')
   })
 })
+
+// The settings table carries each setting's flags. It opens by itself when this result used a setting that differs from
+// its default or was changed for this run only, so those flags are in view.
+function withSettings(flags: { differs_from_default: boolean, one_run: boolean }): ResultView {
+  return {
+    ...VIEW,
+    settings: [{ name: 'speed_spm', ...flags }],
+    shown: { columns: [], rows: [], settings_columns: ['Setting', 'Flags'], settings: [['Speed', flags.one_run ? 'Changed for this run only' : '']], warnings: [], head_title: 'Heads compared', head_columns: [], heads: [] },
+  } as unknown as ResultView
+}
+
+function settingsButton(view: ResultView) {
+  const host = document.createElement('div')
+  document.body.append(host)
+  createApp({ render: () => h(ResultDetails, { view, mathId: 'm' }) }).use(i18n).mount(host)
+  return host.querySelector('[data-testid="settings-used"] [data-testid="fold-toggle"]') as HTMLButtonElement
+}
+
+describe('the settings this result used', () => {
+  it('start folded when no setting differs from its default or was changed for this run', async () => {
+    const button = settingsButton(withSettings({ differs_from_default: false, one_run: false }))
+    await nextTick()
+    expect(button.getAttribute('aria-expanded')).toBe('false')
+  })
+
+  it('open by themselves when a setting was changed for this run only', async () => {
+    const button = settingsButton(withSettings({ differs_from_default: false, one_run: true }))
+    await nextTick()
+    expect(button.getAttribute('aria-expanded')).toBe('true')
+  })
+
+  it('open by themselves when a setting differs from its default', async () => {
+    const button = settingsButton(withSettings({ differs_from_default: true, one_run: false }))
+    await nextTick()
+    expect(button.getAttribute('aria-expanded')).toBe('true')
+  })
+})

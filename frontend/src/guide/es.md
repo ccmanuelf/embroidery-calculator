@@ -60,7 +60,7 @@ Materiales a comprar está junto a la respuesta: conos de hilo de aguja, bobinas
 
 Ver el cálculo abre el cálculo detrás de cada número. Cada resultado es una fórmula con nombre y cada grupo entre paréntesis, y luego la misma fórmula con los números de esta corrida, para que cualquiera la rehaga a mano. Cada fórmula usa los números de la línea anterior tal como se muestran.
 
-Bajo la respuesta, el cálculo, las cabezas comparadas, la tabla completa de Resultados y la Configuración usada empiezan plegados, para que la respuesta vaya primero. Cada uno se abre con su propio botón Mostrar y se cierra con Ocultar; Ver el cálculo abre el cálculo. Las entradas que tomaron un valor predeterminado, el archivo o la imagen del logo y cada aviso siempre se muestran.
+Bajo la respuesta, el cálculo, las cabezas comparadas, la tabla completa de Resultados y la Configuración usada empiezan plegados, para que la respuesta vaya primero. El cálculo se abre con Ver cómo se calculó, o con Ver el cálculo; los demás se abren con Mostrar, y cada uno se cierra con Ocultar. La Configuración usada se abre sola cuando un ajuste difiere de su valor predeterminado o se cambió para esta corrida. Las entradas que tomaron un valor predeterminado, el archivo o la imagen del logo y cada aviso siempre se muestran.
 
 La tabla Cabezas comparadas muestra la misma orden desde 1 cabeza: minutos por pieza, piezas por hora y por semana, las horas de máquina y semanas que toma la orden, y los operadores que necesitan esas cabezas. Llega hasta las cabezas de la máquina elegida, así que su última fila es el resultado de arriba; escriba un número de 1 a 24 en Cabezas comparadas, hasta, para ver más o menos filas.
 

@@ -3,7 +3,7 @@ import type { ColDef } from 'ag-grid-community'
 import type { DesignFile, Picture, PictureEstimate, ResultView } from '@/api'
 import type { Formula } from '@/lib/formula'
 import { IconAlertTriangle, IconFileUpload, IconListDetails, IconMathFunction, IconPhoto, IconSettings, IconTable } from '@tabler/icons-vue'
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import FoldButton from '@/components/calc/FoldButton.vue'
 import FormulaLine from '@/components/calc/FormulaLine.vue'
@@ -16,11 +16,19 @@ import { fieldName, store } from '@/store'
 // Under the answer: the inputs that took a default, the math behind every number (rule 16), the heads compared,
 // any warning, and the settings the result used (read-only to Creator and Reader, beside the result they shape).
 // The math, the heads compared, the tables and the settings start folded, each behind its own button, so the answer
-// leads; the inputs that took a default, the logo's file or picture and every warning always show.
+// leads; the inputs that took a default, the logo's file or picture and every warning always show. The settings open by
+// themselves when this result used one that differs from its default or was changed for this run only, so those flags
+// are in view; a setting's "estimated until verified" tag, which every placeholder default carries, waits behind the
+// fold.
 const props = defineProps<{ view: ResultView, mathId: string }>()
 const { t, locale } = useI18n()
 const ids = computed(() => ({ math: props.mathId, heads: `${props.mathId}-heads`, rows: `${props.mathId}-rows`, settings: `${props.mathId}-settings` }))
 const fold = useFolds(() => Object.values(ids.value))
+const settingsFlagged = computed(() => (props.view.settings ?? []).some(s => s.differs_from_default || s.one_run))
+watch(settingsFlagged, (flagged) => {
+  if (flagged)
+    fold[ids.value.settings] = true
+}, { immediate: true })
 
 function grid(columns: string[], rows: string[][], numeric: number[] = [], wide = 1) {
   const defs: ColDef[] = columns.map((header, i) => ({
