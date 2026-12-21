@@ -1,5 +1,5 @@
 // What the embroidery screens share: the sample order, how numbers are written, and the answer read from a result.
-import type { DesignFile, Inputs, Lists, ResultView, Units } from '@/api'
+import type { DesignFile, Inputs, Lists, Picture, ResultView, Units } from '@/api'
 
 /** The fields only the person can know. Every other input falls back to a default, which the result names. */
 export const requiredFields = ['stitches', 'colors', 'quantity'] as const
@@ -84,6 +84,39 @@ export function designSize(file: Pick<DesignFile, 'width_mm' | 'height_mm'>, uni
   return units === 'metric'
     ? `${f(file.width_mm, 1)} x ${f(file.height_mm, 1)} mm`
     : `${f(file.width_mm / 25.4, 2)} x ${f(file.height_mm / 25.4, 2)} in`
+}
+
+/** The largest picture the page sends, the backend's own limit (backend/app/picture.py, MAX_BYTES). */
+export const PICTURE_MAX_BYTES = 8_000_000
+
+/** A length in mm as the page shows it: inches, or with the metric switch, millimetres. */
+export function shownLength(mm: number, units: Units, locale: string, inchDecimals = 2) {
+  const f = numberFormat(locale)
+  return units === 'metric' ? `${f(mm, 1)} mm` : `${f(mm / 25.4, inchDecimals)} in`
+}
+
+/** An area in mm² as the page shows it: square inches, or with the metric switch, square centimetres. */
+export function shownArea(mm2: number, units: Units, locale: string) {
+  const f = numberFormat(locale)
+  return units === 'metric' ? `${f(mm2 / 100, 2)} cm²` : `${f(mm2 / 645.16, 2)} in²`
+}
+
+/** The picture's size in mm for a number the person typed on one side, in inches or, with the metric switch, mm.
+ * Empty or not a number above 0 gives null, and the estimate waits for a size. */
+export function typedSizeMm(text: string, units: Units): number | null {
+  const value = Number(text.trim())
+  if (text.trim() === '' || !Number.isFinite(value) || value <= 0)
+    return null
+  return units === 'metric' ? value : value * 25.4
+}
+
+/** The other side of the picture, in mm, from the typed one and the picture's own proportions. */
+export function otherSideMm(picture: Pick<Picture, 'width_px' | 'height_px' | 'size_side' | 'size_mm'>) {
+  if (picture.size_mm === null)
+    return null
+  return picture.size_side === 'width'
+    ? picture.size_mm * picture.height_px / picture.width_px
+    : picture.size_mm * picture.width_px / picture.height_px
 }
 
 /** What the embroidery answer shows, in the floor's order (owner, Dec 20): the rate (per head, per operator, then the

@@ -64,6 +64,14 @@ def check_settings(values: dict, metas: dict) -> dict:
     legal = legal_weekly_hours(cleaned["plan_year"])
     if hours is not None and hours > legal:
         raise RuleError("hours_above_legal", "machine_hours_per_week", legal=legal, year=cleaned["plan_year"])
+    # The picture estimate's range runs from each low density to its high one, and a line is narrower than a satin.
+    for kind in ("fill", "satin", "line"):
+        low, high = cleaned.get(f"picture_{kind}_low"), cleaned.get(f"picture_{kind}_high")
+        if low is not None and high is not None and low > high:
+            raise RuleError("low_above_high", f"picture_{kind}_high", low=low)
+    line, satin = cleaned.get("picture_line_max_mm"), cleaned.get("picture_satin_max_mm")
+    if line is not None and satin is not None and line >= satin:
+        raise RuleError("line_not_narrower", "picture_satin_max_mm", line=line)
     return cleaned
 
 

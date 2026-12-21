@@ -178,6 +178,49 @@
         "file": "del archivo",
         "typed": "escrito sobre el {n} del archivo"
       }
+    },
+    "picture": {
+      "field": "Imagen del logo",
+      "pick": "Estimar desde una imagen",
+      "again": "Leer otra imagen",
+      "reading": "Leyendo la imagen…",
+      "hint": "Sin archivo de diseño: una imagen JPEG o PNG del logo y su ancho o alto en la prenda dan un rango de puntadas. La imagen se lee en esta computadora y no se guarda.",
+      "summary": "{name}: {regions}, {pixels} píxeles",
+      "regions": "{n} región de color | {n} regiones de color",
+      "unnamed": "la imagen",
+      "read": "Se leyó {name}: escriba el ancho o el alto del logo para estimar sus puntadas.",
+      "undo": "Deshacer la lectura de la imagen",
+      "drop": "Dejar de usar {name}",
+      "dropped": "La imagen ya no se usa; sus números quedan como valores escritos.",
+      "undoDrop": "Deshacer",
+      "width": "Ancho del logo ({unit})",
+      "height": "Alto del logo ({unit})",
+      "typedSide": "escrito",
+      "otherSide": "según las proporciones de la imagen",
+      "needsSize": "Escriba el ancho o el alto del logo en la prenda para estimar sus puntadas.",
+      "estimating": "Estimando…",
+      "range": "Estimado de {low} a {high} puntadas; el punto medio, {middle}, llena las puntadas. {colors}.",
+      "colors": "{n} color | {n} colores",
+      "regionsTitle": "Regiones de color",
+      "regionsLead": "Cada región se cuenta según su tipo: un relleno por su área, una columna de satín o una línea corrida por su largo. El ancho promedio del trazo elige el tipo; elija otro donde no corresponda.",
+      "color": "Color",
+      "area": "Área",
+      "stroke": "Ancho del trazo",
+      "countedAs": "Se cuenta como",
+      "stitches": "Puntadas",
+      "typeOf": "Tipo de la región {n}",
+      "byWidth": "{type} (por ancho)",
+      "rangeCell": "{low} a {high}",
+      "types": {
+        "fill": "relleno",
+        "satin": "satín",
+        "line": "línea corrida",
+        "ignore": "sin contar"
+      },
+      "mark": {
+        "picture": "de la imagen",
+        "typed": "escrito sobre el {n} del estimado"
+      }
     }
   },
   "result": {
@@ -199,7 +242,11 @@
     "fromFile": "Leído del archivo del diseño",
     "fromFileNone": "Ningún dato del logo tiene ahora los números del archivo.",
     "typedOverFile": "Escrito sobre el archivo",
-    "typedOverValue": "{value} (archivo {file})"
+    "typedOverValue": "{value} (archivo {file})",
+    "fromPicture": "Estimado desde la imagen",
+    "fromPictureNone": "Ningún dato del logo tiene ahora los números del estimado.",
+    "typedOverPicture": "Escrito sobre el estimado",
+    "typedOverEstimate": "{value} (estimado {estimate})"
   },
   "results": {
     "title": "Resultados guardados",
@@ -225,7 +272,8 @@
       "topping": "Cubridor",
       "machine": "Tiempo de máquina",
       "capacity": "Capacidad",
-      "operator": "Operadores"
+      "operator": "Operadores",
+      "picture": "Estimado desde una imagen"
     },
     "source": "Fuente",
     "default": "Inicial {value}",
@@ -332,7 +380,18 @@
     "no_stitches": "El archivo DST no tiene puntadas.",
     "not_a_design_file": "{field} no es válido. Lea el archivo de nuevo.",
     "too_many_colors": "El archivo DST tiene más de {maximum} bloques de color, más de lo que admite esta aplicación. Revise que sea el archivo correcto.",
-    "design_too_big": "El diseño DST mide más de {maximum} mm, más de lo que admite esta aplicación. Revise que sea el archivo correcto."
+    "design_too_big": "El diseño DST mide más de {maximum} mm, más de lo que admite esta aplicación. Revise que sea el archivo correcto.",
+    "picture_too_large": "La imagen pesa más de {maximum_mb} MB. Guarde una copia más pequeña del logo y lea esa.",
+    "not_a_picture": "No es una imagen JPEG o PNG. Guarde el logo como .png o .jpg y lea ese archivo.",
+    "too_many_pixels": "La imagen tiene más de {maximum_mp} millones de píxeles. Guarde una copia más pequeña del logo y lea esa.",
+    "picture_cut_short": "La imagen parece cortada y no se puede leer. Guárdela de nuevo.",
+    "no_logo": "La imagen no muestra nada aparte de su fondo.",
+    "not_a_picture_estimate": "{field} no es válida. Lea la imagen de nuevo.",
+    "picture_size_needed": "Escriba el ancho o el alto del logo para estimar sus puntadas.",
+    "picture_size_too_big": "El logo mide más de {maximum} mm, más de lo que esta app acepta. Revise el tamaño.",
+    "one_logo_source": "Un trabajo usa un solo origen del logo: un archivo de diseño o una imagen.",
+    "low_above_high": "{field} debe ser al menos la densidad baja, {low}.",
+    "line_not_narrower": "{field} debe ser más ancho que la línea corrida más ancha, {line} mm."
   },
   "guide": {
     "title": "Guía"

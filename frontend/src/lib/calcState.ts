@@ -1,7 +1,7 @@
 // What the Calculate tab holds, kept here rather than in the screen so it outlives a tab switch: the job, its live
 // answer and a saved result's id (with its export links) are still there when the person comes back. A different
 // person or mode starts from their own last inputs again.
-import type { ColorRow, DesignFile, Inputs, ResultView } from '@/api'
+import type { ColorRow, DesignFile, Inputs, Picture, PictureEstimate, ResultView } from '@/api'
 import { reactive, ref } from 'vue'
 import { blankInputs } from '@/lib/embroidery'
 
@@ -13,6 +13,9 @@ export const kept = {
   colorRows: ref<KeptRow[]>([]),
   // The logo's design file, once one is read: its numbers fill the logo fields, and the result says which came from it.
   designFile: ref<DesignFile | null>(null),
+  // Or the logo's picture, with its typed size and region types, and the stitch range worked out for them.
+  picture: ref<Picture | null>(null),
+  pictureEstimate: ref<PictureEstimate | null>(null),
   nextRow: { value: 1 },
   name: ref(''),
   oneRun: reactive<Record<string, string | boolean>>({}),
@@ -28,6 +31,8 @@ export function resetKept(owner: string) {
   Object.assign(kept.job, blankInputs())
   kept.colorRows.value = []
   kept.designFile.value = null
+  kept.picture.value = null
+  kept.pictureEstimate.value = null
   kept.nextRow.value = 1
   kept.name.value = ''
   for (const key of Object.keys(kept.oneRun))

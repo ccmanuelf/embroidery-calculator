@@ -72,6 +72,7 @@ const JOB_FIELDS: Record<string, string> = {
   due_date: 'job.dueDate',
   stitches_per_color: 'job.perColor',
   design_file: 'job.file.field',
+  picture: 'job.picture.field',
   username: 'signIn.username',
   password: 'signIn.password',
   role: 'accounts.role',

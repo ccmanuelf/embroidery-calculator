@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import type { ColDef } from 'ag-grid-community'
-import type { DesignFile, ResultView } from '@/api'
+import type { DesignFile, Picture, PictureEstimate, ResultView } from '@/api'
 import type { Formula } from '@/lib/formula'
-import { IconAlertTriangle, IconFileUpload, IconListDetails, IconMathFunction, IconSettings, IconTable } from '@tabler/icons-vue'
+import { IconAlertTriangle, IconFileUpload, IconListDetails, IconMathFunction, IconPhoto, IconSettings, IconTable } from '@tabler/icons-vue'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import FormulaLine from '@/components/calc/FormulaLine.vue'
@@ -68,6 +68,30 @@ const designFile = computed(() => {
   }))
   return { name: file.name || t('job.file.unnamed'), size: designSize(file, store.units, locale.value), fromFile, typedOver, blocks }
 })
+// The logo's picture, when its stitches were estimated from one: name, size, the range, and the inputs that still hold
+// the estimate's numbers or were typed over them, as the exports show them.
+const pictureUsed = computed(() => {
+  const pic = props.view.output.inputs_used?.picture as null | Picture
+  const est = props.view.output.picture as null | PictureEstimate
+  if (!pic || !est)
+    return null
+  const f = numberFormat(locale.value)
+  const used = props.view.output.inputs_used
+  const guess = (name: string) => (name === 'stitches' ? est.middle : est.colors)
+  const fromPicture = ((props.view.output.from_picture ?? []) as string[]).map(name => ({ name, label: fieldName(name), value: f(Number(used[name]), 0) }))
+  const typedOver = ((props.view.output.typed_over_picture ?? []) as string[]).map(name => ({
+    name,
+    label: fieldName(name),
+    value: t('result.typedOverEstimate', { value: f(Number(used[name]), 0), estimate: f(guess(name), 0) }),
+  }))
+  const range = t('job.picture.range', {
+    low: f(est.low, 0),
+    high: f(est.high, 0),
+    middle: f(est.middle, 0),
+    colors: t('job.picture.colors', { n: est.colors }, est.colors),
+  })
+  return { name: pic.name || t('job.picture.unnamed'), size: designSize(est, store.units, locale.value), range, fromPicture, typedOver }
+})
 const asFormula = (f: unknown) => f as Formula
 </script>
 
@@ -99,6 +123,24 @@ const asFormula = (f: unknown) => f as Formula
         </ul>
       </template>
       <p v-if="designFile.blocks" class="muted num mt-2" data-testid="from-file-blocks">{{ designFile.blocks }}</p>
+    </section>
+
+    <section v-if="pictureUsed" class="panel" aria-labelledby="picture-heading" data-testid="from-picture">
+      <div class="ph">
+        <h3 id="picture-heading" class="hic"><IconPhoto class="ic" aria-hidden="true" />{{ t('result.fromPicture') }}</h3>
+        <span class="muted num">{{ pictureUsed.name }} · {{ pictureUsed.size }}</span>
+      </div>
+      <p class="num mb-2" data-testid="from-picture-range">{{ pictureUsed.range }}</p>
+      <ul v-if="pictureUsed.fromPicture.length" class="chips" data-testid="from-picture-chips">
+        <li v-for="d in pictureUsed.fromPicture" :key="d.name" class="dchip"><span>{{ d.label }}</span><b class="num">{{ d.value }}</b></li>
+      </ul>
+      <p v-else class="muted">{{ t('result.fromPictureNone') }}</p>
+      <template v-if="pictureUsed.typedOver.length">
+        <h4 class="minor">{{ t('result.typedOverPicture') }}</h4>
+        <ul class="chips" data-testid="typed-over-picture">
+          <li v-for="d in pictureUsed.typedOver" :key="d.name" class="dchip"><span>{{ d.label }}</span><b class="num">{{ d.value }}</b></li>
+        </ul>
+      </template>
     </section>
 
     <section v-if="view.math?.length" :id="mathId" class="panel" :aria-labelledby="`${mathId}-heading`" data-testid="math">

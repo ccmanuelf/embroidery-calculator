@@ -43,7 +43,9 @@ opentelemetry-api==1.45.1
 packaging==26.3
     # via pytest
 pillow==13.0.0
-    # via fpdf2
+    # via
+    #   -r requirements.in
+    #   fpdf2
 pluggy==1.7.0
     # via pytest
 pydantic==2.14.1

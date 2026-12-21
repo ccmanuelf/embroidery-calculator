@@ -1,4 +1,6 @@
 import type { Page } from '@playwright/test'
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
 
 // The whole path through the real wiring: the form, the backend, the database file and back to the screen.
@@ -282,4 +284,59 @@ test('a DST file fills the logo, each field says where its number came from, and
   await expect(page.getByTestId('mark-colors')).toHaveText('escrito sobre el 2 del archivo')
   await page.getByRole('button', { name: 'Inglés' }).click()
   await expect(page.getByTestId('design-file-problem')).toContainText('That is not a DST design file')
+})
+
+// A made-up logo picture: the three shapes of backend/tests/test_picture.py (a 100 x 60 block, a 10 x 80 bar and a
+// 2 x 90 line on 200 x 100 transparent pixels), drawn with Pillow. No real logo is used.
+const THREE_SHAPES = readFileSync(fileURLToPath(new URL('../fixtures/three-shapes.png', import.meta.url)))
+
+test('a picture and its width estimate the stitches, each field says so, and a region type can change', async ({ page }) => {
+  await firstVisit(page)
+  await page.getByTestId('start-own').click()
+  const form = page.getByTestId('job-form')
+  const chooser = page.waitForEvent('filechooser')
+  await page.getByTestId('picture-pick').click()
+  await (await chooser).setFiles({ name: 'three-shapes.png', mimeType: 'image/png', buffer: THREE_SHAPES })
+  await expect(page.getByTestId('picture-summary')).toContainText('three-shapes.png: 3 color regions, 200 x 100 pixels')
+  await expect(page.getByTestId('picture-needs-size')).toBeVisible()
+  // 4 in = 101.6 mm across 200 pixels: 0.508 mm a pixel; the height follows the picture's proportions
+  await page.getByTestId('picture-width').fill('4')
+  await expect(page.getByTestId('picture-height')).toHaveValue('2')
+  await expect(page.getByTestId('picture-range')).toHaveText('Estimated 1,951 to 5,149 stitches; the middle, 3,550, fills the stitch count. 3 colors.')
+  await expect(form.getByLabel('Stitch count per logo')).toHaveValue('3550')
+  await expect(form.getByLabel('Colors')).toHaveValue('3')
+  for (const key of ['stitches', 'colors'])
+    await expect(page.getByTestId(`mark-${key}`)).toHaveText('from the picture')
+  await expect(page.getByTestId('picture-region-1')).toContainText('1,703 to 4,800')
+
+  // Leaving the bar out moves both fields, since they still held the estimate's numbers
+  await page.getByTestId('picture-type-2').selectOption('ignore')
+  await expect(page.getByTestId('picture-range')).toContainText('1,750 to 4,875 stitches; the middle, 3,312')
+  await expect(form.getByLabel('Stitch count per logo')).toHaveValue('3312')
+  await expect(form.getByLabel('Colors')).toHaveValue('2')
+
+  // A number typed over the estimate stays the person's own
+  await form.getByLabel('Stitch count per logo').fill('4000')
+  await expect(page.getByTestId('mark-stitches')).toHaveText('typed over the estimate\'s 3,312')
+  await form.getByLabel('Order quantity (pieces)').fill('100')
+  await expect(page.getByTestId('from-picture')).toContainText('three-shapes.png · 4.00 x 2.00 in')
+  await expect(page.getByTestId('typed-over-picture').locator('li')).toHaveText([/Stitch count per logo\s*4,000 \(estimate 3,312\)/])
+  await expect(page.getByTestId('math')).toContainText('Stitches estimated from the picture')
+
+  await page.getByTestId('save').click()
+  await expect(page.getByTestId('exports')).toBeVisible()
+  const href = await page.getByTestId('exports').getByRole('link', { name: 'CSV' }).getAttribute('href')
+  const csv = await (await page.request.get(href!)).text()
+  expect(csv).toContain('Logo picture,three-shapes.png · 4.00 x 2.00 in')
+  expect(csv).toContain('Typed over the picture\'s estimate,"Stitch count per logo 4,000 (estimate 3,312)"')
+
+  // A file that is not a picture says why and changes nothing
+  const again = page.waitForEvent('filechooser')
+  await page.getByTestId('picture-pick').click()
+  await (await again).setFiles({ name: 'notes.png', mimeType: 'image/png', buffer: Buffer.from('not a picture') })
+  await expect(page.getByTestId('picture-problem')).toContainText('That is not a JPEG or PNG picture')
+  await expect(form.getByLabel('Stitch count per logo')).toHaveValue('4000')
+  await page.getByRole('button', { name: 'Spanish' }).click()
+  await expect(page.getByTestId('picture-problem')).toContainText('No es una imagen JPEG o PNG')
+  await expect(page.getByTestId('mark-stitches')).toHaveText('escrito sobre el 3,312 del estimado')
 })

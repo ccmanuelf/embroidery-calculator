@@ -28,6 +28,24 @@ A DST file's records carry no thread colors, only the stops where the machine ch
 
 A filled field says "from file"; change it and it says "typed over the file's 3", with the file's own number, and the result and the exports mark it the same way. The calculation follows what the field holds. The app reads the file in memory and does not keep the file; its name, size and numbers are saved with the result. The X beside the file stops using it and keeps its numbers as typed values.
 
+## Estimate from a picture
+
+With no design file, Estimate from a picture reads a JPEG or PNG picture of the logo; type its width or height on the garment and the other side follows the picture's proportions. The picture's background (its transparent part, or the color along its edge) is left out, and the rest is sorted into at most 12 color regions. The app reads the picture on this computer and keeps only its numbers.
+
+Each region's average stroke width is 2 × area ÷ outline. Up to the widest running line (1 mm) it is a running line, up to the widest satin column (10 mm) a satin column, wider a fill. A fill is counted by its area, a satin column or a line by its length, half its outline, each at a low and a high published density, so the answer is a range. Its middle fills the stitch count and the regions fill the colors, marked "from the picture"; change a region's type in the table, or type over either number. It is an estimate, not a digitized design: an outline traced in pixels reads up to about a quarter long on curves.
+
+```picture-example
+Logo width (mm): 100
+Picture width (pixels): 200
+Region 1: 6,000 pixels, 320 edges
+Region 2: 800 pixels, 180 edges
+Region 3: 180 pixels, 184 edges
+=> Region 1: fill, 1,650 to 4,650
+=> Region 2: satin, 198 to 270
+=> Region 3: running line, 46 to 74
+=> Whole logo: 1,894 to 4,994, middle 3,444
+```
+
 ## Read the answer
 
 The answer reads the way a supervisor plans a job: the rate, then the time, then the people.
@@ -126,6 +144,8 @@ The machine time settings are the seconds for a color change, a trim and a hoop 
 The operator settings are the operator model, on or off; the handling time per piece; the heads one operator tends, the default for Heads per operator; and where a single head is hooped, on the machine or on spare frames. A multi-head machine is taken as hooped on spare frames while it sews, so it stops only for the hoop change. Another shop sets its own handling time and heads per operator here.
 
 Capacity uses machine hours per week. Left empty, it is the legal weekly maximum for the plan year; a PowerUser can set a lower number, such as 40. The plan year is a setting too, and so is the shift length the rate per shift and the shifts for the order use; capacity stays per week.
+
+The picture settings are the low and high densities of a fill (stitches per cm²), a satin column and a running line (stitches per cm), and the widest running line and satin column. A result lists them only when its logo came from a picture.
 
 PowerUser and Admin can also change any setting for one run, under Settings for this run only. The saved settings stay as they are, and the result says which settings that run changed.
 

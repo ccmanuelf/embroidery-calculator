@@ -28,6 +28,24 @@ Los registros de un archivo DST no traen colores de hilo, sino los paros donde l
 
 Un campo llenado dice "del archivo"; si lo cambia, dice "escrito sobre el 3 del archivo", con el número del archivo, y el resultado y las exportaciones lo marcan igual. El cálculo sigue lo que tiene el campo. La aplicación lee el archivo en memoria y no guarda el archivo; su nombre, su tamaño y sus números se guardan con el resultado. La X junto al archivo deja de usarlo y conserva sus números como valores escritos.
 
+## Estime desde una imagen
+
+Sin archivo de diseño, Estimar desde una imagen lee una imagen JPEG o PNG del logo; escriba su ancho o su alto en la prenda y el otro lado sigue las proporciones de la imagen. El fondo de la imagen (su parte transparente, o el color de su orilla) queda fuera, y lo demás se agrupa en 12 regiones de color como máximo. La aplicación lee la imagen en esta computadora y solo conserva sus números.
+
+El ancho promedio del trazo de cada región es 2 × área ÷ contorno. Hasta la línea corrida más ancha (1 mm) es una línea corrida, hasta la columna de satín más ancha (10 mm) una columna de satín, y más ancha un relleno. Un relleno se cuenta por su área, una columna de satín o una línea por su largo, la mitad de su contorno, cada uno con una densidad publicada baja y una alta, así que la respuesta es un rango. Su punto medio llena las puntadas y las regiones llenan los colores, marcados "de la imagen"; cambie el tipo de una región en la tabla, o escriba sobre cualquiera de los dos números. Es un estimado, no un diseño digitalizado: un contorno trazado en píxeles sale hasta una cuarta parte más largo en las curvas.
+
+```picture-example
+Ancho del logo (mm): 100
+Ancho de la imagen (píxeles): 200
+Región 1: 6,000 píxeles, 320 bordes
+Región 2: 800 píxeles, 180 bordes
+Región 3: 180 píxeles, 184 bordes
+=> Región 1: relleno, 1,650 a 4,650
+=> Región 2: satín, 198 a 270
+=> Región 3: línea corrida, 46 a 74
+=> Todo el logo: 1,894 a 4,994, punto medio 3,444
+```
+
 ## Lea la respuesta
 
 La respuesta se lee como un supervisor planea una orden: el ritmo, luego el tiempo, luego las personas.
@@ -126,6 +144,8 @@ Los ajustes de tiempo de máquina son los segundos de un cambio de color, un cor
 Los ajustes de operador son el modelo de operador, encendido o apagado; el tiempo de manejo por pieza; las cabezas que atiende un operador, el valor predeterminado de Cabezas por operador; y dónde se embasta una cabeza sencilla, en la máquina o en bastidores de repuesto. Una máquina de varias cabezas se toma como embastada en bastidores de repuesto mientras borda, así que solo se detiene para el cambio de bastidor. Otro taller fija aquí su propio tiempo de manejo y sus cabezas por operador.
 
 La capacidad usa las horas de máquina por semana. Vacío, es el máximo legal semanal del año del plan; un PowerUser puede poner un número menor, como 40. El año del plan también es un ajuste, y también la duración del turno que usan el ritmo por turno y los turnos para la orden; la capacidad sigue por semana.
+
+Los ajustes de la imagen son las densidades baja y alta de un relleno (puntadas por cm²), una columna de satín y una línea corrida (puntadas por cm), y la línea corrida y la columna de satín más anchas. Un resultado los muestra solo cuando su logo vino de una imagen.
 
 PowerUser y Admin también pueden cambiar cualquier ajuste para una sola corrida, en Configuración solo para este cálculo. Los ajustes guardados quedan como están, y el resultado dice qué ajustes cambió esa corrida.
 
