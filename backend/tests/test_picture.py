@@ -62,18 +62,18 @@ def test_the_known_answer_worked_by_hand_from_the_three_shapes() -> None:
     # line blends into a satin from 1 x 0.5 = 0.5 mm to 1 x 1.5 = 1.5 mm, a satin into a fill from 5 mm to 15 mm.
     # Block: 1,500 mm², outline 160 mm, stroke 2 x 1,500 / 160 = 18.75 mm, past 15 mm: a fill, 15 cm² x 110 = 1,650 to
     # x 310 = 4,650. Bar: 200 mm², 90 mm, 4.44 mm, between 1.5 and 5 mm: a satin column 45 mm long, 4.5 cm x 44 = 198
-    # to x 60 = 270. Line: 45 mm², 92 mm, 0.98 mm, in the first blend: share of satin (0.98 - 0.5) / (1.5 - 0.5) =
+    # to x 90 = 405. Line: 45 mm², 92 mm, 0.98 mm, in the first blend: share of satin (0.98 - 0.5) / (1.5 - 0.5) =
     # 0.48; 46 mm long, so 0.52 x (4.6 x 10) + 0.48 x (4.6 x 44) = 23.92 + 97.152 = 121.072, shown 121, to
-    # 0.52 x (4.6 x 16) + 0.48 x (4.6 x 60) = 38.272 + 132.48 = 170.752, shown 171.
-    # Whole logo 1,969 to 5,091, middle 3,530; 3 colors.
+    # 0.52 x (4.6 x 16) + 0.48 x (4.6 x 90) = 38.272 + 198.72 = 236.992, shown 237.
+    # Whole logo 1,969 to 5,292, middle 3,630.5, shown 3,631; 3 colors.
     est = estimate(picture.check_picture(sized(read, 70)), SETTINGS)
     assert est["scale_mm_per_px"] == 0.5 and (est["width_mm"], est["height_mm"]) == (70.0, 45.0)
     assert est["bands"] == {"line_satin": [0.5, 1.5], "satin_fill": [5.0, 15.0]}
     assert [(r["area_mm2"], r["outline_mm"], r["stroke_mm"], r["auto_type"], r["share"], r["low"], r["high"])
             for r in est["regions"]] == [(1500.0, 160.0, 18.75, "fill", None, 1650, 4650),
-                                         (200.0, 90.0, 4.44, "satin", None, 198, 270),
-                                         (45.0, 92.0, 0.98, "line_satin", 0.48, 121, 171)]
-    assert (est["low"], est["high"], est["middle"], est["colors"]) == (1969, 5091, 3530, 3)
+                                         (200.0, 90.0, 4.44, "satin", None, 198, 405),
+                                         (45.0, 92.0, 0.98, "line_satin", 0.48, 121, 237)]
+    assert (est["low"], est["high"], est["middle"], est["colors"]) == (1969, 5292, 3631, 3)
 
 
 def test_the_other_side_typed_gives_the_same_scale() -> None:
@@ -87,11 +87,11 @@ def test_a_region_type_the_person_picks_replaces_the_one_the_width_gave() -> Non
     read = read_picture(encoded(three_shapes()), "a.png")
     regions = [{**read["regions"][0], "type": "satin"}, {**read["regions"][1], "type": "ignore"}, read["regions"][2]]
     est = estimate(picture.check_picture({**sized(read, 70), "regions": regions}), SETTINGS)
-    # the block counted as a satin column along half its 160 mm outline: 8 cm x 44 = 352 to x 60 = 480; a type the
+    # the block counted as a satin column along half its 160 mm outline: 8 cm x 44 = 352 to x 90 = 720; a type the
     # person picks is counted whole, with no blend
     assert [(r["auto_type"], r["used_type"], r["share"], r["low"], r["high"]) for r in est["regions"]] == [
-        ("fill", "satin", None, 352, 480), ("satin", "ignore", None, 0, 0), ("line_satin", "line_satin", 0.48, 121, 171)]
-    assert (est["low"], est["high"], est["middle"], est["colors"]) == (473, 651, 562, 2)
+        ("fill", "satin", None, 352, 720), ("satin", "ignore", None, 0, 0), ("line_satin", "line_satin", 0.48, 121, 237)]
+    assert (est["low"], est["high"], est["middle"], est["colors"]) == (473, 957, 715, 2)
 
 
 def test_a_white_ground_is_found_along_the_edge_and_a_jpeg_finds_the_same_regions() -> None:
@@ -166,6 +166,18 @@ def test_a_sliver_of_blended_color_joins_the_region_it_touches_and_one_touching_
     assert (read["width_px"], read["height_px"]) == (123, 91)
 
 
+def test_a_logo_drawn_only_in_thin_lines_keeps_them() -> None:
+    # two lines 1 pixel wide, a diagonal and a level one, apart: each is thinner than a sliver, but with no wider region
+    # left they are the logo, not edges to fold away
+    image = Image.new("RGBA", (200, 120), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(image)
+    draw.line([(10, 10), (109, 109)], fill=(0, 0, 200), width=1)
+    draw.line([(130, 60), (189, 60)], fill=(200, 0, 0), width=1)
+    read = read_picture(encoded(image), "a.png")
+    assert [(r["color"], r["pixels"]) for r in read["regions"]] == [("#0000c8", 100), ("#c80000", 60)]
+    assert (read["width_px"], read["height_px"]) == (180, 100)
+
+
 def one_shape(width: int, height: int) -> dict:
     image = Image.new("RGBA", (width + 20, height + 20), (0, 0, 0, 0))
     ImageDraw.Draw(image).rectangle([10, 10, 9 + width, 9 + height], fill=(30, 30, 30))
@@ -175,7 +187,7 @@ def one_shape(width: int, height: int) -> dict:
 @pytest.mark.parametrize("width", [4, 40])
 def test_a_small_change_of_size_never_jumps_a_region_from_one_count_to_another(width) -> None:
     # A line 4 pixels wide crosses the 1 mm limit as the logo grows, a bar 40 wide the 10 mm one. Grown 1% at a time
-    # from 20 mm to 1.5 m tall: with no blend the count jumps over 4 times at the limit; with the 50% blend no 1% step
+    # from 20 mm to 1.5 m tall: with no blend the count jumps over 3 times at the limit; with the 50% blend no 1% step
     # moves it by 10% or more.
     read = one_shape(width, 400)
     worst = {}
@@ -186,7 +198,7 @@ def test_a_small_change_of_size_never_jumps_a_region_from_one_count_to_another(w
             middles.append(estimate(picture.check_picture(sized(read, round(mm, 1), "height")), settings)["middle"])
             mm *= 1.01
         worst[blend] = max(b / a for a, b in zip(middles, middles[1:]))
-    assert worst[0] > 4 and worst[50] < 1.1
+    assert worst[0] > 3 and worst[50] < 1.1
 
 
 def test_with_no_blend_a_region_takes_one_type_or_the_other() -> None:
@@ -195,8 +207,8 @@ def test_with_no_blend_a_region_takes_one_type_or_the_other() -> None:
     # the line, 0.98 mm, is a running line: 4.6 cm x 10 = 46 to x 16 = 73.6, shown 74
     assert est["bands"] == {"line_satin": [1.0, 1.0], "satin_fill": [10.0, 10.0]}
     assert [(r["auto_type"], r["share"], r["low"], r["high"]) for r in est["regions"]] == [
-        ("fill", None, 1650, 4650), ("satin", None, 198, 270), ("line", None, 46, 74)]
-    assert (est["low"], est["high"], est["middle"]) == (1894, 4994, 3444)
+        ("fill", None, 1650, 4650), ("satin", None, 198, 405), ("line", None, 46, 74)]
+    assert (est["low"], est["high"], est["middle"]) == (1894, 5129, 3512)
 
 
 @pytest.mark.parametrize("data,name,code", [
@@ -238,18 +250,18 @@ def test_a_size_too_small_to_measure_is_refused_by_name_and_no_saved_result_is_l
 
 
 def test_a_middle_that_falls_on_a_half_rounds_up_as_the_spreadsheet_does(solo) -> None:
-    # the bar left out: 3,752 + 10,173 = 13,925 at 4 in wide, so the middle is 6,962.5, shown 6,963
+    # the bar left out: 3,752 + 10,357 = 14,109 at 4 in wide, so the middle is 7,054.5, shown 7,055
     job, _ = picture_job(solo, 101.6)
     regions = [job["picture"]["regions"][0], {**job["picture"]["regions"][1], "type": "ignore"},
                job["picture"]["regions"][2]]
     pic = {**job["picture"], "regions": regions}
     est = solo.post("/api/picture/estimate", json={"picture": pic}).json()
-    assert (est["low"], est["high"], est["middle"]) == (3752, 10173, 6963)
-    view = solo.post("/api/calculate", json={"inputs": {**job, "picture": pic, "stitches": 6963, "colors": 2}}).json()
+    assert (est["low"], est["high"], est["middle"]) == (3752, 10357, 7055)
+    view = solo.post("/api/calculate", json={"inputs": {**job, "picture": pic, "stitches": 7055, "colors": 2}}).json()
     assert view["output"]["from_picture"] == ["stitches", "colors"]
     book = load_workbook(io.BytesIO(solo.get(f"/api/results/{view['id']}/export/xlsx").content), data_only=True)
     cached = {row[2]: row[3] for row in book["Math"].iter_rows(values_only=True) if row[2]}
-    assert cached["pic_middle"] == 6963
+    assert cached["pic_middle"] == 7055
     # at 4 in the bar is a satin blending into a fill and the line a running line blending into a satin: every
     # formula of both blends lands on the estimate
     full = solo.post("/api/preview", json={"inputs": job}).json()
@@ -365,7 +377,7 @@ def picture_job(solo, mm: float = 70) -> tuple[dict, dict]:
 
 def test_the_estimate_route_answers_what_the_run_works_out(solo) -> None:
     job, est = picture_job(solo)
-    assert (est["low"], est["high"], est["middle"], est["colors"]) == (1969, 5091, 3530, 3)
+    assert (est["low"], est["high"], est["middle"], est["colors"]) == (1969, 5292, 3631, 3)
     out = solo.post("/api/preview", json={"inputs": job}).json()["output"]
     assert out["picture"] == est
     assert out["from_picture"] == ["stitches", "colors"] and out["typed_over_picture"] == []
@@ -381,7 +393,7 @@ def test_a_one_run_density_moves_the_estimate_and_only_a_poweruser_may_send_one(
     read = sized(post_picture(clients["poweruser"], encoded(three_shapes())).json(), 70)
     one = {"picture": read, "one_run": {"picture_fill_high": 200}}
     est = clients["poweruser"].post("/api/picture/estimate", json=one).json()
-    assert est["regions"][0]["high"] == 3000 and est["high"] == 3441
+    assert est["regions"][0]["high"] == 3000 and est["high"] == 3642
     r = clients["creator"].post("/api/picture/estimate", json=one)
     assert r.status_code == 403 and r.json()["detail"]["role"] == "poweruser"
     r = clients["reader"].post("/api/picture/estimate", json={"picture": read})
@@ -414,10 +426,10 @@ def test_every_formula_of_the_picture_step_lands_on_the_estimate(solo) -> None:
     job, est = picture_job(solo)
     view = solo.post("/api/preview", json={"inputs": job, "name": "x"}).json()
     step = view["math"][0]
-    assert step["key"] == "picture" and step["result"] == "3530 stitches"
+    assert step["key"] == "picture" and step["result"] == "3631 stitches"
     values = {f["code"]: f["value"] for f in step["formulas"]}
-    assert values["pic_scale"] == 0.5 and values["pic_low_total"] == 1969 and values["pic_high_total"] == 5091
-    assert (values["pic_low_1"], values["pic_high_3"], values["pic_stroke_2"]) == (1650, 171, 4.44)
+    assert values["pic_scale"] == 0.5 and values["pic_low_total"] == 1969 and values["pic_high_total"] == 5292
+    assert (values["pic_low_1"], values["pic_high_3"], values["pic_stroke_2"]) == (1650, 237, 4.44)
     # the band the line falls in is shown once, then the line's share of satin
     assert (values["line_satin_from"], values["line_satin_to"], values["pic_share_3"]) == (0.5, 1.5, 0.48)
     assert "satin_fill_from" not in values
@@ -442,35 +454,35 @@ def test_the_picture_and_its_marks_reach_every_export_and_the_last_inputs(solo) 
     base = f"/api/results/{view['id']}/export"
     rows = list(csv.reader(io.StringIO(solo.get(f"{base}/csv").content.decode("utf-8-sig"))))
     assert ["Logo picture", "Logo 7.png · 2.76 x 1.77 in"] in rows
-    assert ["Estimated from the picture", "1,969 to 5,091 stitches, middle 3,530; 3 colors"] in rows
+    assert ["Estimated from the picture", "1,969 to 5,292 stitches, middle 3,631; 3 colors"] in rows
     assert ["From the picture's estimate", "Colors 3"] in rows
-    assert ["Typed over the picture's estimate", "Stitch count per logo 4,000 (estimate 3,530)"] in rows
+    assert ["Typed over the picture's estimate", "Stitch count per logo 4,000 (estimate 3,631)"] in rows
     assert ["Picture region 1 (#c80000)", "fill · 1,650 to 4,650"] in rows
-    assert ["Picture region 3 (#0000c8)", "running line to satin, 48% satin · 121 to 171"] in rows
+    assert ["Picture region 3 (#0000c8)", "running line to satin, 48% satin · 121 to 237"] in rows
     metric = list(csv.reader(io.StringIO(solo.get(f"{base}/csv?units=metric&lang=es").content.decode("utf-8-sig"))))
     assert ["Imagen del logo", "Logo 7.png · 70.0 x 45.0 mm"] in metric
-    assert ["Región 3 de la imagen (#0000c8)", "línea corrida a satín, 48% satín · 121 a 171"] in metric
-    assert ["Región 2 de la imagen (#009600)", "satín · 198 a 270"] in metric
+    assert ["Región 3 de la imagen (#0000c8)", "línea corrida a satín, 48% satín · 121 a 237"] in metric
+    assert ["Región 2 de la imagen (#009600)", "satín · 198 a 405"] in metric
     book = load_workbook(io.BytesIO(solo.get(f"{base}/xlsx").content))
     sources = {row[1]: row[5] for row in book["Inputs"].iter_rows(values_only=True) if row[1] and row[5]}
     assert (sources["Stitches per logo"], sources["Colors"]) == (
-        "typed over the picture's estimate 3,530", "from the picture's estimate")
+        "typed over the picture's estimate 3,631", "from the picture's estimate")
     assert sources["Pixels, region 1 (#c80000)"] == "measured on the picture"
     assert sources["Logo width, typed (mm)"] == "typed"
     marks = {row[1]: (row[2], row[4]) for row in book["Logo and order"].iter_rows(values_only=True) if row[1]}
     assert marks["Logo picture"] == ("Logo 7.png", None)
-    assert marks["Stitches estimated from the picture"] == ("1,969 to 5,091 stitches, middle 3,530; 3 colors", "estimate")
-    assert (marks["Stitch count per logo"][1], marks["Colors"][1]) == ("typed over the estimate's 3,530", "from the picture")
+    assert marks["Stitches estimated from the picture"] == ("1,969 to 5,292 stitches, middle 3,631; 3 colors", "estimate")
+    assert (marks["Stitch count per logo"][1], marks["Colors"][1]) == ("typed over the estimate's 3,631", "from the picture")
     math_sheet = [row for row in book["Math"].iter_rows(values_only=True) if any(row)]
     assert any(row[0] == "Stitches estimated from the picture" for row in math_sheet)
     pdf = pdf_text(solo.get(f"{base}/pdf").content).splitlines()
     at = pdf.index("Stitch count per logo")
-    assert pdf[at:at + 6] == ["Stitch count per logo", "4,000", "typed over the estimate's 3,530", "Colors", "3",
+    assert pdf[at:at + 6] == ["Stitch count per logo", "4,000", "typed over the estimate's 3,631", "Colors", "3",
                               "from the picture"]
     assert "Stitches estimated from the picture" in pdf
     hand = solo.get(f"{base}/json").json()
-    assert "Estimated from the picture Logo 7.png: 1,969 to 5,091 stitches, middle 3,530; 3 colors" in hand["flags"]
-    assert "Typed over the picture's estimate: Stitch count per logo 4,000 (estimate 3,530)" in hand["flags"]
+    assert "Estimated from the picture Logo 7.png: 1,969 to 5,292 stitches, middle 3,631; 3 colors" in hand["flags"]
+    assert "Typed over the picture's estimate: Stitch count per logo 4,000 (estimate 3,631)" in hand["flags"]
     assert any(f.startswith("Estimated until verified:") and "Fill density, low" in f for f in hand["flags"])
     shown = solo.get(f"/api/results/{view['id']}").json()
     assert shown["output"]["from_picture"] == ["colors"] and shown["output"]["typed_over_picture"] == ["stitches"]
@@ -488,12 +500,19 @@ def test_a_result_without_a_picture_lists_none_of_its_settings(solo) -> None:
 @pytest.mark.parametrize("change,code,where", [
     ({"picture_fill_low": 400}, "low_above_high", "picture_fill_high"),
     ({"picture_line_max_mm": 10}, "line_not_narrower", "picture_satin_max_mm"),
-    # the line's band would end at 1 x 1.9 = 1.9 mm, past the satin's start at 10 x 0.1 = 1 mm
-    ({"picture_blend_percent": 90}, "blend_bands_overlap", "picture_blend_percent"),
+    # the line's band would end at 3 x 1.8 = 5.4 mm, past the satin's start at 10 x 0.2 = 2 mm
+    ({"picture_line_max_mm": 3, "picture_blend_percent": 80}, "blend_bands_overlap", "picture_blend_percent"),
 ])
 def test_densities_and_widths_keep_their_order(solo, change, code, where) -> None:
     r = solo.put("/api/settings", json={"settings": change, "lists": solo.get("/api/settings").json()["lists"]})
     assert r.status_code == 422 and r.json()["detail"]["error"] == code and r.json()["detail"]["field"] == where
+
+
+def test_the_largest_blend_allowed_is_accepted_with_the_default_widths(solo) -> None:
+    lists = solo.get("/api/settings").json()["lists"]
+    assert solo.put("/api/settings", json={"settings": {"picture_blend_percent": 80}, "lists": lists}).status_code == 200
+    r = solo.put("/api/settings", json={"settings": {"picture_blend_percent": 81}, "lists": lists})
+    assert r.status_code == 422 and r.json()["detail"]["field"] == "picture_blend_percent"
 
 
 def test_settings_saved_before_the_picture_estimate_get_its_settings_in_a_new_version(tmp_path: Path) -> None:

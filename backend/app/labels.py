@@ -116,7 +116,8 @@ NOTE_WORDS = {
     "es": {"estimate; time it on your floor": "estimado; tómelo en su propio piso", "placeholder": "valor de muestra",
            "no commercial source": "sin fuente comercial", "no free source": "sin fuente gratuita",
            "published low": "valor publicado, bajo", "published high": "valor publicado, alto",
-           "published": "valor publicado", "estimate; no free source": "estimado; sin fuente gratuita"},
+           "published": "valor publicado", "estimate; no free source": "estimado; sin fuente gratuita",
+           "estimate; published 60, raised for underlay": "estimado; publicado 60, subido por el refuerzo"},
 }
 CHOICE_WORDS = {
     "en": {"machine": "on the machine", "frames": "on spare frames", "sheet": "pre-cut sheets", "roll": "roll",

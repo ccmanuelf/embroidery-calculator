@@ -44,12 +44,12 @@
     "picture_fill_low": {"group": "picture", "value": 110, "unit": "stitches per cm²", "kind": "number", "min": 1, "source": "estimated", "estimated": true, "note": "published low"},
     "picture_fill_high": {"group": "picture", "value": 310, "unit": "stitches per cm²", "kind": "number", "min": 1, "source": "estimated", "estimated": true, "note": "published high"},
     "picture_satin_low": {"group": "picture", "value": 44, "unit": "stitches per cm", "kind": "number", "min": 1, "source": "estimated", "estimated": true, "note": "published low"},
-    "picture_satin_high": {"group": "picture", "value": 60, "unit": "stitches per cm", "kind": "number", "min": 1, "source": "estimated", "estimated": true, "note": "published high"},
+    "picture_satin_high": {"group": "picture", "value": 90, "unit": "stitches per cm", "kind": "number", "min": 1, "source": "estimated", "estimated": true, "note": "estimate; published 60, raised for underlay"},
     "picture_line_low": {"group": "picture", "value": 10, "unit": "stitches per cm", "kind": "number", "min": 1, "source": "estimated", "estimated": true, "note": "published low"},
     "picture_line_high": {"group": "picture", "value": 16, "unit": "stitches per cm", "kind": "number", "min": 1, "source": "estimated", "estimated": true, "note": "published high"},
     "picture_line_max_mm": {"group": "picture", "value": 1, "unit": "mm", "kind": "number", "min": 0.1, "source": "estimated", "estimated": true, "note": "estimate; no free source"},
     "picture_satin_max_mm": {"group": "picture", "value": 10, "unit": "mm", "kind": "number", "min": 0.1, "source": "estimated", "estimated": true, "note": "published"},
-    "picture_blend_percent": {"group": "picture", "value": 50, "unit": "%", "kind": "number", "min": 0, "max": 90, "source": "estimated", "estimated": true, "note": "estimate; no free source"}
+    "picture_blend_percent": {"group": "picture", "value": 50, "unit": "%", "kind": "number", "min": 0, "max": 80, "source": "estimated", "estimated": true, "note": "estimate; no free source"}
   },
   "lists": {
     "thread_items": [

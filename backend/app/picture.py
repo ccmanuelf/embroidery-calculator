@@ -256,17 +256,23 @@ def _measure(labels: Image.Image, n: int) -> tuple[int, int]:
 
 
 def _fold_thin(labels: Image.Image, measured: dict[int, tuple[int, int]]) -> Image.Image:
-    """Regions thinner than THIN_PX on average, smallest first, join the region they touch most (the background when
-    they touch no other region). `measured` is updated in place: a folded region leaves it, the one it joins is measured
-    again. Any other region's edges stay the same, since an edge counts a region pixel next to any other pixel."""
+    """Regions thinner than THIN_PX on average, smallest first, join the region they touch most, or the background when
+    they touch no other region. A logo drawn only in thin lines keeps them: a thin region touching no other region is
+    left out only while a wider region remains. `measured` is updated in place: a folded region leaves it, the one it
+    joins is measured again. Any other region's edges stay the same, since an edge counts a region pixel next to any
+    other pixel."""
+    kept: set[int] = set()
     while True:
-        thin = [n for n, (pixels, edges) in measured.items() if 2 * pixels < THIN_PX * edges]
+        thin = [n for n, (pixels, edges) in measured.items() if 2 * pixels < THIN_PX * edges and n not in kept]
         if not thin:
             return labels
         n = min(thin, key=lambda k: (measured[k][0], k))
         around = _mask(labels, n).filter(ImageFilter.MaxFilter(3))
         touched = labels.histogram(mask=around)
         others = [k for k in measured if k != n and touched[k]]
+        if not others and not any(2 * p >= THIN_PX * e for p, e in measured.values()):
+            kept.add(n)
+            continue
         into = max(others, key=lambda k: (touched[k], -k)) if others else 0
         labels = labels.point([into if v == n else v for v in range(256)])
         del measured[n]

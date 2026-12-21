@@ -37,8 +37,8 @@ const ESTIMATE: PictureEstimate = {
   bands: { line_satin: [0.5, 1.5], satin_fill: [5, 15] },
   regions: [],
   low: 1969,
-  high: 5091,
-  middle: 3530,
+  high: 5292,
+  middle: 3631,
   colors: 3,
 }
 
@@ -102,7 +102,7 @@ describe('the size the person types', () => {
 function view(fromPicture: string[], typedOver: string[]): ResultView {
   return {
     output: {
-      inputs_used: { stitches: typedOver.includes('stitches') ? 4000 : 3530, colors: 3, trims: 0, picture: PICTURE },
+      inputs_used: { stitches: typedOver.includes('stitches') ? 4000 : 3631, colors: 3, trims: 0, picture: PICTURE },
       picture: ESTIMATE,
       from_picture: fromPicture,
       typed_over_picture: typedOver,
@@ -139,8 +139,8 @@ describe('a result estimated from a picture', () => {
     const panel = await render(view(['stitches', 'colors'], []))
     expect(panel?.textContent).toContain('Logo 7.png · 2.76 x 1.77 in')
     expect(panel?.querySelector('[data-testid="from-picture-range"]')?.textContent)
-      .toBe('Estimated 1,969 to 5,091 stitches, middle 3,530. 3 colors.')
-    expect(panel?.querySelector('[data-testid="from-picture-chips"]')?.textContent).toContain('3,530')
+      .toBe('Estimated 1,969 to 5,292 stitches, middle 3,631. 3 colors.')
+    expect(panel?.querySelector('[data-testid="from-picture-chips"]')?.textContent).toContain('3,631')
     expect(panel?.querySelector('[data-testid="typed-over-picture"]')).toBeNull()
   })
 
@@ -149,7 +149,7 @@ describe('a result estimated from a picture', () => {
     store.units = 'metric'
     const panel = await render(view(['colors'], ['stitches']))
     expect(panel?.textContent).toContain('70.0 x 45.0 mm')
-    expect(panel?.querySelector('[data-testid="typed-over-picture"]')?.textContent).toContain('4,000 (estimado 3,530)')
+    expect(panel?.querySelector('[data-testid="typed-over-picture"]')?.textContent).toContain('4,000 (estimado 3,631)')
   })
 
   it('shows nothing for a result whose logo did not come from a picture', async () => {

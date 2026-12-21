@@ -32,7 +32,7 @@ A filled field says "from file"; change it and it says "typed over the file's 3"
 
 With no design file, Estimate from a picture reads a JPEG or PNG picture of the logo. Type its width or height on the garment; the other side follows the logo's proportions. The background (transparent, or the color along the edge) is left out, and so is any margin around the logo: the size you type is the logo's, not the picture's. The rest is sorted into at most 12 color regions; a sliver of color too thin to sew, like the blended edge a drawing program leaves around a shape, joins the region it touches most. The app reads the picture on this computer and keeps its name and numbers, not the picture.
 
-Each region's average stroke width is 2 × area ÷ outline: up to 1 mm a running line, up to 10 mm a satin column, wider a fill. Near each of those two limits the count blends from one type to the next, over a band of 50% of the limit on each side (0.5 to 1.5 mm, then 5 to 15 mm), so a small change of size never jumps a region from one count to the other. A fill is counted by its area, a satin column or line by its length (half its outline), each at a low and a high published density, so the answer is a range. Its middle fills the stitch count and the regions fill the colors, marked "from the picture". Change a region's type in the table, or type over either number. It is an estimate: an outline traced in pixels reads up to a quarter long on curves.
+Each region's average stroke width is 2 × area ÷ outline: up to 1 mm a running line, up to 10 mm a satin column, wider a fill. Near each of those two limits the count blends from one type to the next, over a band of 50% of the limit on each side (0.5 to 1.5 mm, then 5 to 15 mm), so a small change of size never jumps a region from one count to the other. A fill is counted by its area, a satin column or line by its length (half its outline), each at a low and a high density, so the answer is a range (a satin's high is raised past the published figures for the underlay a picture does not show). Its middle fills the stitch count and the regions fill the colors, marked "from the picture". Change a region's type in the table, or type over either number. It is an estimate: an outline traced in pixels reads up to a quarter long on curves.
 
 ```picture-example
 Logo width (mm): 70
@@ -41,9 +41,9 @@ Region 1: 6,000 pixels, 320 edges
 Region 2: 800 pixels, 180 edges
 Region 3: 180 pixels, 184 edges
 => Region 1: fill, 1,650 to 4,650
-=> Region 2: satin, 198 to 270
-=> Region 3: running line to satin, 48% satin, 121 to 171
-=> Whole logo: 1,969 to 5,091, middle 3,530
+=> Region 2: satin, 198 to 405
+=> Region 3: running line to satin, 48% satin, 121 to 237
+=> Whole logo: 1,969 to 5,292, middle 3,631
 ```
 
 ## Read the answer

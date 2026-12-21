@@ -16,8 +16,9 @@ ones it used. *Read a DST file* fills the stitch count, colors and trims from th
 records carry no thread colors, so colors counts the blocks of stitches between its color stops. With no design file,
 *Estimate from a picture* reads a JPEG or PNG picture of the logo (with [Pillow](https://python-pillow.org), in
 memory; the picture itself is not kept) and, for the width or height typed, gives a range of stitches from published
-densities: its middle fills the stitch count and its color regions the colors, each marked as an estimate and
-editable. A first visit opens a sample order taken from a published textile study.
+densities (a satin's high raised for the underlay a picture does not show): its middle fills the stitch count and its
+color regions the colors, each marked as an estimate and editable. A first visit opens a sample order taken from a
+published textile study.
 
 Capacity counts the operator as well as the machine: each head makes a piece no faster than the machine sews it or
 the operator serves it, whichever is slower, and the answer says how many people the machine needs. The handling time

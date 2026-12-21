@@ -48,3 +48,26 @@ What reviews changed. One entry per change a review made, in the same commit as 
   - Caught by: the owner, testing two logos on their own computer before merge.
   - Decision: settled by the owner (fold them in); the agent chose how: a region under 1.5 pixels wide joins the region
     it touches most, or the background when it touches none, with a test on a made-up rim and sliver.
+- **2026-12-21 — The satin's high density is raised for the underlay a picture does not show** (pull request for the
+  picture estimate)
+  - Produced: satin columns counted at the published 44 to 60 stitches a cm.
+  - Wrong: two real designs, drawn as pictures and checked against their own design files, held more stitches than the
+    estimate's high, one by about a third; the underlay a digitizer lays under a satin is not in a picture.
+  - Caught by: the owner's private check against real design files, before merge.
+  - Decision: settled by the agent: the satin's high is 90 a cm, marked an estimate, so both fell inside the range; the
+    low stays at the published 44, and the range stays wide rather than fitted to two designs.
+- **2026-12-21 — The blend's stated maximum is one the settings accept** (pull request for the picture estimate)
+  - Produced: the blend setting said up to 90%, and the settings refused anything over about 81% with the default
+    widths.
+  - Wrong: a limit shown that the app did not keep.
+  - Caught by: the owner's private check, before merge.
+  - Decision: settled by the agent: the maximum is 80%, which the default widths accept; other widths still refuse a
+    blend whose bands overlap, by name.
+- **2026-12-21 — A logo drawn only in thin lines is no longer refused as blank** (pull request for the picture
+  estimate)
+  - Produced: a picture whose every region was under 1.5 pixels wide folded all of them into the background and was
+    refused as showing no logo.
+  - Wrong: the lines were the logo, and the message named the wrong cause.
+  - Caught by: the owner's private check, before merge.
+  - Decision: settled by the agent: a thin region touching no other region is left out only while a wider region
+    remains, with a test on a made-up line drawing.
