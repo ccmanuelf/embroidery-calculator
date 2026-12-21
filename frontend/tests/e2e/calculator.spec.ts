@@ -25,7 +25,7 @@ async function workedJob(page: Page, compareHeads = '') {
 
 test('a first visit opens the sample order from a published study, with its answer and its note', async ({ page }) => {
   await firstVisit(page)
-  await expect(page.getByTestId('sample-note')).toContainText('published textile study')
+  await expect(page.getByTestId('sample-note')).toContainText('Based on a published study from a textile journal')
   // 21 heads at 4 heads per operator: the operator's 10 min a head sets the pace (owner, Dec 20)
   // The rate leads (one head's pieces an hour), then the time, then the people (owner, Dec 20)
   await expect(page.getByTestId('answer-value')).toHaveText('6.0')
