@@ -83,10 +83,10 @@ describe('the math under the answer', () => {
 
 // The settings table carries each setting's flags. It opens by itself when this result changed a setting for this run
 // only, so that flag is in view; a setting the shop tuned once (differs from default) leaves it folded.
-function withSettings(flags: { differs_from_default: boolean, one_run: boolean, estimated?: boolean }): ResultView {
+function withSettings(flags: { differs_from_default: boolean, one_run: boolean, estimated?: boolean }, rows = 1): ResultView {
   return {
     ...VIEW,
-    settings: [{ name: 'speed_spm', estimated: false, ...flags }],
+    settings: Array.from({ length: rows }, (_, i) => ({ name: `speed_spm_${i}`, estimated: false, ...flags })),
     shown: { columns: [], rows: [], settings_columns: ['Setting', 'Flags'], settings: [['Speed', flags.one_run ? 'Changed for this run only' : '']], warnings: [], head_title: 'Heads compared', head_columns: [], heads: [] },
   } as unknown as ResultView
 }
@@ -115,13 +115,22 @@ describe('the settings this result used', () => {
     expect(button.getAttribute('aria-expanded')).toBe('true')
   })
 
-  it('count their estimated settings in the heading while folded, so that flag stays in view', async () => {
+  it('count their estimated settings in the heading, so that flag stays in view while folded', async () => {
     const host = settingsHost(withSettings({ differs_from_default: false, one_run: false, estimated: true }))
     await nextTick()
     expect(host.querySelector('[data-testid="settings-used"] [data-testid="fold-toggle"]')!.getAttribute('aria-expanded')).toBe('false')
     const count = host.querySelector('[data-testid="estimate-count"]') as HTMLElement
-    expect(count.textContent).toBe('1 setting is estimated until verified')
+    expect(count.textContent!.trim()).toBe('1 setting is estimated until verified')
     expect(count.closest('[id$="-body"]')).toBeNull()
+    const two = settingsHost(withSettings({ differs_from_default: false, one_run: false, estimated: true }, 2))
+    await nextTick()
+    expect(two.querySelector('[data-testid="estimate-count"]')!.textContent!.trim()).toBe('2 settings are estimated until verified')
+  })
+
+  it('show no count when no setting is estimated', async () => {
+    const host = settingsHost(withSettings({ differs_from_default: false, one_run: false, estimated: false }))
+    await nextTick()
+    expect(host.querySelector('[data-testid="estimate-count"]')).toBeNull()
   })
 
   it('stay folded when a setting only differs from its default, as a shop\'s tuned settings do on every run', async () => {

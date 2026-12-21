@@ -9,6 +9,7 @@ import FoldButton from '@/components/calc/FoldButton.vue'
 import FormulaLine from '@/components/calc/FormulaLine.vue'
 import MathStep from '@/components/calc/MathStep.vue'
 import DataGrid from '@/components/shared/DataGrid.vue'
+import StatusChip from '@/components/shared/StatusChip.vue'
 import { designSize, numberFormat } from '@/lib/embroidery'
 import { useFolds } from '@/lib/folds'
 import { fieldName, store } from '@/store'
@@ -18,8 +19,8 @@ import { fieldName, store } from '@/store'
 // The math, the heads compared, the tables and the settings start folded, each behind its own button, so the answer
 // leads; the inputs that took a default, the logo's file or picture and every warning always show. The settings open by
 // themselves when this result changed one for this run only, so that flag is in view. The "estimated until verified"
-// tag, which every placeholder default carries, is a flag the reader needs, so the heading counts those settings while
-// the table is folded; "differs from default", which every setting a PowerUser has tuned for the shop carries on every
+// tag, which every placeholder default carries, is a flag the reader needs, so the heading counts those settings, open
+// or folded; "differs from default", which every setting a PowerUser has tuned for the shop carries on every
 // run, waits behind the fold.
 const props = defineProps<{ view: ResultView, mathId: string }>()
 const { t, locale } = useI18n()
@@ -207,7 +208,7 @@ const asFormula = (f: unknown) => f as Formula
       <div class="ph">
         <h3 id="settings-used-heading" class="hic"><IconSettings class="ic" aria-hidden="true" />{{ t('result.settingsUsed') }}</h3>
         <span class="muted">{{ t('result.settingsLead') }}</span>
-        <span v-if="estimates" class="muted" data-testid="estimate-count">{{ t('result.estimatedCount', { n: estimates }, estimates) }}</span>
+        <StatusChip v-if="estimates" tone="warning" :label="t('result.estimatedCount', { n: estimates }, estimates)" data-testid="estimate-count" />
         <FoldButton v-model:open="fold[ids.settings]" :controls="`${ids.settings}-body`" :name="t('result.settingsUsed')" />
       </div>
       <div v-show="fold[ids.settings]" :id="`${ids.settings}-body`">
