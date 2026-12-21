@@ -249,6 +249,7 @@
     "handoff": "Archivo de entrega (JSON)",
     "empty": "Haz un cálculo para ver su resultado aquí.",
     "settingsLead": "aquí solo se leen; PowerUser y Admin los cambian en Configuración y listas",
+    "estimatedCount": "{n} ajuste es estimado hasta verificar | {n} ajustes son estimados hasta verificar",
     "fromFile": "Leído del archivo del diseño",
     "fromFileNone": "Ningún dato del logo tiene ahora los números del archivo.",
     "typedOverFile": "Escrito sobre el archivo",

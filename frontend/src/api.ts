@@ -169,7 +169,7 @@ export interface ResultView {
   one_run_changes: Record<string, unknown>
   shows_costs: boolean
   // The settings this result used, each marked when it differs from the default or was changed for this run only.
-  settings?: { name: string, differs_from_default: boolean, one_run: boolean }[]
+  settings?: { name: string, differs_from_default: boolean, one_run: boolean, estimated: boolean }[]
   shown?: Shown
   math?: MathStepView[]
   lists?: Lists

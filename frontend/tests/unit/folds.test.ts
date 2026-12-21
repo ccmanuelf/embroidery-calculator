@@ -83,19 +83,23 @@ describe('the math under the answer', () => {
 
 // The settings table carries each setting's flags. It opens by itself when this result changed a setting for this run
 // only, so that flag is in view; a setting the shop tuned once (differs from default) leaves it folded.
-function withSettings(flags: { differs_from_default: boolean, one_run: boolean }): ResultView {
+function withSettings(flags: { differs_from_default: boolean, one_run: boolean, estimated?: boolean }): ResultView {
   return {
     ...VIEW,
-    settings: [{ name: 'speed_spm', ...flags }],
+    settings: [{ name: 'speed_spm', estimated: false, ...flags }],
     shown: { columns: [], rows: [], settings_columns: ['Setting', 'Flags'], settings: [['Speed', flags.one_run ? 'Changed for this run only' : '']], warnings: [], head_title: 'Heads compared', head_columns: [], heads: [] },
   } as unknown as ResultView
 }
 
-function settingsButton(view: ResultView) {
+function settingsHost(view: ResultView) {
   const host = document.createElement('div')
   document.body.append(host)
   createApp({ render: () => h(ResultDetails, { view, mathId: 'm' }) }).use(i18n).mount(host)
-  return host.querySelector('[data-testid="settings-used"] [data-testid="fold-toggle"]') as HTMLButtonElement
+  return host
+}
+
+function settingsButton(view: ResultView) {
+  return settingsHost(view).querySelector('[data-testid="settings-used"] [data-testid="fold-toggle"]') as HTMLButtonElement
 }
 
 describe('the settings this result used', () => {
@@ -109,6 +113,15 @@ describe('the settings this result used', () => {
     const button = settingsButton(withSettings({ differs_from_default: false, one_run: true }))
     await nextTick()
     expect(button.getAttribute('aria-expanded')).toBe('true')
+  })
+
+  it('count their estimated settings in the heading while folded, so that flag stays in view', async () => {
+    const host = settingsHost(withSettings({ differs_from_default: false, one_run: false, estimated: true }))
+    await nextTick()
+    expect(host.querySelector('[data-testid="settings-used"] [data-testid="fold-toggle"]')!.getAttribute('aria-expanded')).toBe('false')
+    const count = host.querySelector('[data-testid="estimate-count"]') as HTMLElement
+    expect(count.textContent).toBe('1 setting is estimated until verified')
+    expect(count.closest('[id$="-body"]')).toBeNull()
   })
 
   it('stay folded when a setting only differs from its default, as a shop\'s tuned settings do on every run', async () => {

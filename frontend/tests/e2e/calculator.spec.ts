@@ -138,6 +138,9 @@ test('the answer leads and the working detail starts folded, each section one pr
   // The answer, what to buy and the inputs that took a default stay in view
   await expect(page.getByTestId('tile-cones')).toBeVisible()
   await expect(page.getByTestId('defaults-used')).toBeVisible()
+  // The settings that are estimated until verified are counted in view while their table is folded
+  await expect(page.getByTestId('estimate-count')).toBeVisible()
+  await expect(page.getByTestId('estimate-count')).toContainText(/\d+ settings? (is|are) estimated until verified/)
   // Each detail section shows its heading and a button; its content waits behind it
   const folded = { math: 'math-step', heads: 'result-heads', rows: 'result-rows', 'settings-used': 'result-settings' }
   for (const [section, content] of Object.entries(folded)) {
