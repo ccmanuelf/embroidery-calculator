@@ -5,7 +5,7 @@ import { useI18n } from 'vue-i18n'
 
 // The button that opens and closes one folded section of working detail (lib/folds.ts). It sits in the section's
 // header, says what it does in words, and names its section for a screen reader, so the fold buttons under one answer
-// each read with their own section's name (for example "Show Results"), not as identical "Show"s.
+// each read as their words followed by their own section's heading, not as identical "Show"s.
 // The section's content carries the id named in `controls`.
 const props = defineProps<{ controls: string, name?: string, show?: string, hide?: string }>()
 const open = defineModel<boolean>('open', { default: false })

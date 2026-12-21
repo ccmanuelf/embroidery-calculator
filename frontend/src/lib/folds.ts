@@ -1,7 +1,7 @@
 import { onBeforeUnmount, reactive, watchEffect } from 'vue'
 
-// The working detail under an answer (the math, the step tables, the settings a result used) starts folded, so the
-// answer leads and the detail stays one press away. Folds are remembered only while the result is on the page: a new
+// The sections of working detail under an answer that each app folds (its ResultDetails or result screen names them)
+// start folded, so the answer leads and the detail stays one press away. Folds are remembered only while the result is on the page: a new
 // visit, or another saved result, starts folded again. A link or button that points at a folded section opens it first
 // (reveal), so "See the math" opens the math before it scrolls there (tests/unit/folds.test.ts).
 
