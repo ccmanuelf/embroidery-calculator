@@ -1,13 +1,14 @@
 // @vitest-environment node
 import { existsSync, readFileSync } from 'node:fs'
-import { dirname } from 'node:path'
+import { dirname, normalize } from 'node:path'
 import { afterAll, expect, it, vi } from 'vitest'
 import playwrightConfig from '../../playwright.config'
 import { readPorts } from '../../ports.js'
 import viteConfig from '../../vite.config'
 
-// Loading the Playwright config makes its database folder unless one is already named, and only Playwright's own run
-// removes it. Naming one here, before the imports run, keeps a unit run from leaving a folder behind.
+// Loading the Playwright config makes its database folder unless one is already named, and removes it only when the
+// process that loaded it exits normally, which a Vitest worker does not. Naming one here, before the imports run,
+// keeps a unit run from leaving a folder behind; nothing in this repository creates the folder named.
 const named = vi.hoisted(() => {
   const before = process.env.EMBROIDERY_E2E_DIR
   process.env.EMBROIDERY_E2E_DIR = `${process.cwd()}/.no-such-folder-embroidery-unit`
@@ -58,6 +59,6 @@ it('neither config writes a port number: both take it from ports.js', () => {
 
 it('loading the browser tests\' config here makes no folder', () => {
   const database = (playwrightConfig.webServer as { env: Record<string, string> }).env.EMBROIDERY_DB
-  expect(dirname(database)).toBe(named.folder)
+  expect(dirname(database)).toBe(normalize(named.folder))
   expect(existsSync(named.folder)).toBe(false)
 })
