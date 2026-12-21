@@ -13,6 +13,7 @@ import math
 from dataclasses import dataclass, field
 from datetime import date
 
+from app import designfile
 from app import threadmath as tm
 
 OZ_PER_SQ_YD_IN_G_PER_SQ_M = 33.906  # unit definition, SPEC 2.3
@@ -62,6 +63,9 @@ MAX_HEADS_PER_OPERATOR = 100
 MAX_DUE_DAYS = 3660
 # The shift length a result falls back to when it was saved before the setting existed (the seed file's value).
 DEFAULT_SHIFT_HOURS = 8
+# The logo inputs a design file can fill (SPEC, *Reading a DST file*), and the size it carries besides.
+DESIGN_FILE_NUMBERS = ("stitches", "colors", "trims")
+DESIGN_FILE_SIZES = ("width_mm", "height_mm")
 # Inputs that take a default when left empty (SPEC 2): everything but stitches, colors and quantity.
 DEFAULTED_INPUTS = ("trims", "logos", "pieces_per_hoop", "layers", "hoop_id", "topping", "thread_item_id",
                     "machine_id", "bobbin_id", "compare_heads", "heads_per_operator")
@@ -175,6 +179,36 @@ def _material(kind: str, cut_l_in: float, cut_w_in: float, pieces_per_garment: f
     return out
 
 
+def _design_file(inputs: dict) -> dict | None:
+    """What the page read from the logo's design file (app.designfile), kept with the result so the screen and every
+    export can say which inputs came from it. Its shape and limits are checked here, the same limits the reader
+    checks. No formula in this module reads it: its numbers are compared with the inputs the formulas use."""
+    value = inputs.get("design_file")
+    if value in (None, ""):
+        return None
+    if not isinstance(value, dict) or set(value) != {"name", "format", *DESIGN_FILE_NUMBERS, *DESIGN_FILE_SIZES,
+                                                      "stitches_per_color"}:
+        raise InputError("not_a_design_file", "design_file")
+    name = value["name"]
+    if not isinstance(name, str) or len(name) > designfile.NAME_MAX or value["format"] != "DST":
+        raise InputError("not_a_design_file", "design_file")
+    for key in DESIGN_FILE_NUMBERS:
+        number = value[key]
+        if isinstance(number, bool) or not isinstance(number, int) or not 0 <= number <= INPUT_MAX:
+            raise InputError("not_a_design_file", "design_file")
+    for key in DESIGN_FILE_SIZES:
+        size = value[key]
+        if isinstance(size, bool) or not isinstance(size, (int, float)) or not math.isfinite(size) \
+                or not 0 <= size <= designfile.MAX_MM:
+            raise InputError("not_a_design_file", "design_file")
+    per_color = value["stitches_per_color"]
+    if not isinstance(per_color, list) or len(per_color) > designfile.MAX_COLORS or not all(
+            isinstance(n, int) and not isinstance(n, bool) and 0 < n <= INPUT_MAX for n in per_color):
+        raise InputError("not_a_design_file", "design_file")
+    return {"name": designfile.clean_name(name), "format": "DST", **{k: value[k] for k in DESIGN_FILE_NUMBERS},
+            **{k: float(value[k]) for k in DESIGN_FILE_SIZES}, "stitches_per_color": list(per_color)}
+
+
 def _due_date(inputs: dict, today: date) -> date | None:
     """The order's due date, an ISO date (YYYY-MM-DD), or None when it is left empty. It must fall after today,
     since the days left before it are what the order can use."""
@@ -285,6 +319,13 @@ def calculate(inputs: dict, settings: dict, lists: dict, today: date | None = No
     # names the ones that did, so a default is never mistaken for a typed value.
     defaults_used = [name for name in DEFAULTED_INPUTS if inputs.get(name) in (None, "")
                      and (operator_on or name != "heads_per_operator")]
+    # An input still holding the number the design file gave is from the file; one changed after the read is typed.
+    design = _design_file(inputs)
+    logo = (("stitches", stitches), ("colors", colors), ("trims", trims))
+    from_file = [name for name, used in logo if design is not None and name not in defaults_used
+                 and used == design[name]]
+    typed_over_file = [name for name, used in logo if design is not None and name not in defaults_used
+                       and used != design[name]]
 
     warnings: list[Warning_] = []
 
@@ -587,10 +628,12 @@ def calculate(inputs: dict, settings: dict, lists: dict, today: date | None = No
             "hoop_id": hoop["id"], "thread_item_id": thread_item["id"], "machine_id": machine["id"],
             "bobbin_id": bobbin["id"], "topping": topping_on, "compare_heads": compare_heads,
             "bobbin_stitches": bobbin_typed, "heads_per_operator": per_operator,
-            "due_date": due.isoformat() if due else None,
+            "due_date": due.isoformat() if due else None, "design_file": design,
             "stitches_per_color": [{"stitches": s, "thread_item_id": it["id"]} for it, s in rows] if per_color else [],
         },
         "defaults_used": defaults_used,
+        "from_file": from_file,
+        "typed_over_file": typed_over_file,
         "needle": needle,
         "bobbin": bobbin_out,
         "backing": backing,

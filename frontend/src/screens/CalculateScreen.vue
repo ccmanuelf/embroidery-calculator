@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Inputs, Lang } from '@/api'
+import type { DesignFile, Inputs, Lang } from '@/api'
 import type { RequiredField } from '@/lib/embroidery'
 import type { PasteField, PasteProblem } from '@/lib/paste'
 import {
@@ -9,6 +9,7 @@ import {
   IconClipboardText,
   IconDeviceFloppy,
   IconEraser,
+  IconFileUpload,
   IconPalette,
   IconPlus,
   IconSettings,
@@ -25,10 +26,10 @@ import EmbroideryAnswer from '@/components/embroidery/EmbroideryAnswer.vue'
 import ExportLinks from '@/components/embroidery/ExportLinks.vue'
 import MaterialsPanel from '@/components/embroidery/MaterialsPanel.vue'
 import ResultDetails from '@/components/embroidery/ResultDetails.vue'
-import { api } from '@/api'
+import { api, ApiError } from '@/api'
 import { useGuide } from '@/composables/useGuide'
 import { useUndoNote } from '@/composables/useUndoNote'
-import { blankInputs, hasRequired, numberFormat, payload, requiredFields, sampleInputs } from '@/lib/embroidery'
+import { blankInputs, DESIGN_FILE_MAX_BYTES, designSize, hasRequired, numberFormat, payload, requiredFields, sampleInputs } from '@/lib/embroidery'
 import { kept, resetKept } from '@/lib/calcState'
 import type { KeptRow } from '@/lib/calcState'
 import { isRowPaste, readRows } from '@/lib/paste'
@@ -43,7 +44,7 @@ const undoNote = useUndoNote()
 const lists = computed(() => store.settings!.lists)
 
 // The job and its answer live in calcState, so they are still here after the person opens another tab and comes back.
-const { job, colorRows, name, oneRun, sample, view, problem, savedId } = kept
+const { job, colorRows, designFile, name, oneRun, sample, view, problem, savedId } = kept
 type Row = KeptRow
 const oneRunPick = ref('')
 const pasteProblems = ref<Record<string, PasteProblem>>({})
@@ -76,6 +77,7 @@ onMounted(async () => {
         (job as any)[key] = typeof value === 'boolean' ? value : String(value)
     }
     colorRows.value = (inputs.stitches_per_color ?? []).map(row => ({ id: kept.nextRow.value++, stitches: String(row.stitches ?? ''), thread_item_id: row.thread_item_id }))
+    designFile.value = inputs.design_file ?? null
   }
   else {
     Object.assign(job, sampleInputs(lists.value))
@@ -90,6 +92,8 @@ function body() {
   const rows = colorRows.value.filter(complete).map(({ stitches, thread_item_id }) => ({ stitches, thread_item_id }))
   if (rows.length)
     inputs.stitches_per_color = rows
+  if (designFile.value)
+    inputs.design_file = designFile.value
   return { name: name.value, inputs, one_run: canOverride.value ? { ...oneRun } : {} }
 }
 
@@ -97,10 +101,10 @@ let timer: ReturnType<typeof setTimeout> | undefined
 let asked = 0
 // A change to the job makes a new result to save; a change of language or units only redraws the same result, so a
 // saved one stays saved and its export links follow the new language and units.
-watch([job, colorRows, oneRun], () => {
+watch([job, colorRows, designFile, oneRun], () => {
   savedId.value = null
 }, { deep: true })
-watch([job, colorRows, oneRun, locale, () => store.units], () => {
+watch([job, colorRows, designFile, oneRun, locale, () => store.units], () => {
   clearTimeout(timer)
   if (!canRun.value)
     return
@@ -179,20 +183,25 @@ function setField(key: keyof Inputs, value: string | boolean) {
   edited()
 }
 
-const snapshot = () => ({ job: { ...job }, rows: colorRows.value.map(row => ({ ...row })), sample: sample.value })
+const snapshot = () => ({ job: { ...job }, rows: colorRows.value.map(row => ({ ...row })), file: designFile.value, sample: sample.value })
 function restore(saved: ReturnType<typeof snapshot>) {
   Object.assign(job, saved.job)
   colorRows.value = saved.rows
+  designFile.value = saved.file
+  fileError.value = null
   sample.value = saved.sample
   pasteProblems.value = {}
 }
-const isEmpty = computed(() => Object.entries(job).every(([k, v]) => (k === 'topping' ? !v : v === '')) && !colorRows.value.length)
+const isEmpty = computed(() => Object.entries(job).every(([k, v]) => (k === 'topping' ? !v : v === '')) && !colorRows.value.length
+  && !designFile.value)
 
 function loadSample() {
   const saved = snapshot()
   const hadOwn = !sample.value && !isEmpty.value
   Object.assign(job, sampleInputs(lists.value))
   colorRows.value = []
+  designFile.value = null
+  fileError.value = null
   sample.value = true
   if (hadOwn)
     undoNote.show({ text: t('job.sampleLoaded'), undoLabel: t('job.undoSample'), undo: () => restore(saved), dropOnEdit: true })
@@ -203,6 +212,8 @@ function startOwn() {
   const wasSample = sample.value
   Object.assign(job, blankInputs())
   colorRows.value = []
+  designFile.value = null
+  fileError.value = null
   sample.value = false
   pasteProblems.value = {}
   if (!wasSample)
@@ -232,6 +243,98 @@ function questionLeft(event: FocusEvent) {
   if (!(event.currentTarget as HTMLElement).contains(event.relatedTarget as Node | null))
     asking.value = false
 }
+
+// ----------------------------------------------------------------- the logo's design file
+// A DST file fills the stitch count, the colors and the trims; the backend reads it in memory and does not keep the
+// file. Each of those fields then says whether it still holds the file's number or was typed over it, and so does the
+// result, which compares them the same way (as numbers). The file's size is shown beside it; no formula uses it.
+const fileInput = ref<HTMLInputElement | null>(null)
+// The refusal itself is kept, not its words, so the message follows a language switch.
+const fileError = ref<unknown>(null)
+const fileProblem = computed(() => (fileError.value === null ? '' : errorText(fileError.value)))
+const reading = ref(false)
+const FILE_FIELDS = ['stitches', 'colors', 'trims'] as const
+type FileField = typeof FILE_FIELDS[number]
+const isFileField = (key: string): key is FileField => (FILE_FIELDS as readonly string[]).includes(key)
+function fileMark(key: string): '' | 'file' | 'typed' {
+  const file = designFile.value
+  if (!file || !isFileField(key))
+    return ''
+  const typed = String(job[key]).trim()
+  if (typed === '')
+    return ''
+  return Number(typed) === file[key] ? 'file' : 'typed'
+}
+async function onFile(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  // Cleared, so picking the same file again reads it again.
+  input.value = ''
+  if (!file || reading.value)
+    return
+  fileError.value = null
+  // Checked here too, so a file over the limit gets its own message rather than a dropped connection.
+  if (file.size > DESIGN_FILE_MAX_BYTES) {
+    fileError.value = new ApiError(413, { error: 'file_too_large', field: 'design_file', params: { maximum_kb: DESIGN_FILE_MAX_BYTES / 1000 } })
+    return
+  }
+  reading.value = true
+  const owner = kept.owner.value
+  try {
+    const read: DesignFile = await api.readDesignFile(file)
+    // Another person signed in while the file was read: it is not theirs to fill.
+    if (kept.owner.value !== owner)
+      return
+    const saved = snapshot()
+    for (const key of FILE_FIELDS)
+      job[key] = String(read[key])
+    designFile.value = read
+    edited()
+    undoNote.show({ text: t('job.file.read', { name: read.name || t('job.file.unnamed') }), undoLabel: t('job.file.undo'), undo: () => restore(saved), dropOnEdit: true })
+  }
+  catch (error) {
+    if (kept.owner.value === owner)
+      fileError.value = error
+  }
+  finally {
+    reading.value = false
+  }
+}
+// The file's own number for a field, as the mark "typed over the file's N" shows it.
+function fileNumber(key: string) {
+  const file = designFile.value
+  return file && isFileField(key) ? numberFormat(locale.value)(file[key], 0) : ''
+}
+function pickFile() {
+  if (!reading.value)
+    fileInput.value?.click()
+}
+function dropFile() {
+  const saved = snapshot()
+  designFile.value = null
+  edited()
+  undoNote.show({ text: t('job.file.dropped'), undoLabel: t('job.file.undoDrop'), undo: () => restore(saved) })
+}
+const fileLine = computed(() => {
+  const file = designFile.value
+  if (!file)
+    return ''
+  const f = numberFormat(locale.value)
+  return t('job.file.summary', {
+    name: file.name || t('job.file.unnamed'),
+    stitches: f(file.stitches, 0),
+    colors: t('job.file.colors', { n: file.colors }, file.colors),
+    trims: t('job.file.trims', { n: file.trims }, file.trims),
+    size: designSize(file, store.units, locale.value),
+  })
+})
+const perColorLine = computed(() => {
+  const file = designFile.value
+  if (!file || file.stitches_per_color.length < 2)
+    return ''
+  const f = numberFormat(locale.value)
+  return t('job.file.perColor', { list: file.stitches_per_color.map(n => f(n, 0)).join(' · ') })
+})
 
 // ----------------------------------------------------------------- stitches per color, with paste (rule 17)
 const rowId = (row: Row, key: string) => `color-${row.id}-${key}`
@@ -445,6 +548,34 @@ const oneRunNames = computed(() => Object.keys(view.value?.one_run_changes ?? {}
           <section class="step" aria-labelledby="job-logo" data-testid="job-logo">
             <h3 id="job-logo" class="sub first hic"><IconPalette class="ic" aria-hidden="true" />{{ t('job.logoTitle') }}</h3>
             <p class="legend">{{ t('job.logoLead') }}</p>
+            <div class="dfile" data-testid="design-file">
+              <input
+                id="job-dst"
+                ref="fileInput"
+                type="file"
+                accept=".dst"
+                class="sr-only"
+                tabindex="-1"
+                aria-hidden="true"
+                data-testid="design-file-input"
+                @change="onFile"
+              >
+              <!-- While a file is read the button stays focusable (no disabled, which would drop the focus) and says so. -->
+              <button type="button" class="obtn self-start" :aria-busy="reading" aria-describedby="job-dst-hint" data-testid="design-file-pick" @click="pickFile">
+                <IconFileUpload class="ic" aria-hidden="true" />{{ designFile ? t('job.file.again') : t('job.file.pick') }}
+              </button>
+              <span class="sr-only" role="status">{{ reading ? t('job.file.reading') : '' }}</span>
+              <p v-if="reading" class="aside" aria-hidden="true">{{ t('job.file.reading') }}</p>
+              <p id="job-dst-hint" class="aside">{{ t('job.file.hint') }}</p>
+              <p v-if="fileProblem" role="alert" class="problem" data-testid="design-file-problem">{{ fileProblem }}</p>
+              <div v-if="designFile" class="fline" data-testid="design-file-summary">
+                <p class="num">{{ fileLine }}</p>
+                <p v-if="perColorLine" class="aside num">{{ perColorLine }}</p>
+                <button type="button" class="ibtn" :aria-label="t('job.file.drop', { name: designFile.name || t('job.file.unnamed') })" data-testid="design-file-drop" @click="dropFile">
+                  <IconX class="ic" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
             <div class="fields">
               <div v-for="o in logoFields" :key="o.key" class="f" :class="{ next: isNext(o.key) }">
                 <label :for="`job-${o.key}`">{{ o.label }}<i v-if="o.required" aria-hidden="true">*</i></label>
@@ -454,9 +585,10 @@ const oneRunNames = computed(() => Object.keys(view.value?.one_run_changes ?? {}
                   inputmode="numeric"
                   :required="o.required"
                   :placeholder="o.required ? undefined : (o.hint ?? t('job.defaultIs', { value: o.placeholder }))"
-                  :aria-describedby="describedBy(o.key)"
+                  :aria-describedby="[describedBy(o.key), fileMark(o.key) ? `job-${o.key}-mark` : ''].filter(Boolean).join(' ') || undefined"
                   @input="setField(o.key, ($event.target as HTMLInputElement).value)"
                 >
+                <span v-if="fileMark(o.key)" :id="`job-${o.key}-mark`" class="mark" :class="fileMark(o.key)" :data-testid="`mark-${o.key}`">{{ t(`job.file.mark.${fileMark(o.key)}`, { n: fileNumber(o.key) }) }}</span>
               </div>
             </div>
             <div class="fields two">
@@ -664,6 +796,13 @@ const oneRunNames = computed(() => Object.keys(view.value?.one_run_changes ?? {}
 .f input:focus, .f select:focus { outline: 2px solid var(--ring); outline-offset: 2px; border-color: var(--ring); }
 .f.next input { background: var(--secondary); border-left: 4px solid var(--chart-1); padding-left: 8px; }
 .f .msg { font-size: 13px; color: var(--warning); margin-top: 3px; }
+.f .mark { font-size: 13px; color: var(--muted-foreground); margin-top: 3px; }
+.f .mark.file { color: var(--primary); font-weight: 600; }
+.dfile { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; }
+.dfile .problem { margin-top: 4px; }
+.fline { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; align-items: start; border: 1px solid var(--border); border-radius: 10px; padding: 8px 8px 8px 12px; font-size: 15px; }
+.fline .aside { grid-column: 1; margin-top: 0; }
+.fline .ibtn { grid-row: 1 / span 2; grid-column: 2; }
 .check { display: inline-flex; align-items: center; gap: 8px; font-size: 15px; min-height: 44px; }
 .check input { width: 18px; height: 18px; }
 .group { display: flex; flex-direction: column; gap: 6px; border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px 14px; margin-top: 14px; }

@@ -50,6 +50,8 @@ pydantic==2.14.1
     # via fastapi
 pydantic-core==2.50.1
     # via pydantic
+pyembroidery==1.5.1
+    # via -r requirements.in
 pygments==2.21.0
     # via pytest
 pytest==9.1.1

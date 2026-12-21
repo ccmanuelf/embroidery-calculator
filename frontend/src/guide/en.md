@@ -20,6 +20,14 @@ The answer updates while you type, and nothing is saved until you press Save res
 
 To count cones per color, add one row per color with its stitches and thread item. You can paste rows copied from a spreadsheet: put the cursor in a row's first field and paste, and the rows fill from there. Enter in the last row adds a new one. Each color is rounded up to whole cones on its own, and the page warns when the rows do not add up to the stitch count or do not match the number of colors.
 
+## Read a DST file
+
+Read a DST file, in the logo's part of the job, fills the stitch count, colors and trims from a Tajima DST design file. Stitches are what the machine sews; jumps and color stops are not counted. Three or more jumps in a row after a stitch count as one trim (the file reader's default). The design's width and height show beside the file; no formula uses them.
+
+A DST file's records carry no thread colors, only the stops where the machine changes color. Colors counts the blocks of stitches between stops, so a design that returns to a color it used counts that block again: check it against the run sheet.
+
+A filled field says "from file"; change it and it says "typed over the file's 3", with the file's own number, and the result and the exports mark it the same way. The calculation follows what the field holds. The app reads the file in memory and does not keep the file; its name, size and numbers are saved with the result. The X beside the file stops using it and keeps its numbers as typed values.
+
 ## Read the answer
 
 The answer reads the way a supervisor plans a job: the rate, then the time, then the people.

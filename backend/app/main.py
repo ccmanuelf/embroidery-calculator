@@ -9,6 +9,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
+from app import designfile
 from app.api import router
 from app.auth import SignInLimiter, host_name
 from app.db import make_sessionmaker
@@ -65,7 +66,9 @@ def create_app(frontend_dist: Path = FRONTEND_DIST, db_url: str | None = None) -
                 return JSONResponse({"detail": {"error": "wrong_origin"}}, status_code=403)
             length = request.headers.get("content-length")
             if length and (not length.isdigit() or int(length) > MAX_BODY_BYTES):
-                return JSONResponse({"detail": {"error": "too_large"}}, status_code=413)
+                # A design file too big says so in the words of the file, not of a request.
+                detail = designfile.too_large() if request.url.path == "/api/design-file" else {"error": "too_large"}
+                return JSONResponse({"detail": detail}, status_code=413)
         response = await call_next(request)
         for name, value in SECURITY_HEADERS.items():
             response.headers.setdefault(name, value)

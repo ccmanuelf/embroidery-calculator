@@ -5,11 +5,12 @@ from __future__ import annotations
 import math
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app import auth, calc, exports, mathview
+from app import auth, calc, designfile, exports, mathview
 from app.labels import screen_labels
 from app.auth import Caller, current_caller, get_db, require
 from app.db import AppState, LastInputs, Result, SettingsVersion, User, latest_settings, now
@@ -20,7 +21,7 @@ router = APIRouter(prefix="/api")
 
 INPUT_KEYS = ("stitches", "stitches_per_color", "colors", "trims", "logos", "pieces_per_hoop", "quantity",
               "thread_item_id", "bobbin_id", "hoop_id", "layers", "topping", "machine_id",
-              "compare_heads", "bobbin_stitches", "heads_per_operator", "due_date")
+              "compare_heads", "bobbin_stitches", "heads_per_operator", "due_date", "design_file")
 
 
 def _bad(code: str, where: str, **params):
@@ -250,6 +251,27 @@ def settings_versions(db: Session = Depends(get_db), caller: Caller = Depends(cu
     # A note is free text and may name a rate, so only the roles that see costs read it.
     return [{"version": v.version, "saved_by": v.saved_by, "saved_at": v.saved_at.isoformat(),
              "note": v.note if caller.sees_costs else ""} for v in rows]
+
+
+# ---------------------------------------------------------------- the logo's design file
+
+@router.post("/design-file")
+async def read_design_file(request: Request, name: str = Query("", max_length=255),
+                           caller: Caller = Depends(require("creator"))) -> dict:
+    """Reads a DST file the page sends as the request body and answers the logo's inputs. The bytes are read in memory
+    and this route writes no file and no database row; the file name comes back as text. A body that states a length
+    over the limit is refused before this route (app.main); one that does not is counted here as it arrives."""
+    chunks, total = [], 0
+    async for chunk in request.stream():
+        total += len(chunk)
+        if total > designfile.MAX_BYTES:
+            raise HTTPException(413, detail=designfile.too_large())
+        chunks.append(chunk)
+    try:
+        # A large file takes a moment to decode; it runs off the event loop so the page's other calls go on.
+        return await run_in_threadpool(designfile.read_dst, b"".join(chunks), name)
+    except designfile.DesignFileError as err:
+        _bad(err.code, "design_file", **err.params)
 
 
 # ---------------------------------------------------------------- runs

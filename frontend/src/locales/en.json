@@ -157,7 +157,28 @@
     "dueDate": "Due date (optional)",
     "dueDateHint": "Leave empty to skip the due date check.",
     "speedLine": "Speed: {speed} stitches a minute, from the machine list",
-    "hoopingLead": "Hooping and stabilizer"
+    "hoopingLead": "Hooping and stabilizer",
+    "file": {
+      "field": "Design file",
+      "pick": "Read a DST file",
+      "again": "Read another DST file",
+      "reading": "Reading the file…",
+      "hint": "Fills the stitch count, colors and trims from the file. A DST file's records carry no thread colors: colors counts the blocks of stitches between the color stops. Change any number to type your own.",
+      "summary": "{name}: {stitches} stitches in {colors}, {trims}, {size}",
+      "colors": "{n} color | {n} colors",
+      "trims": "{n} trims | {n} trim | {n} trims",
+      "perColor": "Stitches in each color block: {list}",
+      "unnamed": "the design file",
+      "read": "Read {name}: stitch count, colors and trims filled.",
+      "undo": "Undo reading the file",
+      "drop": "Stop using {name}",
+      "dropped": "The file is no longer used; its numbers stay as typed values.",
+      "undoDrop": "Undo",
+      "mark": {
+        "file": "from file",
+        "typed": "typed over the file's {n}"
+      }
+    }
   },
   "result": {
     "title": "Result",
@@ -174,7 +195,11 @@
     "crp": "Capacity planning",
     "handoff": "Hand-off file (JSON)",
     "empty": "Run a calculation to see its result here.",
-    "settingsLead": "read-only here; PowerUser and Admin change them in Settings and lists"
+    "settingsLead": "read-only here; PowerUser and Admin change them in Settings and lists",
+    "fromFile": "Read from the design file",
+    "fromFileNone": "No logo input holds the file's numbers now.",
+    "typedOverFile": "Typed over the file",
+    "typedOverValue": "{value} (file {file})"
   },
   "results": {
     "title": "Saved results",
@@ -299,7 +324,15 @@
     "offline": "The backend did not answer.",
     "not_a_date": "{field} must be a date.",
     "due_after_today": "{field} must be after today ({today}).",
-    "due_too_far": "{field} can be at most {maximum} days from today."
+    "due_too_far": "{field} can be at most {maximum} days from today.",
+    "empty_file": "The file is empty.",
+    "file_too_large": "The file is bigger than {maximum_kb} KB, more than a DST logo takes. Check that it is the right file.",
+    "not_dst": "That is not a DST design file. Export the design as Tajima DST (.dst) and read that file.",
+    "no_end": "The DST file has no end mark, so it looks cut short. Export it again.",
+    "no_stitches": "The DST file has no stitches.",
+    "not_a_design_file": "{field} is not valid. Read the file again.",
+    "too_many_colors": "The DST file has more than {maximum} color blocks, more than this app takes. Check that it is the right file.",
+    "design_too_big": "The DST design is more than {maximum} mm across, more than this app takes. Check that it is the right file."
   },
   "guide": {
     "title": "Guide"

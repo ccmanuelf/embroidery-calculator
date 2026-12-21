@@ -157,7 +157,28 @@
     "dueDate": "Fecha de entrega (opcional)",
     "dueDateHint": "Déjela vacía para no revisar la fecha de entrega.",
     "speedLine": "Velocidad: {speed} puntadas por minuto, de la lista de máquinas",
-    "hoopingLead": "Embastado y entretela"
+    "hoopingLead": "Embastado y entretela",
+    "file": {
+      "field": "Archivo del diseño",
+      "pick": "Leer un archivo DST",
+      "again": "Leer otro archivo DST",
+      "reading": "Leyendo el archivo…",
+      "hint": "Llena las puntadas, los colores y los cortes con los datos del archivo. Los registros de un archivo DST no traen colores de hilo: los colores son los bloques de puntadas entre los paros de color. Cambie cualquier número para escribir el suyo.",
+      "summary": "{name}: {stitches} puntadas en {colors}, {trims}, {size}",
+      "colors": "{n} color | {n} colores",
+      "trims": "{n} cortes | {n} corte | {n} cortes",
+      "perColor": "Puntadas en cada bloque de color: {list}",
+      "unnamed": "el archivo del diseño",
+      "read": "Se leyó {name}: puntadas, colores y cortes llenados.",
+      "undo": "Deshacer la lectura del archivo",
+      "drop": "Dejar de usar {name}",
+      "dropped": "El archivo ya no se usa; sus números quedan como valores escritos.",
+      "undoDrop": "Deshacer",
+      "mark": {
+        "file": "del archivo",
+        "typed": "escrito sobre el {n} del archivo"
+      }
+    }
   },
   "result": {
     "title": "Resultado",
@@ -174,7 +195,11 @@
     "crp": "Planeación de capacidad",
     "handoff": "Archivo de entrega (JSON)",
     "empty": "Haz un cálculo para ver su resultado aquí.",
-    "settingsLead": "aquí solo se leen; PowerUser y Admin los cambian en Configuración y listas"
+    "settingsLead": "aquí solo se leen; PowerUser y Admin los cambian en Configuración y listas",
+    "fromFile": "Leído del archivo del diseño",
+    "fromFileNone": "Ningún dato del logo tiene ahora los números del archivo.",
+    "typedOverFile": "Escrito sobre el archivo",
+    "typedOverValue": "{value} (archivo {file})"
   },
   "results": {
     "title": "Resultados guardados",
@@ -299,7 +324,15 @@
     "offline": "El servidor no respondió.",
     "not_a_date": "{field} debe ser una fecha.",
     "due_after_today": "{field} debe ser después de hoy ({today}).",
-    "due_too_far": "{field} puede estar como máximo a {maximum} días de hoy."
+    "due_too_far": "{field} puede estar como máximo a {maximum} días de hoy.",
+    "empty_file": "El archivo está vacío.",
+    "file_too_large": "El archivo pesa más de {maximum_kb} KB, más que un logo DST. Revise que sea el archivo correcto.",
+    "not_dst": "Ese no es un archivo de diseño DST. Exporte el diseño como Tajima DST (.dst) y lea ese archivo.",
+    "no_end": "El archivo DST no tiene marca de fin, así que parece cortado. Expórtelo de nuevo.",
+    "no_stitches": "El archivo DST no tiene puntadas.",
+    "not_a_design_file": "{field} no es válido. Lea el archivo de nuevo.",
+    "too_many_colors": "El archivo DST tiene más de {maximum} bloques de color, más de lo que admite esta aplicación. Revise que sea el archivo correcto.",
+    "design_too_big": "El diseño DST mide más de {maximum} mm, más de lo que admite esta aplicación. Revise que sea el archivo correcto."
   },
   "guide": {
     "title": "Guía"
