@@ -321,8 +321,11 @@ def calculate(inputs: dict, settings: dict, lists: dict, today: date | None = No
                      and (operator_on or name != "heads_per_operator")]
     # An input still holding the number the design file gave is from the file; one changed after the read is typed.
     design = _design_file(inputs)
-    from_file = [name for name, used in (("stitches", stitches), ("colors", colors), ("trims", trims))
-                 if design is not None and name not in defaults_used and used == design[name]]
+    logo = (("stitches", stitches), ("colors", colors), ("trims", trims))
+    from_file = [name for name, used in logo if design is not None and name not in defaults_used
+                 and used == design[name]]
+    typed_over_file = [name for name, used in logo if design is not None and name not in defaults_used
+                       and used != design[name]]
 
     warnings: list[Warning_] = []
 
@@ -630,6 +633,7 @@ def calculate(inputs: dict, settings: dict, lists: dict, today: date | None = No
         },
         "defaults_used": defaults_used,
         "from_file": from_file,
+        "typed_over_file": typed_over_file,
         "needle": needle,
         "bobbin": bobbin_out,
         "backing": backing,

@@ -60,7 +60,13 @@ const designFile = computed(() => {
   const blocks = file.stitches_per_color.length > 1
     ? t('job.file.perColor', { list: file.stitches_per_color.map(n => f(n, 0)).join(' · ') })
     : ''
-  return { name: file.name || t('job.file.unnamed'), size: designSize(file, store.units, locale.value), fromFile, blocks }
+  // A number typed over the file's, beside the file's own number, as the exports show it.
+  const typedOver = ((props.view.output.typed_over_file ?? []) as ('stitches' | 'colors' | 'trims')[]).map(name => ({
+    name,
+    label: fieldName(name),
+    value: t('result.typedOverValue', { value: f(Number(used[name]), 0), file: f(file[name], 0) }),
+  }))
+  return { name: file.name || t('job.file.unnamed'), size: designSize(file, store.units, locale.value), fromFile, typedOver, blocks }
 })
 const asFormula = (f: unknown) => f as Formula
 </script>
@@ -86,6 +92,12 @@ const asFormula = (f: unknown) => f as Formula
         <li v-for="d in designFile.fromFile" :key="d.name" class="dchip"><span>{{ d.label }}</span><b class="num">{{ d.value }}</b></li>
       </ul>
       <p v-else class="muted">{{ t('result.fromFileNone') }}</p>
+      <template v-if="designFile.typedOver.length">
+        <h4 class="minor">{{ t('result.typedOverFile') }}</h4>
+        <ul class="chips" data-testid="typed-over-file">
+          <li v-for="d in designFile.typedOver" :key="d.name" class="dchip"><span>{{ d.label }}</span><b class="num">{{ d.value }}</b></li>
+        </ul>
+      </template>
       <p v-if="designFile.blocks" class="muted num mt-2" data-testid="from-file-blocks">{{ designFile.blocks }}</p>
     </section>
 
@@ -148,6 +160,7 @@ const asFormula = (f: unknown) => f as Formula
 .dchip { display: inline-flex; gap: 6px; align-items: baseline; border: 1px solid var(--border-strong); border-radius: 10px; padding: 4px 10px; font-size: 14px; color: var(--muted-foreground); }
 .dchip b { color: var(--foreground); font-weight: 600; }
 .wl { margin: 0; padding-left: 20px; font-size: 15px; }
+.minor { font-size: 14px; font-weight: 600; color: var(--muted-foreground); margin: 12px 0 6px; }
 .wl li { margin: 4px 0; }
 @container (max-width: 700px) { .panel { padding: 14px; border-radius: var(--radius); } }
 </style>

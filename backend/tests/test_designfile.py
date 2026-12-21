@@ -296,25 +296,47 @@ def test_the_file_and_its_marks_reach_every_export_and_the_last_inputs(solo) -> 
     rows = list(csv.reader(io.StringIO(solo.get(f"{base}/csv").content.decode("utf-8-sig"))))
     assert ["Design file", "Logo 7.dst · 7.87 x 7.80 in"] in rows
     assert ["Read from the design file", "Stitch count per logo 10,000, Trims 3"] in rows
+    # the number typed over the file's says so, with the file's own number beside it
+    assert ["Typed over the design file", "Colors 4 (file 3)"] in rows
     metric = list(csv.reader(io.StringIO(solo.get(f"{base}/csv?units=metric&lang=es").content.decode("utf-8-sig"))))
     assert ["Archivo del diseño", "Logo 7.dst · 200.0 x 198.0 mm"] in metric
+    assert ["Escrito sobre el archivo del diseño", "Colores 4 (archivo 3)"] in metric
     book = load_workbook(io.BytesIO(solo.get(f"{base}/xlsx").content))
     sources = {row[1]: row[5] for row in book["Inputs"].iter_rows(values_only=True) if row[1] and row[5]}
     assert (sources["Stitches per logo"], sources["Colors"], sources["Trims"]) == (
-        "from the design file", "typed", "from the design file")
+        "from the design file", "typed over the design file", "from the design file")
     marks = {row[1]: (row[2], row[4]) for row in book["Logo and order"].iter_rows(values_only=True) if row[1]}
-    assert marks["Design file"] == ("Logo 7.dst · 7.87 x 7.80 in", None)
-    assert (marks["Stitch count per logo"][1], marks["Colors"][1], marks["Trims"][1]) == ("from file", None, "from file")
+    assert marks["Design file"] == ("Logo 7.dst", None)
+    assert marks["Design size"] == ("7.87 x 7.80 in", None)
+    assert (marks["Stitch count per logo"][1], marks["Colors"][1], marks["Trims"][1]) == (
+        "from file", "typed over the file's 3", "from file")
     pdf = pdf_text(solo.get(f"{base}/pdf").content)
     lines = pdf.splitlines()
-    assert "Logo 7.dst · 7.87 x 7.80 in" in pdf
-    # the mark sits on the inputs still from the file, never on the one typed over it
+    # the file's name and its size (number and unit on one line), each its own condition
+    at = lines.index("Design file")
+    assert lines[at:at + 4] == ["Design file", "Logo 7.dst", "Design size", "7.87 x 7.80 in"]
+    # each logo input carries its mark: from the file, or typed over it
     # (the PDF's text runs label, value, mark: the line two after a condition's label is its mark)
     at = lines.index("Stitch count per logo")
-    assert lines[at:at + 9] == ["Stitch count per logo", "10,000", "from file", "Colors", "4", "Trims", "3",
-                                "from file", lines[at + 8]]
+    assert lines[at:at + 9] == ["Stitch count per logo", "10,000", "from file", "Colors", "4", "typed over the file's 3",
+                                "Trims", "3", "from file"]
+    es = pdf_text(solo.get(f"{base}/pdf?lang=es").content).splitlines()
+    at = es.index("Colores")
+    assert es[at:at + 3] == ["Colores", "4", "escrito sobre el 3 del archivo"]
     hand = solo.get(f"{base}/json").json()
     assert "Read from the design file Logo 7.dst: Stitch count per logo 10,000, Trims 3" in hand["flags"]
+    assert "Typed over the design file: Colors 4 (file 3)" in hand["flags"]
     shown = solo.get(f"/api/results/{view['id']}").json()["output"]
-    assert shown["from_file"] == ["stitches", "trims"]
+    assert shown["from_file"] == ["stitches", "trims"] and shown["typed_over_file"] == ["colors"]
     assert solo.get("/api/last-inputs").json()["inputs"]["design_file"]["name"] == "Logo 7.dst"
+
+
+def test_a_long_file_name_keeps_the_design_size_and_its_unit_on_one_line_in_the_pdf(solo) -> None:
+    job, read = file_job(solo)
+    long_name = "A made-up logo with a very long file name for the report check, rev 12.dst"
+    view = solo.post("/api/calculate", json={"inputs": {**job, "design_file": {**read, "name": long_name}}}).json()
+    for lang, size in (("en", "7.87 x 7.80 in"), ("es", "7.87 x 7.80 in")):
+        lines = pdf_text(solo.get(f"/api/results/{view['id']}/export/pdf?lang={lang}").content).splitlines()
+        assert size in lines, f"{lang}: the size is not one line of its own"
+    metric = pdf_text(solo.get(f"/api/results/{view['id']}/export/pdf?units=metric").content).splitlines()
+    assert "200.0 x 198.0 mm" in metric

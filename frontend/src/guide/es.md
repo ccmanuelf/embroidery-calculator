@@ -26,7 +26,7 @@ Leer un archivo DST, en la parte del logo de la orden, llena las puntadas, los c
 
 Los registros de un archivo DST no traen colores de hilo, sino los paros donde la máquina cambia de color. Los colores cuentan los bloques de puntadas entre paros, así que un diseño que regresa a un color ya usado cuenta ese bloque otra vez: compárelo con la hoja de corrida.
 
-Un campo llenado dice "del archivo"; si lo cambia, dice "escrito sobre el archivo". El resultado y las exportaciones siguen lo que tiene el campo. La aplicación lee el archivo en memoria y no guarda el archivo; su nombre, su tamaño y sus números se guardan con el resultado. La X junto al archivo deja de usarlo y conserva sus números como valores escritos.
+Un campo llenado dice "del archivo"; si lo cambia, dice "escrito sobre el 3 del archivo", con el número del archivo, y el resultado y las exportaciones lo marcan igual. El cálculo sigue lo que tiene el campo. La aplicación lee el archivo en memoria y no guarda el archivo; su nombre, su tamaño y sus números se guardan con el resultado. La X junto al archivo deja de usarlo y conserva sus números como valores escritos.
 
 ## Lea la respuesta
 

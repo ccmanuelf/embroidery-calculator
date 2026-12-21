@@ -26,7 +26,7 @@ import EmbroideryAnswer from '@/components/embroidery/EmbroideryAnswer.vue'
 import ExportLinks from '@/components/embroidery/ExportLinks.vue'
 import MaterialsPanel from '@/components/embroidery/MaterialsPanel.vue'
 import ResultDetails from '@/components/embroidery/ResultDetails.vue'
-import { api } from '@/api'
+import { api, ApiError } from '@/api'
 import { useGuide } from '@/composables/useGuide'
 import { useUndoNote } from '@/composables/useUndoNote'
 import { blankInputs, DESIGN_FILE_MAX_BYTES, designSize, hasRequired, numberFormat, payload, requiredFields, sampleInputs } from '@/lib/embroidery'
@@ -188,7 +188,7 @@ function restore(saved: ReturnType<typeof snapshot>) {
   Object.assign(job, saved.job)
   colorRows.value = saved.rows
   designFile.value = saved.file
-  fileProblem.value = ''
+  fileError.value = null
   sample.value = saved.sample
   pasteProblems.value = {}
 }
@@ -201,7 +201,7 @@ function loadSample() {
   Object.assign(job, sampleInputs(lists.value))
   colorRows.value = []
   designFile.value = null
-  fileProblem.value = ''
+  fileError.value = null
   sample.value = true
   if (hadOwn)
     undoNote.show({ text: t('job.sampleLoaded'), undoLabel: t('job.undoSample'), undo: () => restore(saved), dropOnEdit: true })
@@ -213,7 +213,7 @@ function startOwn() {
   Object.assign(job, blankInputs())
   colorRows.value = []
   designFile.value = null
-  fileProblem.value = ''
+  fileError.value = null
   sample.value = false
   pasteProblems.value = {}
   if (!wasSample)
@@ -249,7 +249,9 @@ function questionLeft(event: FocusEvent) {
 // file. Each of those fields then says whether it still holds the file's number or was typed over it, and so does the
 // result, which compares them the same way (as numbers). The file's size is shown beside it; no formula uses it.
 const fileInput = ref<HTMLInputElement | null>(null)
-const fileProblem = ref('')
+// The refusal itself is kept, not its words, so the message follows a language switch.
+const fileError = ref<unknown>(null)
+const fileProblem = computed(() => (fileError.value === null ? '' : errorText(fileError.value)))
 const reading = ref(false)
 const FILE_FIELDS = ['stitches', 'colors', 'trims'] as const
 type FileField = typeof FILE_FIELDS[number]
@@ -270,10 +272,10 @@ async function onFile(event: Event) {
   input.value = ''
   if (!file || reading.value)
     return
-  fileProblem.value = ''
+  fileError.value = null
   // Checked here too, so a file over the limit gets its own message rather than a dropped connection.
   if (file.size > DESIGN_FILE_MAX_BYTES) {
-    fileProblem.value = t('errors.file_too_large', { maximum_kb: DESIGN_FILE_MAX_BYTES / 1000 })
+    fileError.value = new ApiError(413, { error: 'file_too_large', field: 'design_file', params: { maximum_kb: DESIGN_FILE_MAX_BYTES / 1000 } })
     return
   }
   reading.value = true
@@ -292,11 +294,16 @@ async function onFile(event: Event) {
   }
   catch (error) {
     if (kept.owner.value === owner)
-      fileProblem.value = errorText(error)
+      fileError.value = error
   }
   finally {
     reading.value = false
   }
+}
+// The file's own number for a field, as the mark "typed over the file's N" shows it.
+function fileNumber(key: string) {
+  const file = designFile.value
+  return file && isFileField(key) ? numberFormat(locale.value)(file[key], 0) : ''
 }
 function pickFile() {
   if (!reading.value)
@@ -581,7 +588,7 @@ const oneRunNames = computed(() => Object.keys(view.value?.one_run_changes ?? {}
                   :aria-describedby="[describedBy(o.key), fileMark(o.key) ? `job-${o.key}-mark` : ''].filter(Boolean).join(' ') || undefined"
                   @input="setField(o.key, ($event.target as HTMLInputElement).value)"
                 >
-                <span v-if="fileMark(o.key)" :id="`job-${o.key}-mark`" class="mark" :class="fileMark(o.key)" :data-testid="`mark-${o.key}`">{{ t(`job.file.mark.${fileMark(o.key)}`) }}</span>
+                <span v-if="fileMark(o.key)" :id="`job-${o.key}-mark`" class="mark" :class="fileMark(o.key)" :data-testid="`mark-${o.key}`">{{ t(`job.file.mark.${fileMark(o.key)}`, { n: fileNumber(o.key) }) }}</span>
               </div>
             </div>
             <div class="fields two">

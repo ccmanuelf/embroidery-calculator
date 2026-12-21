@@ -269,22 +269,34 @@ def _safe(row: list) -> list:
     return [_cell(v) for v in row]
 
 
+def design_size(file: dict, units: str) -> str:
+    """The design's width x height: millimetres with the metric switch on, as the page shows it; otherwise inches."""
+    if Units(units).metric:
+        return f'{_num(file["width_mm"], 1)} x {_num(file["height_mm"], 1)} mm'
+    return f'{_num(file["width_mm"] / 1000 / M_PER_IN, 2)} x {_num(file["height_mm"] / 1000 / M_PER_IN, 2)} in'
+
+
 def design_file_line(view: dict, units: str) -> str | None:
     """The design file's name and size, as one line, when the logo's numbers came from one."""
     file = view["output"]["inputs_used"].get("design_file")
     if not file:
         return None
-    # Millimetres with the metric switch on, as the page shows it; otherwise inches.
-    name = file["name"] or "DST"
-    if Units(units).metric:
-        return f'{name} · {_num(file["width_mm"], 1)} x {_num(file["height_mm"], 1)} mm'
-    return f'{name} · {_num(file["width_mm"] / 1000 / M_PER_IN, 2)} x {_num(file["height_mm"] / 1000 / M_PER_IN, 2)} in'
+    return f'{file["name"] or "DST"} · {design_size(file, units)}'
 
 
 def from_file_line(view: dict, lang: str) -> str:
     """The inputs that still hold the design file's numbers, by name and value."""
     used = view["output"]["inputs_used"]
     return ", ".join(f'{INPUT_LABELS[lang][n]} {_num(used[n], 0)}' for n in view["output"].get("from_file", []))
+
+
+def typed_over_line(view: dict, lang: str) -> str:
+    """The inputs typed over the design file's numbers: the value used, then the file's own number."""
+    used = view["output"]["inputs_used"]
+    file = used.get("design_file") or {}
+    word = WORDS[lang]["file_value"]
+    return ", ".join(f'{INPUT_LABELS[lang][n]} {_num(used[n], 0)} ({word} {_num(file[n], 0)})'
+                     for n in view["output"].get("typed_over_file", []))
 
 
 def _header(view: dict, lang: str, units: str = "us") -> list[list[str]]:
@@ -294,6 +306,9 @@ def _header(view: dict, lang: str, units: str = "us") -> list[list[str]]:
     line = design_file_line(view, units)
     if line:
         rows += [[w["design_file"], line], [w["from_file_inputs"], from_file_line(view, lang) or w["none"]]]
+        typed = typed_over_line(view, lang)
+        if typed:
+            rows.append([w["typed_over_inputs"], typed])
     return rows
 
 
@@ -422,7 +437,9 @@ def _source(q: "mathview.Q", view: dict, lang: str) -> str:
     if kind == "input":
         if name in view["output"].get("defaults_used", []):
             return r["src_default"]
-        return r["src_file"] if name in view["output"].get("from_file", []) else r["src_typed"]
+        if name in view["output"].get("from_file", []):
+            return r["src_file"]
+        return r["src_typed_over"] if name in view["output"].get("typed_over_file", []) else r["src_typed"]
     if kind == "setting":
         row = next((s for s in view["settings"] if s["name"] == name), None)
         if row is None:
@@ -974,9 +991,12 @@ def pdf_report(view: dict, lang: str, units: str) -> report_kit.Report:
         return (f'IF({code}=1,"{x["head"]}","{x["heads"]}")', None)
 
     from_file = set(out.get("from_file", []))
+    typed_over = set(out.get("typed_over_file", []))
 
     def inp(label: str, name: str, value: str, live: K.Live | None = None) -> K.Condition:
-        tags = [x["default"]] if name in defaults else [x["from_file"]] if name in from_file else []
+        tags = ([x["default"]] if name in defaults else [x["from_file"]] if name in from_file
+                else [x["typed_over_file"].format(n=_num(used["design_file"][name], 0))] if name in typed_over
+                else [])
         return K.Condition(label, value, tags, live=live)
 
     def setting(name: str, value: str | None = None, code: str | None = None) -> K.Condition:
@@ -1199,9 +1219,15 @@ def pdf_report(view: dict, lang: str, units: str) -> report_kit.Report:
     ] + ([] if hooped else [(x["frame_change"] if op else x["hoop_change"],
                              f'{_num(values.get("hoop_change_s", 0) / 60, 2)} min')]) + [(x[e["event"]], f'{_num(e["seconds"] / 60, 2)} min') for e in m["optional_events"]]
     events = [x[e["event"]] for e in m["optional_events"]]
-    file_line = design_file_line(view, units)
+    # The design file's name and its size as two conditions, so a long name never pushes the size's unit onto a line
+    # of its own. A number typed over the file's carries the file's own number in its mark.
+    design = used.get("design_file")
+    file_conditions = []
+    if design:
+        file_conditions = [K.Condition(x["c_design_file"], design["name"] or "DST"),
+                           K.Condition(x["c_design_size"], design_size(design, units))]
     cycle_conditions = [
-        *([K.Condition(x["c_design_file"], file_line)] if file_line else []),
+        *file_conditions,
         stitches_condition,
         inp(x["c_colors"], "colors", str(used["colors"]), L("{v}", v=("colors", None))),
         inp(x["c_trims"], "trims", str(used["trims"]), L("{v}", v=("trims", None))),
@@ -1461,6 +1487,9 @@ def handoff(view: dict, purpose: str) -> dict:
         read = from_file_line(view, "en")
         flags.append(f'Read from the design file {out["inputs_used"]["design_file"]["name"]}: {read}' if read
                      else f'Design file {out["inputs_used"]["design_file"]["name"]}: no logo input holds its numbers now')
+        typed = typed_over_line(view, "en")
+        if typed:
+            flags.append(f"Typed over the design file: {typed}")
     flags += [warning_text("en", x) for x in out["warnings"]]
     return {
         "format_version": FORMAT_VERSION,

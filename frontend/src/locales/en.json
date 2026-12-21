@@ -176,7 +176,7 @@
       "undoDrop": "Undo",
       "mark": {
         "file": "from file",
-        "typed": "typed over the file"
+        "typed": "typed over the file's {n}"
       }
     }
   },
@@ -197,7 +197,9 @@
     "empty": "Run a calculation to see its result here.",
     "settingsLead": "read-only here; PowerUser and Admin change them in Settings and lists",
     "fromFile": "Read from the design file",
-    "fromFileNone": "No logo input holds the file's numbers now."
+    "fromFileNone": "No logo input holds the file's numbers now.",
+    "typedOverFile": "Typed over the file",
+    "typedOverValue": "{value} (file {file})"
   },
   "results": {
     "title": "Saved results",

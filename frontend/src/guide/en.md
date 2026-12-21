@@ -26,7 +26,7 @@ Read a DST file, in the logo's part of the job, fills the stitch count, colors a
 
 A DST file's records carry no thread colors, only the stops where the machine changes color. Colors counts the blocks of stitches between stops, so a design that returns to a color it used counts that block again: check it against the run sheet.
 
-A filled field says "from file"; change it and it says "typed over the file". The result and exports follow what the field holds. The app reads the file in memory and does not keep the file; its name, size and numbers are saved with the result. The X beside the file stops using it and keeps its numbers as typed values.
+A filled field says "from file"; change it and it says "typed over the file's 3", with the file's own number, and the result and the exports mark it the same way. The calculation follows what the field holds. The app reads the file in memory and does not keep the file; its name, size and numbers are saved with the result. The X beside the file stops using it and keeps its numbers as typed values.
 
 ## Read the answer
 

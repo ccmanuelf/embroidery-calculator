@@ -81,8 +81,9 @@ stops with a message that names it.
 ### S10 — A logo read from its DST file (【M】 Dec 20)
 Given a Tajima DST file of a logo, when a Creator reads it on the job form, then the stitch count, the colors and the
 trims fill from the file and each says "from file"; the file's name and size (width x height) show beside it. A number
-typed over one of them says "typed over the file", and the result follows the field. The result, the PDF, the XLSX,
-the CSV and the hand-off file name the file and the inputs still read from it. *Stop using* the file (with Undo) keeps
+typed over one of them says "typed over the file's N", with the file's own number, and the result follows the field.
+The result, the PDF, the XLSX, the CSV and the hand-off file name the file, the inputs still read from it and the
+ones typed over it, each with the file's own number (【M】 Dec 21: "Fix all three", the PDF mark among them). *Stop using* the file (with Undo) keeps
 its numbers as typed values. A file that is not a DST design, is cut short, has no stitches, is over the size limit
 or past the design limits stops with a message that says which, and leaves the fields as they were.
 
@@ -223,8 +224,8 @@ counts both).
   trim seconds), as typed trims do.
 - Width and height = the extent of the stitches, in mm (the file's unit is 0.1 mm); shown and saved, read by no formula.
 - A design of more than 1,000 color blocks or more than 10,000 mm across is refused, at the read and at the run.
-- An input is "from file" while it holds the file's number (compared as a number); typed over, it is "typed"; left
-  empty, a default. The run compares the file's numbers with the inputs and computes from the inputs, so the same
+- An input is "from file" while it holds the file's number (compared as a number); typed over, it is "typed over the
+  file's N", N the file's own number; left empty, a default. The run compares the file's numbers with the inputs and computes from the inputs, so the same
   numbers typed give the same result (`test_a_run_says_which_logo_inputs_came_from_the_file`).
 
 The file's stitches per color block show beside it and on the result, but do not fill the stitches per color rows:
@@ -289,7 +290,7 @@ a design that returns to a color would count a cone for each block (【C】 Dec 
 | AC13 | Capacity is the slower of machine and operator; the people needed, the operators per heads row and the operators' minutes come from the same calculation on the screen, the exports and the hand-off file | `backend/tests/test_operator.py`, `test_api.py::test_heads_per_operator_is_an_everyday_input_named_when_it_takes_its_default`, `test_report.py`, e2e `calculator.spec.ts` |
 | AC14 | The answer, the PDF and the XLSX follow the floor's order (rate, time, people; per head, per operator, whole job; an hour, then a shift), and the inputs the order a job arrives | `backend/tests/test_report.py`, `frontend/tests/unit/answer-people.test.ts`, e2e `calculator.spec.ts` |
 | AC15 | A due date says whether the order fits, with the hours to spare or short, and the heads and people that would finish it by then; a date of today or earlier stops with its name | `backend/tests/test_face.py`, `test_api.py::test_a_due_date_reaches_the_answer_the_tables_and_the_report`, the guide's third worked example |
-| AC16 | A DST file fills stitches, colors and trims, marked "from file" on the form, the result, the PDF, the XLSX, the CSV and the hand-off file; a number typed over one is "typed"; a bad, cut-short, empty or oversized file stops with its reason and changes no field; the read writes no file or database row; the file's size reads the same on the screen and in the exports (one rounding rule, tested on both sides) | `backend/tests/test_designfile.py`, `frontend/tests/unit/design-file.test.ts`, e2e `calculator.spec.ts` |
+| AC16 | A DST file fills stitches, colors and trims, marked "from file" on the form, the result, the PDF, the XLSX, the CSV and the hand-off file; a number typed over one is marked "typed over the file's N" in the same places; a bad, cut-short, empty or oversized file stops with its reason and changes no field; the read writes no file or database row; the file's size reads the same on the screen and in the exports (one rounding rule, tested on both sides) | `backend/tests/test_designfile.py`, `frontend/tests/unit/design-file.test.ts`, e2e `calculator.spec.ts` |
 | AC11 | Solo mode binds to 127.0.0.1 only, and answers only this computer | README, `frontend/scripts/backend.js`, `backend/app/auth.py`, `test_solo_mode_answers_only_this_computer` |
 
 ## Known-answer checks

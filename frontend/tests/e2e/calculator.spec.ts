@@ -257,7 +257,7 @@ test('a DST file fills the logo, each field says where its number came from, and
     await expect(page.getByTestId(`mark-${key}`)).toHaveText('from file')
   await form.getByLabel('Order quantity (pieces)').fill('100')
   await form.getByLabel('Colors').fill('3')
-  await expect(page.getByTestId('mark-colors')).toHaveText('typed over the file')
+  await expect(page.getByTestId('mark-colors')).toHaveText('typed over the file\'s 2')
   await expect(page.getByTestId('from-file')).toContainText('e2e-logo.dst · 0.13 x 0.08 in')
   await expect(page.getByTestId('from-file').locator('li')).toHaveText([/Stitch count per logo\s*50/, /Trims\s*1/])
 
@@ -275,4 +275,10 @@ test('a DST file fills the logo, each field says where its number came from, and
   await expect(page.getByTestId('design-file-problem')).toContainText('That is not a DST design file')
   await expect(form.getByLabel('Stitch count per logo')).toHaveValue('50')
   await expect(form.getByLabel('Colors')).toHaveValue('3')
+  // The message follows a language switch, both ways
+  await page.getByRole('button', { name: 'Spanish' }).click()
+  await expect(page.getByTestId('design-file-problem')).toContainText('Ese no es un archivo de diseño DST')
+  await expect(page.getByTestId('mark-colors')).toHaveText('escrito sobre el 2 del archivo')
+  await page.getByRole('button', { name: 'Inglés' }).click()
+  await expect(page.getByTestId('design-file-problem')).toContainText('That is not a DST design file')
 })

@@ -40,7 +40,7 @@ describe('reading a design file', () => {
 
 function view(fromFile: string[], file: typeof FILE | null = FILE): ResultView {
   return {
-    output: { inputs_used: { stitches: 10000, colors: 4, trims: 3, design_file: file }, from_file: fromFile, defaults_used: [] },
+    output: { inputs_used: { stitches: 10000, colors: 4, trims: 3, design_file: file }, from_file: fromFile, typed_over_file: fromFile.includes('colors') ? [] : ['colors'], defaults_used: [] },
     math: [],
   } as unknown as ResultView
 }
@@ -69,6 +69,8 @@ describe('a result read from a design file', () => {
     expect(panel?.querySelector('h3')?.textContent?.trim()).toBe('Read from the design file')
     expect(panel?.textContent).toContain('Logo 7.dst · 7.87 x 7.80 in')
     const chips = [...panel!.querySelectorAll('li')].map(li => li.textContent!.replace(/\s+/g, ' ').trim())
+    expect([...panel!.querySelectorAll('[data-testid="typed-over-file"] li')].map(li => li.textContent!.replace(/\s+/g, ' ').trim())).toEqual(['Colors4 (file 3)'])
+    chips.splice(2)
     expect(chips).toEqual(['Stitch count per logo10,000', 'Trims3'])
     expect(panel?.querySelector('[data-testid="from-file-blocks"]')?.textContent?.trim()).toBe('Stitches in each color block: 4,000 · 3,000 · 3,000')
   })
@@ -79,7 +81,8 @@ describe('a result read from a design file', () => {
     const panel = await render(view([]))
     expect(panel?.textContent).toContain('Logo 7.dst · 200.0 x 198.0 mm')
     expect(panel?.textContent).toContain('Ningún dato del logo tiene ahora los números del archivo.')
-    expect(panel?.querySelectorAll('li')).toHaveLength(0)
+    // no chip reads from the file; the one typed over it says so, with the file's own number
+    expect([...panel!.querySelectorAll('li')].map(li => li.textContent!.replace(/\s+/g, ' ').trim())).toEqual(['Colores4 (archivo 3)'])
   })
 
   it('shows nothing about a file when none was read', async () => {

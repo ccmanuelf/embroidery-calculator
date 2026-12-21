@@ -176,7 +176,7 @@
       "undoDrop": "Deshacer",
       "mark": {
         "file": "del archivo",
-        "typed": "escrito sobre el archivo"
+        "typed": "escrito sobre el {n} del archivo"
       }
     }
   },
@@ -197,7 +197,9 @@
     "empty": "Haz un cálculo para ver su resultado aquí.",
     "settingsLead": "aquí solo se leen; PowerUser y Admin los cambian en Configuración y listas",
     "fromFile": "Leído del archivo del diseño",
-    "fromFileNone": "Ningún dato del logo tiene ahora los números del archivo."
+    "fromFileNone": "Ningún dato del logo tiene ahora los números del archivo.",
+    "typedOverFile": "Escrito sobre el archivo",
+    "typedOverValue": "{value} (archivo {file})"
   },
   "results": {
     "title": "Resultados guardados",
