@@ -221,8 +221,10 @@ class Report:
     product: str = ""
 
 
-# The cover's line naming the product takes at most this many lines; past it, the last one ends in an ellipsis.
+# The cover's line naming the product, and the result's name above it, take at most this many lines each; past it,
+# the last one ends in an ellipsis.
 SUBJECT_LINES = 2
+TITLE_LINES = 2
 
 
 # ----------------------------------------------------------------------------------------------- drawing
@@ -258,8 +260,10 @@ class _Pdf(FPDF):
 
 
 class _Draw:
-    def __init__(self, report: Report, pages: dict[str, int] | None = None):
+    def __init__(self, report: Report, pages: dict[str, int] | None = None, squeeze: float = 0):
         self.r = report
+        # Millimetres the cover's gaps give up, so a long name or product line keeps the cover on its one page.
+        self.squeeze = squeeze
         self.pdf = _Pdf(report.words.footer)
         # Links are made once the pages are known (the second pass); the first pass draws without them.
         self.known = pages or {}
@@ -360,27 +364,18 @@ class _Draw:
         self.font("Display", "B", 22)
         pdf.cell(0, 10, r.app, new_x="LMARGIN", new_y="NEXT")
         pdf.ln(3)
+        # The result's name and the product line wrap to at most two lines each, so long ones never run off the page
+        # and the cover keeps its one page (render() takes what they add out of the cover's gaps, test_report.py);
+        # the answer, the CSV and the XLSX carry them whole.
         self.font("Display", "", 15)
-        pdf.cell(0, 8, r.title, new_x="LMARGIN", new_y="NEXT")
+        pdf.multi_cell(0, 8, self.capped(r.title, 8, TITLE_LINES), new_x="LMARGIN", new_y="NEXT", align="L")
         if r.subject:
-            # At most two lines, so a long product and description add no more than two lines to the cover (the sample
-            # order at both limits stays on one page in English and Spanish, test_report.py); the answer, the CSV
-            # and the XLSX carry them whole.
             self.font("Sans", "B", 11, INK)
-            lines = pdf.multi_cell(0, 5.6, r.subject, dry_run=True, output="LINES")
-            if len(lines) > SUBJECT_LINES:
-                room = pdf.epw - 2 * pdf.c_margin - 1
-                kept = lines[:SUBJECT_LINES - 1]
-                # The rest is the text itself after the kept lines, so a word the wrap broke stays whole as typed.
-                rest = r.subject
-                for line in kept:
-                    rest = rest[rest.index(line) + len(line):] if line in rest else rest
-                lines = kept + [pdf.fit(rest.lstrip(), room)]
-            pdf.multi_cell(0, 5.6, "\n".join(lines), new_x="LMARGIN", new_y="NEXT", align="L")
+            pdf.multi_cell(0, 5.6, self.capped(r.subject, 5.6, SUBJECT_LINES), new_x="LMARGIN", new_y="NEXT", align="L")
             pdf.ln(0.5)
         self.font("Sans", "", 9.5, MUTED)
         pdf.multi_cell(0, 5, r.meta, new_x="LMARGIN", new_y="NEXT", align="L")
-        pdf.ln(6)
+        pdf.ln(self.gap(6, 2))
 
         self.font("Display", "", 13)
         pdf.cell(0, 7, w.answers, new_x="LMARGIN", new_y="NEXT")
@@ -421,14 +416,33 @@ class _Draw:
             self.icon("arrow", lx + lw + 1.5, y + 10.4 + dy, 4.2, PRIMARY)
             if link:
                 pdf.link(pdf.l_margin, y, pdf.epw, h, link)
-            pdf.set_y(y + h + (2.2 if compact else 3))
+            pdf.set_y(y + h + self.gap(2.2 if compact else 3, 1))
 
-        pdf.ln(3)
+        pdf.ln(self.gap(3, 1))
         self.heading("defaults", w.defaults, 11.5)
         self.defaults_block()
-        pdf.ln(4)
+        pdf.ln(self.gap(4, 1.5))
         self.font("Sans", "", 9, SUBTLE)
         pdf.multi_cell(0, 4.6, w.standalone, new_x="LMARGIN", new_y="NEXT", align="L")
+
+    def capped(self, text: str, height: float, most: int) -> str:
+        """The text as the current font wraps it to the full width, at most `most` lines, the last cut with an
+        ellipsis when more would follow. The cut takes the text itself after the kept lines, so a word the wrap broke
+        stays as typed."""
+        pdf = self.pdf
+        lines = pdf.multi_cell(0, height, text, dry_run=True, output="LINES")
+        if len(lines) <= most:
+            return text
+        kept, rest = lines[:most - 1], text
+        for line in kept:
+            rest = rest[rest.index(line) + len(line):] if line in rest else rest
+        return "\n".join(kept + [pdf.fit(rest.lstrip(), pdf.epw - 2 * pdf.c_margin - 1)])
+
+    def gap(self, normal: float, least: float) -> float:
+        """A gap on the cover, less whatever is left to squeeze, down to `least`."""
+        take = min(self.squeeze, normal - least)
+        self.squeeze -= take
+        return normal - take
 
     def defaults_block(self):
         pdf, r, w = self.pdf, self.r, self.r.words
@@ -905,14 +919,20 @@ def _short(v: float) -> str:
 
 
 def render(report: Report) -> bytes:
-    """Draw the report twice: the first pass learns the page of each section, so the cover can name it."""
-    first = _Draw(report)
+    """Draw the report twice: the first pass learns the page of each section, so the cover can name it. Before both, a
+    trial cover with no page break measures how far past the page it runs, and the cover's gaps give that much up."""
+    trial = _Draw(report)
+    trial.pdf.set_auto_page_break(False, margin=trial.pdf.b_margin)
+    trial.cover()
+    over = trial.pdf.get_y() - (trial.pdf.h - trial.pdf.b_margin)
+    squeeze = over + 0.5 if over > 0 else 0
+    first = _Draw(report, squeeze=squeeze)
     first.cover()
     for n, s in enumerate(report.sections, start=1):
         first.section(n, s)
     first.math_pages()
     first.appendix()
-    final = _Draw(report, first.pages)
+    final = _Draw(report, first.pages, squeeze=squeeze)
     final.cover()
     for n, s in enumerate(report.sections, start=1):
         final.section(n, s)

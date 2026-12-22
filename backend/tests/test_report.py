@@ -4,6 +4,7 @@ import io
 import re
 import shutil
 import subprocess
+from datetime import date, timedelta
 
 import pytest
 from openpyxl import load_workbook
@@ -482,3 +483,31 @@ def test_a_line_break_inside_the_product_stops_the_run_and_names_it(app, field):
     # A line break at either end is only space around the text, and is trimmed
     ok = c.post("/api/preview", json={"inputs": {**SAMPLE, field: "Example polo\n"}})
     assert ok.status_code == 200 and ok.json()["inputs"][field] == "Example polo"
+
+
+@pytest.mark.parametrize("name", ["W" * 120, ("Example polo order for the spring season, left chest logo, lot 17, "
+                                             "second run after the color change on the sleeve")[:120]],
+                         ids=["widest letters", "words"])
+def test_a_long_result_name_wraps_on_the_cover_and_the_cover_keeps_one_page(app, name):
+    c = local(app)
+    # The fullest cover: six answers, every input that can take a default left empty, a due date, and the product at
+    # both its limits
+    fullest = {"stitches": "7340", "colors": "1", "quantity": "2100", "due_date": (date.today() + timedelta(days=60)).isoformat(),
+               "product": "W" * 120, "description": "W" * 240}
+    short = c.post("/api/calculate", json={"name": "Order", "inputs": fullest}).json()
+    long = c.post("/api/calculate", json={"name": name, "inputs": fullest}).json()
+    for lang, meta in (("en", "Run on"), ("es", "Calculado")):
+        short_pdf, long_pdf = (c.get(f"/api/results/{v['id']}/export/pdf?lang={lang}&units=us").content
+                               for v in (short, long))
+        assert _pages(long_pdf) == _pages(short_pdf)
+        lines = pdf_text(long_pdf).splitlines()
+        top = lines.index("Embroidery calculator" if lang == "en" else "Calculadora de bordado") + 1
+        title = lines[top:next(i for i in range(top, len(lines)) if lines[i].startswith("Produc"))]
+        # Too long for one line, it wraps to two rather than running off the page; the second ends in an ellipsis
+        # only when the name needs more
+        assert len(title) == 2
+        if name.startswith("W"):
+            assert title[-1].endswith("…")
+        else:
+            assert " ".join(title) == name
+        assert any(line.startswith(meta) for line in lines[top:top + 6])
