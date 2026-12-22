@@ -59,7 +59,7 @@ INPUT_MAX = 100_000_000
 MAX_HEADS = 24
 # Heads one operator tends, as the setting's own ceiling in the seed file.
 MAX_HEADS_PER_OPERATOR = 100
-# What the numbers are for, as the order names it (owner, Dec 22): a guard against absurd input, not a spec value.
+# What the numbers are for, as the order names it (owner, Dec 22): the limits SPEC › Inputs and defaults proposes.
 MAX_PRODUCT = 120
 MAX_DESCRIPTION = 240
 # How far ahead a due date can be, in days (ten years): past it a date is more likely a typing slip than a plan.
@@ -234,7 +234,8 @@ def _about(inputs: dict, name: str, limit: int) -> str:
     value = inputs.get(name)
     if value is None:
         return ""
-    if not isinstance(value, str):
+    # One line of text: a line break or another control character would break the PDF footer and the sheet headings.
+    if not isinstance(value, str) or any(ord(ch) < 32 or ord(ch) == 127 for ch in value.strip()):
         raise InputError("bad_request", name)
     value = value.strip()
     if len(value) > limit:

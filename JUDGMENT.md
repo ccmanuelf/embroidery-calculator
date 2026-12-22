@@ -117,3 +117,16 @@ What reviews changed. One entry per change a review made, in the same commit as 
   - Caught by: the separate review.
   - Decision: settled by the agent: PNG copies of the mark at 32 and 180 px, declared before the SVG, and AC19 with
     the browser tests that check every file the page names is served.
+- **2026-12-22 — The sample's product follows a language switch** (pull request #19)
+  - Produced: the sample's made-up product and description, copied into the job once, in the page's language at load.
+  - Wrong: after a switch from English to Spanish, a Spanish answer and its exports still named the English sample
+    product.
+  - Caught by: the reviewer agent.
+  - Decision: settled by the agent: while the sample is untouched and not saved, its product follows the page's
+    language, also on coming back from another tab; a browser test switches both ways.
+- **2026-12-22 — A line break inside the product stops the run** (pull request #19)
+  - Produced: the product and description were trimmed and length-checked only.
+  - Wrong: a line break sent straight to the API reached the PDF footer and the sheet headings, which take one line.
+  - Caught by: the reviewer agent.
+  - Decision: settled by the agent: a line break or other control character inside either field stops the run with
+    its name, with a test; one at either end is trimmed.

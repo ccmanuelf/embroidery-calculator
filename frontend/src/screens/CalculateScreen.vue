@@ -58,8 +58,14 @@ if (!returning)
 const canRun = computed(() => atLeast('creator'))
 const canOverride = computed(() => atLeast('poweruser'))
 
-// The sample's made-up product, in the page's language.
+// The sample's made-up product, in the page's language. While the sample is untouched and not saved, it follows a
+// language switch, so a Spanish answer and its exports never name the English sample product.
 const sampleAbout = () => ({ product: t('sample.product'), description: t('sample.description') })
+function sampleInLanguage() {
+  if (sample.value && savedId.value === null)
+    Object.assign(job, sampleAbout())
+}
+watch(locale, sampleInLanguage)
 
 // ----------------------------------------------------------------- opening
 // A returning person gets their last inputs; anyone else meets the sample order.
@@ -69,6 +75,7 @@ onMounted(async () => {
   if (returning) {
     // Back from another tab: the language or the units may have changed meanwhile, so the answer is asked again;
     // a saved result stays saved.
+    sampleInLanguage()
     if (hasRequired(job))
       refresh()
     return

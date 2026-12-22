@@ -471,3 +471,14 @@ def test_a_product_and_description_at_their_limits_keep_the_cover_on_page_one(ap
     # The spreadsheets keep the whole text
     book = load_workbook(io.BytesIO(c.get(f"/api/results/{named['id']}/export/xlsx?lang=en&units=us").content))
     assert book.worksheets[0].cell(4, 1).value == f'Product: {"W" * 120} · {"W" * 240}'
+
+
+@pytest.mark.parametrize("field", ["product", "description"])
+def test_a_line_break_inside_the_product_stops_the_run_and_names_it(app, field):
+    c = local(app)
+    bad = c.post("/api/preview", json={"inputs": {**SAMPLE, field: "Example polo\nstyle 1001"}})
+    assert bad.status_code == 422
+    assert bad.json()["detail"] == {"error": "bad_request", "field": field, "params": {}}
+    # A line break at either end is only space around the text, and is trimmed
+    ok = c.post("/api/preview", json={"inputs": {**SAMPLE, field: "Example polo\n"}})
+    assert ok.status_code == 200 and ok.json()["inputs"][field] == "Example polo"

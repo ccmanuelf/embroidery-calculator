@@ -49,6 +49,12 @@ test('a first visit opens the sample order from a published study, with its answ
   // The sample names its own made-up product, so the answer says what the numbers are for
   await expect(page.locator('#job-product')).toHaveValue('Knit polo, sample style')
   await expect(page.getByTestId('answer-product')).toHaveText('For: Knit polo, sample style · Made-up product for the sample: a one-color logo on knit fabric')
+  // The untouched sample's product follows a language switch, both ways
+  await page.getByRole('button', { name: 'Spanish' }).click()
+  await expect(page.getByTestId('answer-product')).toHaveText('Para: Playera polo, estilo de muestra · Producto inventado para la muestra: un logo de un color sobre tela de punto')
+  await expect(page.getByTestId('sample-note')).toContainText('Basada en un estudio publicado')
+  await page.getByRole('button', { name: 'Inglés' }).click()
+  await expect(page.getByTestId('answer-product')).toContainText('For: Knit polo, sample style')
   // Any change makes the order the person's own, and the note says the system adapts to them
   await page.getByLabel('Order quantity (pieces)').fill('2000')
   await expect(page.getByTestId('sample-note')).toContainText('configurable to be adapted')

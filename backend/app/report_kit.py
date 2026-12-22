@@ -370,7 +370,12 @@ class _Draw:
             lines = pdf.multi_cell(0, 5.6, r.subject, dry_run=True, output="LINES")
             if len(lines) > SUBJECT_LINES:
                 room = pdf.epw - 2 * pdf.c_margin - 1
-                lines = lines[:SUBJECT_LINES - 1] + [pdf.fit(" ".join(lines[SUBJECT_LINES - 1:]), room)]
+                kept = lines[:SUBJECT_LINES - 1]
+                # The rest is the text itself after the kept lines, so a word the wrap broke stays whole as typed.
+                rest = r.subject
+                for line in kept:
+                    rest = rest[rest.index(line) + len(line):] if line in rest else rest
+                lines = kept + [pdf.fit(rest.lstrip(), room)]
             pdf.multi_cell(0, 5.6, "\n".join(lines), new_x="LMARGIN", new_y="NEXT", align="L")
             pdf.ln(0.5)
         self.font("Sans", "", 9.5, MUTED)

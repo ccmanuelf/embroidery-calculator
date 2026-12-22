@@ -38,7 +38,8 @@ export function blankInputs(): Inputs {
 
 /**
  * The sample's inputs, with the sample machine picked by its heads from the machines this install has, and its own
- * made-up product, in the page's language, so the answer and the reports say what the numbers are for.
+ * made-up product in the words the page gives (its language), so the answer and the reports say what the numbers are
+ * for.
  */
 export function sampleInputs(lists: Lists, about: { product: string, description: string } = { product: '', description: '' }): Inputs {
   const machine = lists.machines.find(row => Number(row.heads) === SAMPLE.heads)
