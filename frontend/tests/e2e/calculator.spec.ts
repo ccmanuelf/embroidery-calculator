@@ -61,6 +61,9 @@ test('a job answers while it is typed, names its defaults, and its saved result 
   await expect(page.getByTestId('tile-cones')).toContainText('22')
   await expect(page.getByTestId('tile-backing')).toContainText('1,575')
   await expect(page.getByTestId('defaults-used')).toContainText('Hoop 1')
+  // Each default is named as the form names it, never by its key
+  await expect(page.getByTestId('defaults-used')).toContainText('Topping')
+  await expect(page.getByTestId('defaults-used')).not.toContainText('topping')
   await openFold(page, 'heads')
   const heads = page.getByTestId('result-heads')
   // Left empty, the heads table stops at Machine 2's own 6 heads, and its last row is this machine's pieces per week
@@ -405,4 +408,54 @@ test('a picture and its width estimate the stitches, each field says so, and a r
   await page.getByRole('button', { name: 'Spanish' }).click()
   await expect(page.getByTestId('picture-problem')).toContainText('No es una imagen JPEG o PNG')
   await expect(page.getByTestId('mark-stitches')).toHaveText('escrito sobre el 7,055 del estimado')
+})
+
+// How much of a field's width its text needs and has: the text as the field's own font draws it, against the room
+// inside its padding (and beside a dropdown's arrow).
+async function textRoom(field: Locator, text: string) {
+  return field.evaluate((el: HTMLElement, s: string) => {
+    const css = getComputedStyle(el)
+    const ctx = document.createElement('canvas').getContext('2d')!
+    ctx.font = `${css.fontStyle} ${css.fontWeight} ${css.fontSize} ${css.fontFamily}`
+    const arrow = el.tagName === 'SELECT' ? 24 : 0
+    return { need: ctx.measureText(s).width, room: el.clientWidth - Number.parseFloat(css.paddingLeft) - Number.parseFloat(css.paddingRight) - arrow }
+  }, text)
+}
+
+test.describe('at phone width in Spanish', () => {
+  test.use({ viewport: { width: 390, height: 900 } })
+
+  test('the sample order reads whole: the machine, the defaults, the hint and the shift column', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('language', 'es'))
+    await firstVisit(page)
+    await expect(page.getByTestId('defaults-used')).toContainText('Cubridor')
+    await expect(page.getByTestId('defaults-used')).not.toContainText('topping')
+
+    // The picked machine's name shows whole in its dropdown
+    const machine = page.locator('#job-machine')
+    const picked = await machine.evaluate((el: HTMLSelectElement) => el.options[el.selectedIndex]!.text)
+    expect(picked).toContain('Machine 4')
+    const fit = await textRoom(machine, picked)
+    expect(fit.need).toBeLessThanOrEqual(fit.room)
+
+    // The heads-per-operator hint shows whole in its field
+    const heads = page.locator('#job-heads_per_operator')
+    const hint = (await heads.getAttribute('placeholder'))!
+    expect(hint).toContain('4')
+    const hintFit = await textRoom(heads, hint)
+    expect(hintFit.need).toBeLessThanOrEqual(hintFit.room)
+
+    // The shift's hours stay on one line in the rate table's header
+    const shift = page.getByTestId('answer-rate').locator('thead th').nth(2)
+    await expect(shift).toContainText('Por turno')
+    const lines = await shift.evaluate((th) => {
+      const node = [...th.childNodes].find(n => n.nodeType === Node.TEXT_NODE && n.textContent!.includes('('))!
+      const text = node.textContent!
+      const range = document.createRange()
+      range.setStart(node, text.indexOf('('))
+      range.setEnd(node, text.indexOf(')') + 1)
+      return new Set([...range.getClientRects()].filter(r => r.width > 0).map(r => Math.round(r.top))).size
+    })
+    expect(lines).toBe(1)
+  })
 })
