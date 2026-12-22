@@ -48,7 +48,7 @@ describe('the answer, in the floor\'s order', () => {
     const rows = [...host.querySelectorAll('[data-testid="answer-rate"] tbody tr')].map(r => [...r.children].map(c => c.textContent!.trim()).join(' '))
     expect(rows).toEqual(['Per head 6.0 48.0', 'Per operator, 4 heads 24.0 192.0', 'Whole job, 1 head 6.0 48.0'])
     const headers = [...host.querySelectorAll('[data-testid="answer-rate"] thead th')].map(c => c.textContent!.trim())
-    expect(headers.slice(1)).toEqual(['An hour', 'A shift (8 h)'])
+    expect(headers.slice(1)).toEqual(['An hour', 'A shift (8\u00a0h)'])
     // then the time, then the people, in that order on the card
     const order = ['answer-rate', 'answer-time', 'answer-people'].map(id => host.innerHTML.indexOf(`data-testid="${id}"`))
     expect(order).toEqual([...order].sort((x, y) => x - y))
