@@ -75,7 +75,7 @@ hour and 48 a shift per head, 24 and 192 per operator; the head waits 4.77 min a
 
 The app carries its own mark (【M】 Dec 22, "Everywhere"), one of a family of four, one per calculator, each in its own
 color: an embroidery hoop seen at an angle with two cross-stitches and a needle, on a violet tile
-(`frontend/public/logo.svg`). It shows beside the app's name in the app bar, above the sign-in fields and as the
+(`frontend/public/logo.svg`, AC19). It shows beside the app's name in the app bar, above the sign-in fields and as the
 browser tab's icon. The app's name always shows beside or near it, so screen readers skip the mark.
 
 ### S9 — A due date (【M】 Dec 20, "One and two")
@@ -386,6 +386,7 @@ For the size typed, with every step rounded as the math view shows it:
 | AC16 | A DST file fills stitches, colors and trims, marked "from file" on the form, the result, the PDF, the XLSX, the CSV and the hand-off file; a number typed over one is marked "typed over the file's N" in the same places; a bad, cut-short, empty or oversized file stops with its reason and changes no field; the read writes no file or database row; the file's size reads the same on the screen and in the exports (one rounding rule, tested on both sides) | `backend/tests/test_designfile.py`, `frontend/tests/unit/design-file.test.ts`, e2e `calculator.spec.ts` |
 | AC17 | A JPEG or PNG picture and one side of the size give a stitch range whose middle fills the stitch count and whose regions fill the colors, marked "from the picture" on the form, the result, the PDF, the XLSX, the CSV and the hand-off file, and "typed over the estimate's N" when typed over; a region's type can be changed; a margin around the logo is not part of its size, a sliver of blended color is not a color, and no 1% change of size moves the count by 10% or more at the default blend; every step of the estimate is in the math view and lands on the shown number; a file that is not such a picture, is cut short, too large or blank stops with its reason; the read writes no file or database row | `backend/tests/test_picture.py`, `frontend/tests/unit/picture.test.ts`, e2e `calculator.spec.ts` |
 | AC18 | The math, the heads compared, the results table and the settings used start folded on the job screen and on a saved result; each opens and closes with its own button, by mouse or keyboard, which says what it does, reports its state (`aria-expanded`) and names its section; the defaults taken and every warning stay in view, and Settings used opens by itself when a setting was changed for this run only and its heading counts the settings estimated until verified, in view while folded; See the math opens the math; no number and no export changes | `frontend/tests/unit/folds.test.ts`, e2e `calculator.spec.ts` |
+| AC19 | 【M】 (Dec 22) The app shows its own mark, an embroidery hoop seen at an angle with two cross-stitches and a needle on a violet tile (`frontend/public/logo.svg`, with PNG copies for browsers and home screens that take no SVG icon): beside the app's name in the app bar, above the sign-in fields and as the browser tab's icon, served by the backend; no number and no export changes | e2e `shell.spec.ts` |
 | AC11 | Solo mode binds to 127.0.0.1 only, and answers only this computer | README, `frontend/scripts/backend.js`, `backend/app/auth.py`, `test_solo_mode_answers_only_this_computer` |
 
 ## Known-answer checks
@@ -509,4 +510,5 @@ default and the due-date heads spanning machines are 【C】, proposals. 【M】
 (S10, AC16); the reading rules and leaving the stitches per color rows unfilled are 【C】, proposals. 【M】 Dec 20 and
 21, the stitch range estimated from a picture (S11, AC17); its reading rules, the widest running line and the 50%
 blend are 【C】, proposals. 【M】 Dec 21, after the first check on the owner's logos: trim the margin, no doubling from a
-small size change, no colors from blended edges (S11).
+small size change, no colors from blended edges (S11). 【M】 Dec 22, the app's own mark, shown "Everywhere", its drawing and
+color approved by the owner (S8, AC19).
