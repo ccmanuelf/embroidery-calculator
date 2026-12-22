@@ -80,7 +80,7 @@ export function hasRequired(inputs: Inputs) {
  * either language) reads in this one; a name someone typed stays as typed. The backend's exports read it the same way.
  */
 export function shownName(name: string, defaultName: (n: string) => string): string {
-  const match = /^(?:Order|Orden) (\d+)$/.exec(name)
+  const match = /^(?:Order|Orden) ([0-9]+)$/.exec(name)
   return match ? defaultName(match[1]!) : name
 }
 

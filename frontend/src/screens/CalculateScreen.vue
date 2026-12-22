@@ -30,7 +30,7 @@ import ResultDetails from '@/components/embroidery/ResultDetails.vue'
 import { api, ApiError } from '@/api'
 import { useGuide } from '@/composables/useGuide'
 import { useUndoNote } from '@/composables/useUndoNote'
-import { blankInputs, DESIGN_FILE_MAX_BYTES, designSize, estimateMoves, hasRequired, numberFormat, otherSideMm, payload, PICTURE_MAX_BYTES, requiredFields, sampleInputs, sharePercent, shownArea, shownLength, typedSizeMm } from '@/lib/embroidery'
+import { blankInputs, DESIGN_FILE_MAX_BYTES, designSize, estimateMoves, hasRequired, numberFormat, otherSideMm, payload, PICTURE_MAX_BYTES, requiredFields, sampleInputs, sharePercent, shownArea, shownLength, shownName, typedSizeMm } from '@/lib/embroidery'
 import { kept, resetKept } from '@/lib/calcState'
 import type { KeptRow } from '@/lib/calcState'
 import { isRowPaste, readRows } from '@/lib/paste'
@@ -45,7 +45,7 @@ const undoNote = useUndoNote()
 const lists = computed(() => store.settings!.lists)
 
 // The job and its answer live in calcState, so they are still here after the person opens another tab and comes back.
-const { job, colorRows, designFile, picture, pictureEstimate, name, oneRun, sample, view, problem, savedId } = kept
+const { job, colorRows, designFile, picture, pictureEstimate, name, oneRun, sample, view, problem, savedId, savedName } = kept
 type Row = KeptRow
 const oneRunPick = ref('')
 const pasteProblems = ref<Record<string, PasteProblem>>({})
@@ -164,6 +164,7 @@ async function save() {
     asked++
     view.value = result
     savedId.value = result.id
+    savedName.value = result.name
     toast.success(t('job.saved', { name: result.name }))
   }
   catch (error) {
@@ -183,7 +184,9 @@ const hint = computed(() => {
     return t(`guideHint.${nextField.value}`)
   if (problem.value)
     return t('guideHint.fix')
-  return savedId.value !== null ? t('guideHint.saved', { name: view.value?.name ?? '' }) : t('guideHint.done')
+  return savedId.value !== null
+    ? t('guideHint.saved', { name: shownName(savedName.value, n => t('results.defaultName', { n })) })
+    : t('guideHint.done')
 })
 const isNext = (key: string) => guide.isOn.value && !sample.value && nextField.value === key
 const describedBy = (key: string) => (isNext(key) ? 'job-guide' : undefined)

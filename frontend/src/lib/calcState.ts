@@ -23,6 +23,9 @@ export const kept = {
   view: ref<ResultView | null>(null),
   problem: ref(''),
   savedId: ref<number | null>(null),
+  // The saved result's name as the backend stored it, so the hint can name it in any language after the answer is
+  // asked again (a preview carries no saved name). Read only while savedId is set.
+  savedName: ref(''),
 }
 
 /** Start the Calculate tab over for a new owner (a different signed-in person, or the mode changed). */
@@ -41,4 +44,5 @@ export function resetKept(owner: string) {
   kept.view.value = null
   kept.problem.value = ''
   kept.savedId.value = null
+  kept.savedName.value = ''
 }

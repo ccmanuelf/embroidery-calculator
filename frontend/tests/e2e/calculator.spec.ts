@@ -541,3 +541,23 @@ for (const width of [390, 1280]) {
     })
   }
 }
+
+test('a result saved unnamed reads Order or Orden in the page\'s language, on the hint, the list and the result', async ({ page }) => {
+  await workedJob(page)
+  await expect(page.getByTestId('answer-value')).toHaveText('4.4')
+  await page.getByTestId('save').click()
+  await expect(page.getByTestId('exports')).toBeVisible()
+  const hint = page.getByTestId('guide-hint')
+  await expect(hint).toContainText(/Saved as Order \d+\./)
+  const n = /Saved as Order (\d+)\./.exec((await hint.textContent())!)![1]!
+  // The answer is asked again in Spanish, and the hint still names the saved result, in Spanish
+  await page.getByRole('button', { name: 'Spanish' }).click()
+  await expect(hint).toContainText(`Guardado como Orden ${n}.`)
+  await page.getByRole('tab', { name: 'Resultados guardados' }).click()
+  const row = page.getByRole('tabpanel').locator('.ag-row', { hasText: `Orden ${n}` })
+  await expect(row).toHaveCount(1)
+  await row.click()
+  await expect(page.getByTestId('result-name')).toHaveText(`Orden ${n}`)
+  await page.getByRole('button', { name: 'Inglés' }).click()
+  await expect(page.getByTestId('result-name')).toHaveText(`Order ${n}`)
+})

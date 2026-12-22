@@ -349,7 +349,7 @@ def picture_region_rows(view: dict, lang: str) -> list[list[str]]:
 
 
 # The name a result takes when it is saved unnamed (api.py), in either language: it reads in the report's language.
-DEFAULT_NAME = re.compile(r"(?:Order|Orden) (\d+)")
+DEFAULT_NAME = re.compile(r"(?:Order|Orden) ([0-9]+)")
 
 
 def shown_name(name: str, lang: str) -> str:
