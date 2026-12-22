@@ -113,6 +113,12 @@ export function settingLabel(key: string): string {
   return `${fieldName(key)} (${units[unit] ?? unit})`
 }
 
+/** A choice setting's value as Settings and lists names it, in the reader's language, such as 'lb' as "pounds". */
+export function choiceLabel(value: string): string {
+  const lang = i18n.global.locale.value as 'en' | 'es'
+  return store.settings?.labels[lang].choices[value] ?? value
+}
+
 /** A refusal in the reader's language, with the field named the way the page names it. */
 export function errorText(error: unknown): string {
   const { t, te } = i18n.global
