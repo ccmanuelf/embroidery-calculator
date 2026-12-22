@@ -706,6 +706,8 @@ const tomorrow = computed(() => {
 const settingOptions = computed(() => Object.keys(store.settings!.settings)
   .filter(key => !(key in oneRun))
   .map(key => ({ value: key, label: fieldName(key) })))
+// The setting the dropdown shows, so the line under it never names one the dropdown does not show.
+const pickedSettingName = computed(() => settingOptions.value.find(o => o.value === oneRunPick.value)?.label ?? '')
 function addOverride() {
   const key = oneRunPick.value || settingOptions.value[0]?.value
   if (!key)
@@ -1055,12 +1057,14 @@ const oneRunNames = computed(() => Object.keys(view.value?.one_run_changes ?? {}
                 <IconX class="ic" aria-hidden="true" />
               </button>
             </div>
-            <div class="orow">
+            <div class="orow pick">
               <div class="f">
                 <label for="one-pick">{{ t('job.oneRunPick') }}</label>
                 <select id="one-pick" v-model="oneRunPick">
                   <option v-for="o in settingOptions" :key="o.value" :value="o.value">{{ o.label }}</option>
                 </select>
+                <!-- On a narrow screen a setting's name can be longer than its dropdown: the line under it says it whole. -->
+                <span class="aside picked" aria-hidden="true" data-testid="one-pick-name">{{ pickedSettingName }}</span>
               </div>
               <button type="button" class="obtn" @click="addOverride">{{ t('job.oneRunAdd') }}</button>
             </div>
@@ -1137,6 +1141,7 @@ const oneRunNames = computed(() => Object.keys(view.value?.one_run_changes ?? {}
 .group legend { padding: 0 6px; font-size: 15px; }
 .crow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto; gap: 10px; align-items: end; margin-bottom: 8px; }
 .orow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: end; margin-bottom: 8px; }
+.picked { display: none; }
 .save { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); }
 .problem { margin: 12px 0 0; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--warning-line); background: var(--warning-soft); color: var(--foreground); font-size: 15px; }
 .chip { display: inline-flex; border-radius: 12px; padding: 6px 12px; font-size: 14px; font-weight: 600; margin-top: 12px; border: 1px solid var(--border-strong); color: var(--muted-foreground); background: var(--card); }
@@ -1146,5 +1151,9 @@ const oneRunNames = computed(() => Object.keys(view.value?.one_run_changes ?? {}
   .crow { grid-template-columns: minmax(0, 1fr) auto; }
   .crow > .f:nth-child(2) { grid-column: 1; }
   .gbar { gap: 8px; padding-block: 8px 0; }
+  /* The setting picker takes the whole row, its Add button under it, and the picked name shows whole below it */
+  .orow.pick { grid-template-columns: minmax(0, 1fr); }
+  .orow.pick .obtn { justify-self: start; }
+  .picked { display: block; overflow-wrap: anywhere; }
 }
 </style>

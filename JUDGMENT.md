@@ -87,3 +87,13 @@ What reviews changed. One entry per change a review made, in the same commit as 
   - Caught by: the owner's check on a Mac, with screenshots in both languages and at phone width.
   - Decision: "Fix all four" (the owner). The dropdown now shows the machine's name and heads, with the speed on the
     line under it; the hint reads "Default: 4" like the rest of its row.
+- **2026-12-22 — The setting picker reads whole on a phone, and the scan reads a comma as a field boundary** (pull
+  request 15)
+  - Produced: on a phone in Spanish, the one-run setting picker beside its Add button was too narrow for its longest
+    names; and the pre-push scan skipped a listed figure right after a digit and a comma, as in a CSV row ("3,8712").
+  - Wrong: a setting's name was cut off, and a private figure in a CSV row would have left the machine with a clean
+    scan.
+  - Caught by: the owner's check on a Mac, and the separate review of pull request 13.
+  - Decision: "Fix both" (the owner). On a narrow screen the picker takes the whole row, Add goes under it, and a line
+    under it names the picked setting whole. The scan now reads a comma as the end of a field, at the cost of
+    possible false alarms after a thousands comma or a decimal comma.

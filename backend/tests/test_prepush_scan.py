@@ -50,6 +50,9 @@ def hits(tmp_path: Path, entry: str, line: str) -> bool:
         "(8712)",
         "[8712]",
         "x;8712",
+        "3,8712",
+        "3,8712,5",
+        "1,8712",
         "x:8712",
         "x/8712",
         "x-8712",
@@ -80,7 +83,6 @@ def test_a_listed_word_is_found_after_punctuation_and_at_line_start_and_end(tmp_
     [
         "18712",
         "87129",
-        "1,8712",
         "7.8712",
     ],
 )
@@ -88,12 +90,18 @@ def test_a_listed_figure_is_not_found_inside_a_longer_number(tmp_path: Path, lin
     assert not hits(tmp_path, "8712", line)
 
 
+def test_a_comma_ends_a_field_so_a_three_digit_figure_matches_after_a_thousands_comma(tmp_path: Path) -> None:
+    # The cost of reading a comma as a field boundary: a possible false alarm, never a figure the old pattern caught.
+    assert hits(tmp_path, "712", "21,712")
+    assert not hits(tmp_path, "712", "21712")
+
+
 def test_a_decimal_entry_is_not_found_inside_a_longer_decimal(tmp_path: Path) -> None:
     assert not hits(tmp_path, "12.5", "112.55")
     assert hits(tmp_path, "12.5", "rate,12.5 per piece")
 
 
-def test_the_whole_scan_stops_a_pull_request_text_with_a_figure_after_a_comma(tmp_path: Path) -> None:
+def test_the_whole_scan_stops_a_pull_request_text_with_a_figure_in_a_csv_row(tmp_path: Path) -> None:
     # Built at run time, so the figure is in no file this repository tracks.
     figure = "9" + str(uuid.uuid4().int)[:11]
     words = word_list(tmp_path, figure)
@@ -105,7 +113,7 @@ def test_the_whole_scan_stops_a_pull_request_text_with_a_figure_after_a_comma(tm
     clean = subprocess.run(run, env=env, capture_output=True, text=True)
     assert clean.returncode == 0, clean.stdout
 
-    text.write_text(f"The order ran at x,{figure} stitches.\n")
+    text.write_text(f"order,3,{figure},pieces\n")
     caught = subprocess.run(run, env=env, capture_output=True, text=True)
     assert caught.returncode == 1, caught.stdout
     assert "pull-request text:1: matches list line 1" in caught.stdout
