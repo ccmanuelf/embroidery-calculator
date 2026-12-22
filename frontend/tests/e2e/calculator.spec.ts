@@ -466,6 +466,8 @@ test.describe('at phone width in Spanish', () => {
     await firstVisit(page)
     const group = page.getByTestId('one-run')
     const picker = page.locator('#one-pick')
+    // Nothing picked yet: the line names nothing, as the dropdown shows nothing
+    await expect(page.getByTestId('one-pick-name')).toHaveText('')
     await picker.selectOption('bobbin_bom_unit')
     // The dropdown spans the row, with Agregar under it
     const box = (await picker.boundingBox())!

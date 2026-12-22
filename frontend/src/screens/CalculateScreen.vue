@@ -706,7 +706,8 @@ const tomorrow = computed(() => {
 const settingOptions = computed(() => Object.keys(store.settings!.settings)
   .filter(key => !(key in oneRun))
   .map(key => ({ value: key, label: fieldName(key) })))
-const pickedSettingName = computed(() => (settingOptions.value.find(o => o.value === oneRunPick.value) ?? settingOptions.value[0])?.label ?? '')
+// The setting the dropdown shows, so the line under it never names one the dropdown does not show.
+const pickedSettingName = computed(() => settingOptions.value.find(o => o.value === oneRunPick.value)?.label ?? '')
 function addOverride() {
   const key = oneRunPick.value || settingOptions.value[0]?.value
   if (!key)

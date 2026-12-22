@@ -95,5 +95,5 @@ What reviews changed. One entry per change a review made, in the same commit as 
     scan.
   - Caught by: the owner's check on a Mac, and the separate review of pull request 13.
   - Decision: "Fix both" (the owner). On a narrow screen the picker takes the whole row, Add goes under it, and a line
-    under it names the picked setting whole. The scan now reads a comma as the end of a field, at the cost of a
-    possible false alarm on a three-digit figure after a thousands comma.
+    under it names the picked setting whole. The scan now reads a comma as the end of a field, at the cost of
+    possible false alarms after a thousands comma or a decimal comma.

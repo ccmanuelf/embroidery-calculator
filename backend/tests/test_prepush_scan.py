@@ -91,7 +91,7 @@ def test_a_listed_figure_is_not_found_inside_a_longer_number(tmp_path: Path, lin
 
 
 def test_a_comma_ends_a_field_so_a_three_digit_figure_matches_after_a_thousands_comma(tmp_path: Path) -> None:
-    # The cost of reading a comma as a field boundary: a possible false alarm, never a missed figure.
+    # The cost of reading a comma as a field boundary: a possible false alarm, never a figure the old pattern caught.
     assert hits(tmp_path, "712", "21,712")
     assert not hits(tmp_path, "712", "21712")
 
