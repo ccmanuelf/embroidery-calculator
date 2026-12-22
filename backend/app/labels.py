@@ -330,11 +330,11 @@ REPORT = {
         "no_defaults": "Todos los datos se escribieron.", "field": "Campo",
         "math": "El cálculo detrás de cada número",
         "math_lead": "Cada resultado es una fórmula con nombre y cada grupo entre paréntesis, y luego la misma fórmula "
-                     "con los números de este cálculo. Resuelve primero los paréntesis de adentro; \"redondeo hacia "
+                     "con los números de este cálculo. Resuelva primero los paréntesis de adentro; \"redondeo hacia "
                      "arriba de\" significa el siguiente número entero. Cada fórmula usa los números de la línea "
                      "anterior tal como se muestran.",
         "math_xlsx_lead": "Cada valor de la columna D es una fórmula viva sobre las celdas con nombre de arriba, "
-                          "redondeada como la muestra la página. Cambia un dato en la columna D y lo demás se recalcula.",
+                          "redondeada como la muestra la página. Cambie un dato en la columna D y lo demás se recalcula.",
         "inputs_settings": "Datos, ajustes y valores de las listas", "step": "Paso", "name": "Nombre",
         "code": "Nombre de código", "formula": "Fórmula", "numbers": "Con los números de este cálculo",
         "from": "Origen", "src_typed": "escrito", "src_default": "predeterminado (vacío)", "src_list": "de las listas",

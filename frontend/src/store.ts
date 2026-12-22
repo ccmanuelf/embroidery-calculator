@@ -64,6 +64,7 @@ const JOB_FIELDS: Record<string, string> = {
   quantity: 'job.quantity',
   hoop_id: 'job.hoop',
   layers: 'job.layers',
+  topping: 'job.topping',
   thread_item_id: 'job.threadItem',
   machine_id: 'job.machine',
   bobbin_id: 'job.bobbin',

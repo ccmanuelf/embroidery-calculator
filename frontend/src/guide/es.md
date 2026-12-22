@@ -4,9 +4,9 @@ Esta guía es para el PowerUser y el Admin, quienes preparan la calculadora para
 
 Los métodos siguen la práctica publicada del bordado y se revisaron contra estudios publicados. Cada valor predeterminado es un punto de partida: cámbielo para que coincida con sus máquinas, sus hilos y su taller.
 
-## Empiece con la orden de ejemplo
+## Empiece con la orden de muestra
 
-La primera visita abre una orden de ejemplo, basada en un estudio textil publicado sobre bordado en una máquina de 21 cabezas, con la guía paso a paso encendida. La nota al inicio de la respuesta dice de dónde viene el ejemplo. Cambie cualquier valor, o presione Empezar mi propia orden, y la orden es suya: una nota al pie de la respuesta dice entonces que el sistema se adapta a sus requisitos y a las condiciones de su taller, debajo de los números que quizá aún no coinciden con su taller. Cargar la orden de ejemplo la trae de vuelta, y Deshacer sigue a cada borrado durante cinco segundos.
+La primera visita abre una orden de muestra, basada en un estudio textil publicado sobre bordado en una máquina de 21 cabezas, con la guía paso a paso encendida. La nota al inicio de la respuesta dice de dónde viene la orden de muestra. Cambie cualquier valor, o presione Empezar mi propia orden, y la orden es suya: una nota al pie de la respuesta dice entonces que el sistema se adapta a sus requisitos y a las condiciones de su taller, debajo de los números que quizá aún no coinciden con su taller. Cargar la orden de muestra la trae de vuelta, y Deshacer sigue a cada borrado durante cinco segundos.
 
 La línea de guía sobre los campos nombra el siguiente campo por llenar. Apáguela con el interruptor de la guía paso a paso; la página guarda su elección en esta computadora.
 
