@@ -237,8 +237,8 @@
     }
   },
   "sample": {
-    "product": "Playera polo, estilo de muestra",
-    "description": "Producto inventado para la muestra: un logo de un color sobre tela de punto"
+    "product": "Playera polo de muestra",
+    "description": "Inventado, logo de un color"
   },
   "result": {
     "title": "Resultado",
@@ -270,6 +270,7 @@
     "title": "Resultados guardados",
     "empty": "Aún no hay resultados guardados.",
     "name": "Nombre",
+    "defaultName": "Orden {n}",
     "runBy": "Calculado por",
     "runAt": "Fecha",
     "version": "Versión de la configuración",

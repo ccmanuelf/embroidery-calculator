@@ -6,6 +6,7 @@ import { useI18n } from 'vue-i18n'
 import { api } from '@/api'
 import DataGrid from '@/components/shared/DataGrid.vue'
 import { numberColumn } from '@/design-system/grid-theme.js'
+import { shownName } from '@/lib/embroidery'
 import { errorText } from '@/store'
 
 // Saved results are add-only: this list opens them, and nothing here edits or deletes one.
@@ -26,7 +27,7 @@ async function load() {
 onMounted(load)
 
 const columns = computed<ColDef[]>(() => [
-  { field: 'name', headerName: t('results.name'), flex: 1, minWidth: 200 },
+  { field: 'name', headerName: t('results.name'), flex: 1, minWidth: 200, valueFormatter: p => shownName(p.value ?? '', n => t('results.defaultName', { n })) },
   { field: 'run_by', headerName: t('results.runBy') },
   { field: 'run_at', headerName: t('results.runAt'), valueFormatter: p => new Date(p.value).toLocaleString(locale.value) },
   { field: 'settings_version', headerName: t('results.version'), ...numberColumn(0) },

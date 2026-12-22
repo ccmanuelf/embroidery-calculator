@@ -357,6 +357,8 @@ For the size typed, with every step rounded as the math view shows it:
   behind every number follows the sections, and the full tables close it. The XLSX has the same sections, a sheet
   each, then a Math sheet with live formulas on named cells (code-style names such as `pieces_week`) that start from
   an Inputs sheet, then the result tables.
+- **A result saved unnamed (【M】 Dec 22):** it is named "Order" and its number, and reads "Orden" and its number
+  on the Spanish screen and in the Spanish exports, whichever language saved it; a typed name stays as typed.
 - **What the numbers are for (【M】 Dec 22):** the answer, the PDF's cover under the result's name, the CSV header and
   the XLSX summary name the order's product or style and description; left blank, each says the order names no
   product. On the cover the line takes at most two lines, the second ending in an ellipsis; the result's name above it

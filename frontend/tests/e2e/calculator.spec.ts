@@ -48,10 +48,10 @@ test('a first visit opens the sample order from a published study, with its answ
   await expect(page.getByTestId('guide-hint')).toContainText('sample order')
   // The sample names its own made-up product, so the answer says what the numbers are for
   await expect(page.locator('#job-product')).toHaveValue('Knit polo, sample style')
-  await expect(page.getByTestId('answer-product')).toHaveText('For: Knit polo, sample style · Made-up product for the sample: a one-color logo on knit fabric')
+  await expect(page.getByTestId('answer-product')).toHaveText('For: Knit polo, sample style · Made-up, one-color logo')
   // The untouched sample's product follows a language switch, both ways
   await page.getByRole('button', { name: 'Spanish' }).click()
-  await expect(page.getByTestId('answer-product')).toHaveText('Para: Playera polo, estilo de muestra · Producto inventado para la muestra: un logo de un color sobre tela de punto')
+  await expect(page.getByTestId('answer-product')).toHaveText('Para: Playera polo de muestra · Inventado, logo de un color')
   await expect(page.getByTestId('sample-note')).toContainText('Basada en un estudio publicado')
   await page.getByRole('button', { name: 'Inglés' }).click()
   await expect(page.getByTestId('answer-product')).toContainText('For: Knit polo, sample style')
@@ -519,7 +519,13 @@ for (const width of [390, 1280]) {
       await firstVisit(page)
       // The sample's product and description fill their fields; a long typed one wraps in the answer, never past it
       const line = page.getByTestId('answer-product')
-      await expect(line).toContainText(lang === 'en' ? 'For: Knit polo, sample style' : 'Para: Playera polo, estilo de muestra')
+      await expect(line).toContainText(lang === 'en' ? 'For: Knit polo, sample style' : 'Para: Playera polo de muestra')
+      // The sample's product and description show whole in their fields
+      for (const id of ['#job-product', '#job-description']) {
+        const field = page.locator(id)
+        const fit = await textRoom(field, await field.inputValue())
+        expect(fit.need, id).toBeLessThanOrEqual(fit.room)
+      }
       await page.locator('#job-product').fill('W'.repeat(120))
       await expect(line).toContainText('W'.repeat(40))
       const spill = await line.evaluate(el => el.scrollWidth - el.clientWidth)

@@ -519,3 +519,27 @@ def test_a_long_result_name_wraps_on_the_cover_and_the_cover_keeps_one_page(app,
         footer = next(i for i, line in enumerate(lines) if line.endswith((" Page 1", " Página 1")))
         note = next(i for i, line in enumerate(lines) if line.endswith(("are at the end.", "van al final.")))
         assert note < footer
+
+
+def test_an_unnamed_result_reads_as_an_order_in_the_reports_language(app):
+    c = local(app)
+    view = c.post("/api/calculate?lang=es", json={"inputs": SAMPLE}).json()
+    n = view["id"]
+    stored = c.get("/api/results").json()[0]["name"]
+    assert stored == f"Order {n}"
+    # The screen and every export read it in their own language, whichever language saved it
+    assert view["name"] == f"Orden {n}"
+    assert c.get(f"/api/results/{n}?lang=en").json()["name"] == f"Order {n}"
+    url = f"/api/results/{n}/export"
+    spanish = pdf_text(c.get(f"{url}/pdf?lang=es&units=us").content).splitlines()
+    assert f"Orden {n}" in spanish and f"Order {n}" not in spanish
+    assert any(line.endswith(f"· Orden {n}") for line in spanish if line.startswith("Sección 1 de 6"))
+    english = pdf_text(c.get(f"{url}/pdf?lang=en&units=us").content).splitlines()
+    assert f"Order {n}" in english
+    rows = list(csv.reader(io.StringIO(c.get(f"{url}/csv?lang=es&units=us").content.decode("utf-8-sig"))))
+    assert ["Resultado", f"Orden {n}"] in rows
+    book = load_workbook(io.BytesIO(c.get(f"{url}/xlsx?lang=es&units=us").content))
+    assert book.worksheets[0].cell(2, 1).value == f"Orden {n}"
+    # A typed name stays as typed in either language
+    typed = c.post("/api/calculate?lang=es", json={"name": "Order for the spring run", "inputs": SAMPLE}).json()
+    assert typed["name"] == "Order for the spring run"

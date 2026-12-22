@@ -238,7 +238,7 @@
   },
   "sample": {
     "product": "Knit polo, sample style",
-    "description": "Made-up product for the sample: a one-color logo on knit fabric"
+    "description": "Made-up, one-color logo"
   },
   "result": {
     "title": "Result",
@@ -270,6 +270,7 @@
     "title": "Saved results",
     "empty": "No saved results yet.",
     "name": "Name",
+    "defaultName": "Order {n}",
     "runBy": "Run by",
     "runAt": "Run at",
     "version": "Settings version",

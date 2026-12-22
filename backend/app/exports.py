@@ -348,6 +348,17 @@ def picture_region_rows(view: dict, lang: str) -> list[list[str]]:
     return rows
 
 
+# The name a result takes when it is saved unnamed (api.py), in either language: it reads in the report's language.
+DEFAULT_NAME = re.compile(r"(?:Order|Orden) (\d+)")
+
+
+def shown_name(name: str, lang: str) -> str:
+    """The result's name as it reads in this language: the default "Order 10" reads "Orden 10" in Spanish; a name
+    someone typed stays as typed."""
+    match = DEFAULT_NAME.fullmatch(name)
+    return WORDS[lang]["default_name"].format(n=match[1]) if match else name
+
+
 def about(view: dict) -> tuple[str, str]:
     """The product or style and the description the order names, as typed; a result saved before the fields existed
     names none."""

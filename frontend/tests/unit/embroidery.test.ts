@@ -1,6 +1,6 @@
 import type { Lists } from '@/api'
 import { describe, expect, it } from 'vitest'
-import { blankInputs, hasRequired, numberFormat, payload, SAMPLE, sampleInputs } from '@/lib/embroidery'
+import { blankInputs, hasRequired, numberFormat, payload, SAMPLE, sampleInputs, shownName } from '@/lib/embroidery'
 
 const lists: Lists = {
   thread_items: [{ id: 'thread-1', name: 'Thread item 1' }],
@@ -52,5 +52,15 @@ describe('numbers', () => {
     expect(numberFormat('en')(6182.4, 1)).toBe('6,182.4')
     expect(numberFormat('es')(1234.5, 1)).toBe('1,234.5')
     expect(numberFormat('en')(15.625, 2)).toBe('15.63')
+  })
+})
+
+describe('a result\'s name', () => {
+  it('reads the unnamed default in the page\'s language and leaves a typed name as typed', () => {
+    const word = (n: string) => `Orden ${n}`
+    expect(shownName('Order 10', word)).toBe('Orden 10')
+    expect(shownName('Orden 10', n => `Order ${n}`)).toBe('Order 10')
+    expect(shownName('Order for the spring run', word)).toBe('Order for the spring run')
+    expect(shownName('Order 10b', word)).toBe('Order 10b')
   })
 })

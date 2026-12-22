@@ -75,6 +75,15 @@ export function hasRequired(inputs: Inputs) {
   return requiredFields.every(key => String(inputs[key]).trim() !== '')
 }
 
+/**
+ * A result's name as it reads in the page's language: the name a result takes when saved unnamed ("Order 10", in
+ * either language) reads in this one; a name someone typed stays as typed. The backend's exports read it the same way.
+ */
+export function shownName(name: string, defaultName: (n: string) => string): string {
+  const match = /^(?:Order|Orden) (\d+)$/.exec(name)
+  return match ? defaultName(match[1]!) : name
+}
+
 /** Numbers as written in the United States and in Mexico: a decimal point, a comma between thousands. */
 export function numberFormat(locale: string) {
   const intl = locale === 'es' ? 'es-MX' : 'en-US'
