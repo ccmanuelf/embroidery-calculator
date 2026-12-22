@@ -97,3 +97,10 @@ What reviews changed. One entry per change a review made, in the same commit as 
   - Decision: "Fix both" (the owner). On a narrow screen the picker takes the whole row, Add goes under it, and a line
     under it names the picked setting whole. The scan now reads a comma as the end of a field, at the cost of
     possible false alarms after a thousands comma or a decimal comma.
+- **2026-12-22 — A setting with no unit is labelled with no empty brackets** (pull request 16)
+  - Produced: a setting added for one run was labelled with its unit in brackets always, so one with no unit read
+    "... ()", and a unit with a word in Spanish was shown untranslated.
+  - Wrong: a label the code did not need to show, in both languages.
+  - Caught by: the owner's check on a Mac.
+  - Decision: "Fix it" (the owner). The label now names the unit as Settings and lists does, and leaves the brackets
+    out when there is no unit.
