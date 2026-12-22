@@ -71,8 +71,7 @@ What reviews changed. One entry per change a review made, in the same commit as 
   - Caught by: the owner's private check, before merge.
   - Decision: settled by the agent: a thin region touching no other region is left out only while a wider region
     remains, with a test on a made-up line drawing.
-- **2026-12-22 — The pre-push scan finds a listed figure after a comma or a full stop** (pull request for the scan
-  fix)
+- **2026-12-22 — The pre-push scan finds a listed figure after a comma or a full stop** (pull request 13)
   - Produced: a scan that skipped a listed figure written right after a comma or a full stop ("x,8712", "a.8712"),
     since it treated any comma or full stop before a figure as part of a longer number.
   - Wrong: a private figure written that way would have left the machine with a clean scan.
