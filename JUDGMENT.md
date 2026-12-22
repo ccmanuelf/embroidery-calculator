@@ -104,3 +104,8 @@ What reviews changed. One entry per change a review made, in the same commit as 
   - Caught by: the owner's check on a Mac.
   - Decision: "Fix it" (the owner). The label now names the unit as Settings and lists does, and leaves the brackets
     out when there is no unit.
+- **2026-12-22 — A one-run choice setting shows its choices by name** (pull request 17)
+  - Produced: a choice setting added for one run listed its choices by their codes ("lb", "each") in both languages.
+  - Wrong: Settings and lists names the same choices ("pounds", "libras", "piezas"); the page showed codes.
+  - Caught by: the agent, while fixing the empty brackets beside the same field.
+  - Decision: "Fix it too" (the owner). The choices now go through the same names Settings and lists uses.

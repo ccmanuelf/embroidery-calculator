@@ -483,6 +483,8 @@ test.describe('at phone width in Spanish', () => {
     // Added, a setting with no unit is labelled with no empty brackets; one with a unit names it
     await group.getByRole('button', { name: 'Agregar' }).click()
     await expect(page.locator('label[for="one-bobbin_bom_unit"]')).toHaveText('Unidad del hilo de bobina en la lista de materiales')
+    // Its choices read as Settings and lists names them, not as their codes
+    await expect(page.locator('#one-bobbin_bom_unit option')).toHaveText(['libras', 'piezas'])
     await picker.selectOption('heads_per_operator')
     await group.getByRole('button', { name: 'Agregar' }).click()
     await expect(page.locator('label[for="one-heads_per_operator"]')).toHaveText('Cabezas por operador (cabezas)')
