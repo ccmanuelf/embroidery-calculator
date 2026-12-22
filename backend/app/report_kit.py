@@ -428,8 +428,10 @@ class _Draw:
     def capped(self, text: str, height: float, most: int) -> str:
         """The text as the current font wraps it to the full width, at most `most` lines, the last cut with an
         ellipsis when more would follow. The cut takes the text itself after the kept lines, so a word the wrap broke
-        stays as typed."""
+        stays as typed. Line breaks, tabs and soft hyphens typed into the text read as one space or nothing, since the
+        line count is the point."""
         pdf = self.pdf
+        text = " ".join(text.replace("\u00ad", "").split())
         lines = pdf.multi_cell(0, height, text, dry_run=True, output="LINES")
         if len(lines) <= most:
             return text

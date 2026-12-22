@@ -486,8 +486,9 @@ def test_a_line_break_inside_the_product_stops_the_run_and_names_it(app, field):
 
 
 @pytest.mark.parametrize("name", ["W" * 120, ("Example polo order for the spring season, left chest logo, lot 17, "
-                                             "second run after the color change on the sleeve")[:120]],
-                         ids=["widest letters", "words"])
+                                             "second run after the color change on the sleeve")[:120],
+                                  ("WWWW " * 24).strip(), "Ab\n" * 39 + "Ab"],
+                         ids=["widest letters", "words", "wide words", "line breaks"])
 def test_a_long_result_name_wraps_on_the_cover_and_the_cover_keeps_one_page(app, name):
     c = local(app)
     # The fullest cover: six answers, every input that can take a default left empty, a due date, and the product at
@@ -506,8 +507,15 @@ def test_a_long_result_name_wraps_on_the_cover_and_the_cover_keeps_one_page(app,
         # Too long for one line, it wraps to two rather than running off the page; the second ends in an ellipsis
         # only when the name needs more
         assert len(title) == 2
+        typed = " ".join(name.split())
         if name.startswith("W"):
+            # Cut at the end of the second line, which goes on with the name as typed after the first
             assert title[-1].endswith("…")
+            assert typed[len(title[0]):].lstrip().startswith(title[-1][:-1].rstrip())
         else:
-            assert " ".join(title) == name
+            assert " ".join(title) == typed
         assert any(line.startswith(meta) for line in lines[top:top + 6])
+        # The cover's closing note sits above page 1's footer, so nothing of the cover spilled
+        footer = next(i for i, line in enumerate(lines) if line.endswith((" Page 1", " Página 1")))
+        note = next(i for i, line in enumerate(lines) if line.endswith(("are at the end.", "van al final.")))
+        assert note < footer

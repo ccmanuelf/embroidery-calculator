@@ -130,3 +130,11 @@ What reviews changed. One entry per change a review made, in the same commit as 
   - Caught by: the reviewer agent.
   - Decision: settled by the agent: a line break or other control character inside either field stops the run with
     its name, with a test; one at either end is trimmed.
+- **2026-12-22 — A result name with line breaks keeps to two lines on the cover** (pull request #19)
+  - Produced: the cover's name, wrapped to at most two lines by the lines the PDF library drew.
+  - Wrong: a name sent straight to the API with line breaks inside drew every line, and the cover ran over several
+    pages; a soft hyphen could also repeat the name from its start on the second line.
+  - Caught by: the reviewer agent.
+  - Decision: settled by the agent: the cover reads line breaks, tabs and soft hyphens in the name and the product
+    line as one space or nothing before it wraps them, with a test; the test also checks that the cover's closing
+    note sits above page 1's footer.
