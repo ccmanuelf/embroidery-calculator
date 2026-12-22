@@ -73,6 +73,11 @@ the order (quantity, due date), the floor (machine, its speed, heads per operato
 same order, with the logo and order details after the people and the math at the end. For the S7 small logo: 6 an
 hour and 48 a shift per head, 24 and 192 per operator; the head waits 4.77 min a piece for its operator.
 
+The app carries its own mark (【M】 Dec 22, "Everywhere"), one of a family of four, one per calculator, each in its own
+color: an embroidery hoop seen at an angle with two cross-stitches and a needle, on a violet tile
+(`frontend/public/logo.svg`). It shows beside the app's name in the app bar, above the sign-in fields and as the
+browser tab's icon. The app's name always shows beside or near it, so screen readers skip the mark.
+
 ### S9 — A due date (【M】 Dec 20, "One and two")
 Given the S7 small logo of 1,000 pieces due in 14 days, then the answer says it is 74.67 h short (92 machine hours
 against 166.67) and that 2 heads of this kind and 1 person would finish it by then. A due date of today or earlier

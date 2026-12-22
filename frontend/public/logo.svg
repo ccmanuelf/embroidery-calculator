@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" role="img">
+  <title>Embroidery calculator</title>
+  <rect width="32" height="32" rx="8" fill="#6a42d2"/>
+  <g transform="translate(4 4)" fill="none" stroke="#fff" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round">
+    <ellipse cx="11.5" cy="15.5" rx="10" ry="6"/>
+    <path d="M21.5 15.5h1.8"/>
+    <path d="M5 14.4l2.6 2.6M7.6 14.4L5 17M10 15l2.6 2.6M12.6 15L10 17.6"/>
+    <path d="M16.4 13.4L21.4 2.6"/>
+  </g>
+</svg>
