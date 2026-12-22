@@ -79,3 +79,11 @@ What reviews changed. One entry per change a review made, in the same commit as 
   - Decision: settled by the agent: a figure is skipped only when a digit, or a digit and a decimal point or comma,
     comes right before it; tests show it found after commas, full stops and other punctuation and at line start and
     end, and still not found inside a longer number.
+- **2026-12-22 — Four screen texts read whole in both languages and on a phone** (pull request 14)
+  - Produced: a defaults chip that named the topping by its key; a heads-per-operator hint too long for its field;
+    Spanish text that mixed tú with usted and called the sample order two names; and, on a phone in Spanish, a
+    machine dropdown too narrow for its text and "(8 h)" split over two lines.
+  - Wrong: each showed the reader something cut off, untranslated or inconsistent.
+  - Caught by: the owner's check on a Mac, with screenshots in both languages and at phone width.
+  - Decision: "Fix all four" (the owner). The dropdown now shows the machine's name and heads, with the speed on the
+    line under it; the hint reads "Default: 4" like the rest of its row.
