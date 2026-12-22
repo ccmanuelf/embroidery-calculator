@@ -9,9 +9,11 @@ repository; give its path in EMBROIDERY_PRIVATE_WORDS. Run from the repository's
 
 The list holds one entry per line; blank lines and lines starting with # are skipped. An entry is matched without
 regard to case, and an entry that starts with a digit or a symbol must not touch another digit on either side, nor
-follow a digit and a decimal point or comma, so "12.5" does not match inside "112.55" and "8712" not inside "1,8712";
-after any other character, a comma or a full stop included ("x,8712"), it matches. A line starting with "re:" is a
-Python regular expression.
+follow a digit and a decimal point, so "12.5" does not match inside "112.55" and "8712" not inside "7.8712". A comma
+always ends a field, so after one it matches, also right after a digit, as in a CSV row ("3,8712") or "x,8712". The
+cost: a figure of three digits also matches the last group of a number written with a thousands comma ("712" in
+"21,712"); the scan then stops a push that may be clean, never the other way. A line starting with "re:" is a Python
+regular expression.
 
 It prints each hit as file:line and the list's line number, never the word itself, so its output can be read
 anywhere. Exit code 0 when clean, 1 on a hit, 2 when the list is missing.
@@ -42,7 +44,7 @@ def patterns(path: Path) -> list[tuple[int, re.Pattern]]:
         elif entry[0].isalnum() and not entry[0].isdigit():
             found.append((number, re.compile(re.escape(entry), re.IGNORECASE)))
         else:
-            found.append((number, re.compile(r"(?<!\d)(?<!\d[.,])" + re.escape(entry) + r"(?!\d)", re.IGNORECASE)))
+            found.append((number, re.compile(r"(?<!\d)(?<!\d\.)" + re.escape(entry) + r"(?!\d)", re.IGNORECASE)))
     return found
 
 

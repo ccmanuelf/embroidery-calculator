@@ -460,4 +460,23 @@ test.describe('at phone width in Spanish', () => {
     })
     expect(lines).toBe(1)
   })
+
+  test('the one-run setting picker takes the row and says the picked setting whole', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('language', 'es'))
+    await firstVisit(page)
+    const group = page.getByTestId('one-run')
+    const picker = page.locator('#one-pick')
+    await picker.selectOption('bobbin_bom_unit')
+    // The dropdown spans the row, with Agregar under it
+    const box = (await picker.boundingBox())!
+    const row = (await picker.locator('xpath=ancestor::div[contains(@class, "orow")]').boundingBox())!
+    expect(box.width).toBeGreaterThanOrEqual(row.width - 1)
+    const add = (await group.getByRole('button', { name: 'Agregar' }).boundingBox())!
+    expect(add.y).toBeGreaterThanOrEqual(box.y + box.height)
+    // The longest name, too long for any phone's dropdown, reads whole on the line under it
+    const name = page.getByTestId('one-pick-name')
+    await expect(name).toBeVisible()
+    await expect(name).toHaveText('Unidad del hilo de bobina en la lista de materiales')
+    expect(await name.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+  })
 })
