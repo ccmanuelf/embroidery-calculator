@@ -25,8 +25,14 @@ describe('the language files', () => {
   it('speak to the reader as usted in Spanish, and name the sample order one way', () => {
     const guide = readFileSync(fileURLToPath(new URL('../../src/guide/es.md', import.meta.url)), 'utf8')
     for (const text of [Object.values(flatten(es)).join('\n'), guide]) {
-      expect(text.match(/\b(eres|tienes|puedes|quieres|necesitas|tu|tus|haz|vuelve a|inicia sesión de|espera \d+ minutos)\b/giu) ?? []).toEqual([])
+      expect(text.match(/\b(eres|tienes|puedes|quieres|necesitas|tu|tus|haz)\b/giu) ?? []).toEqual([])
       expect(text.match(/orden de ejemplo|carga del ejemplo/giu) ?? []).toEqual([])
     }
+    // The lines the check found in the tú form, each now in usted
+    expect(es.who.solo).toBe('Uso individual: usted es Admin')
+    expect(es.result.empty).toBe('Haga un cálculo para ver su resultado aquí.')
+    expect(es.results.addOnly).toContain('Vuelva a calcular')
+    expect(es.errors.sign_in_needed).toBe('Inicie sesión de nuevo.')
+    expect(es.errors.too_many_tries).toBe('Demasiados intentos. Espere 15 minutos y vuelva a intentarlo.')
   })
 })

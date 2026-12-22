@@ -61,7 +61,7 @@ test('a job answers while it is typed, names its defaults, and its saved result 
   await expect(page.getByTestId('tile-cones')).toContainText('22')
   await expect(page.getByTestId('tile-backing')).toContainText('1,575')
   await expect(page.getByTestId('defaults-used')).toContainText('Hoop 1')
-  // Each default is named as the form names it, never by its key
+  // A default is named as the form names it, not by its key (here, the topping)
   await expect(page.getByTestId('defaults-used')).toContainText('Topping')
   await expect(page.getByTestId('defaults-used')).not.toContainText('topping')
   await openFold(page, 'heads')
@@ -438,12 +438,14 @@ test.describe('at phone width in Spanish', () => {
     const fit = await textRoom(machine, picked)
     expect(fit.need).toBeLessThanOrEqual(fit.room)
 
-    // The heads-per-operator hint shows whole in its field
-    const heads = page.locator('#job-heads_per_operator')
-    const hint = (await heads.getAttribute('placeholder'))!
-    expect(hint).toContain('4')
-    const hintFit = await textRoom(heads, hint)
-    expect(hintFit.need).toBeLessThanOrEqual(hintFit.room)
+    // The heads-per-operator hint shows whole in its field, and so does every hint in its row
+    expect(await page.locator('#job-heads_per_operator').getAttribute('placeholder')).toBe('Predeterminado: 4')
+    const row = page.getByTestId('job-floor').locator('input[placeholder]')
+    expect(await row.count()).toBeGreaterThanOrEqual(3)
+    for (const field of await row.all()) {
+      const hintFit = await textRoom(field, (await field.getAttribute('placeholder'))!)
+      expect(hintFit.need, await field.getAttribute('id') ?? '').toBeLessThanOrEqual(hintFit.room)
+    }
 
     // The shift's hours stay on one line in the rate table's header
     const shift = page.getByTestId('answer-rate').locator('thead th').nth(2)
