@@ -1,6 +1,7 @@
 """The PDF and XLSX reports: they lead with the answer, name the defaults, carry the math, and the XLSX math is live."""
 import csv
 import io
+import re
 import shutil
 import subprocess
 
@@ -446,3 +447,27 @@ def test_a_product_past_its_limit_stops_the_run_and_names_it(app, field, limit):
     assert bad.json()["detail"] == {"error": "too_long", "field": field, "params": {"maximum": limit}}
     wrong = c.post("/api/preview", json={"inputs": {**SAMPLE, field: 7}})
     assert wrong.status_code == 422 and wrong.json()["detail"]["error"] == "bad_request"
+
+
+
+def _pages(pdf: bytes) -> int:
+    return max(int(n) for n in re.findall(r"(?:Page|Página) (\d+)$", pdf_text(pdf), re.M))
+
+
+def test_a_product_and_description_at_their_limits_keep_the_cover_on_page_one(app):
+    c = local(app)
+    longest = {**SAMPLE, "product": "W" * 120, "description": "W" * 240}
+    plain = c.post("/api/calculate", json={"name": "Sample order", "inputs": SAMPLE}).json()
+    named = c.post("/api/calculate", json={"name": "Sample order", "inputs": longest}).json()
+    for lang, meta in (("en", "Run on"), ("es", "Calculado")):
+        plain_pdf, named_pdf = (c.get(f"/api/results/{v['id']}/export/pdf?lang={lang}&units=us").content
+                                for v in (plain, named))
+        # The cover's product line stops at two lines, the second ending in an ellipsis, so no page is added
+        assert _pages(named_pdf) == _pages(plain_pdf)
+        lines = pdf_text(named_pdf).splitlines()
+        start = lines.index("Sample order") + 1
+        subject = lines[start:next(i for i in range(start, len(lines)) if lines[i].startswith(meta))]
+        assert len(subject) == 2 and subject[0].startswith("Produc") and subject[-1].endswith("…")
+    # The spreadsheets keep the whole text
+    book = load_workbook(io.BytesIO(c.get(f"/api/results/{named['id']}/export/xlsx?lang=en&units=us").content))
+    assert book.worksheets[0].cell(4, 1).value == f'Product: {"W" * 120} · {"W" * 240}'

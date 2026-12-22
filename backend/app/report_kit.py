@@ -221,6 +221,10 @@ class Report:
     product: str = ""
 
 
+# The cover's line naming the product takes at most this many lines; past it, the last one ends in an ellipsis.
+SUBJECT_LINES = 2
+
+
 # ----------------------------------------------------------------------------------------------- drawing
 class _Pdf(FPDF):
     def __init__(self, footer: str):
@@ -359,8 +363,14 @@ class _Draw:
         self.font("Display", "", 15)
         pdf.cell(0, 8, r.title, new_x="LMARGIN", new_y="NEXT")
         if r.subject:
+            # At most two lines, so a long product and description never push the cover onto a second page; the
+            # answer, the CSV and the XLSX carry them whole.
             self.font("Sans", "B", 11, INK)
-            pdf.multi_cell(0, 5.6, r.subject, new_x="LMARGIN", new_y="NEXT", align="L")
+            lines = pdf.multi_cell(0, 5.6, r.subject, dry_run=True, output="LINES")
+            if len(lines) > SUBJECT_LINES:
+                room = pdf.epw - 2 * pdf.c_margin - 1
+                lines = lines[:SUBJECT_LINES - 1] + [pdf.fit(" ".join(lines[SUBJECT_LINES - 1:]), room)]
+            pdf.multi_cell(0, 5.6, "\n".join(lines), new_x="LMARGIN", new_y="NEXT", align="L")
             pdf.ln(0.5)
         self.font("Sans", "", 9.5, MUTED)
         pdf.multi_cell(0, 5, r.meta, new_x="LMARGIN", new_y="NEXT", align="L")
