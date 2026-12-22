@@ -1,5 +1,6 @@
 import type { ResultView } from '@/api'
 import { afterEach, describe, expect, it } from 'vitest'
+import type { App } from 'vue'
 import { createApp, h, nextTick } from 'vue'
 import ResultDetails from '@/components/embroidery/ResultDetails.vue'
 import { i18n } from '@/i18n'
@@ -18,7 +19,15 @@ const VIEW = {
   }],
 } as unknown as ResultView
 
-afterEach(() => {
+// Every app a test mounts is unmounted before the next, and the data grid's queued work (it batches its events into
+// one timer) is let run while the page still exists: otherwise the timer can fire after the test file's page is torn
+// down, and fails with "window is not defined".
+const mounted: App[] = []
+
+afterEach(async () => {
+  for (const app of mounted.splice(0))
+    app.unmount()
+  await new Promise(resolve => setTimeout(resolve, 0))
   document.body.innerHTML = ''
   i18n.global.locale.value = 'en'
 })
@@ -28,6 +37,7 @@ function render() {
   document.body.append(host)
   const app = createApp({ render: () => h(ResultDetails, { view: VIEW, mathId: 'm' }) }).use(i18n)
   app.mount(host)
+  mounted.push(app)
   const math = host.querySelector('[data-testid="math"]') as HTMLElement
   const button = math.querySelector('[data-testid="fold-toggle"]') as HTMLButtonElement
   const body = math.querySelector('[data-testid="math-body"]') as HTMLElement
@@ -69,6 +79,7 @@ describe('the math under the answer', () => {
 
   it('is forgotten when the result leaves the page', () => {
     const { app } = render()
+    mounted.splice(mounted.indexOf(app), 1)
     app.unmount()
     expect(reveal('m')).toBe(false)
   })
@@ -94,7 +105,9 @@ function withSettings(flags: { differs_from_default: boolean, one_run: boolean, 
 function settingsHost(view: ResultView) {
   const host = document.createElement('div')
   document.body.append(host)
-  createApp({ render: () => h(ResultDetails, { view, mathId: 'm' }) }).use(i18n).mount(host)
+  const app = createApp({ render: () => h(ResultDetails, { view, mathId: 'm' }) }).use(i18n)
+  app.mount(host)
+  mounted.push(app)
   return host
 }
 

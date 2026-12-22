@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { api } from '@/api'
+import AppLogo from '@/components/shared/AppLogo.vue'
 import Field from '@/components/shared/Field.vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -33,9 +34,12 @@ async function submit() {
 
 <template>
   <form class="mx-auto mt-8 flex w-full max-w-sm flex-col gap-3" @submit.prevent="submit">
-    <h2 class="text-heading-3">
-      {{ t('signIn.title') }}
-    </h2>
+    <div class="flex items-center gap-3">
+      <AppLogo :size="40" />
+      <h2 class="text-heading-3">
+        {{ t('signIn.title') }}
+      </h2>
+    </div>
     <Field v-slot="{ id }" :label="t('signIn.username')">
       <Input :id="id" v-model="username" autocomplete="username" />
     </Field>

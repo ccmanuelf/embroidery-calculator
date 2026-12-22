@@ -109,3 +109,11 @@ What reviews changed. One entry per change a review made, in the same commit as 
   - Wrong: Settings and lists names the same choices ("pounds", "libras", "piezas"); the page showed codes.
   - Caught by: the agent, while fixing the empty brackets beside the same field.
   - Decision: "Fix it too" (the owner). The choices now go through the same names Settings and lists uses.
+
+- **2026-12-22 — The tab icon has a fallback, and the logo has its acceptance criterion** (the logo pull request)
+  - Produced: the app's mark as one SVG tab icon, recorded only as prose under a scenario.
+  - Wrong: a browser or home screen that takes no SVG icon would show no mark, and the mark had no acceptance
+    criterion naming its test.
+  - Caught by: the separate review.
+  - Decision: settled by the agent: PNG copies of the mark at 32 and 180 px, declared before the SVG, and AC19 with
+    the browser tests that check every file the page names is served.
