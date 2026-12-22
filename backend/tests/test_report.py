@@ -1,8 +1,10 @@
 """The PDF and XLSX reports: they lead with the answer, name the defaults, carry the math, and the XLSX math is live."""
 import csv
 import io
+import re
 import shutil
 import subprocess
+from datetime import date, timedelta
 
 import pytest
 from openpyxl import load_workbook
@@ -354,3 +356,190 @@ def test_the_spanish_pdf_reads_in_spanish(app):
     # the operator conditions read whole, and the labels shortened for them too
     assert "Embastado en la máquina" in text and "Manejo por pieza 2.5 min" in text
     assert "Horas por semana 46 h" in text and "Comparar hasta 1" in text
+
+
+NAMED = {**SAMPLE, "product": "  Example polo, style 1001 ", "description": "Example knit, left chest"}
+
+
+def test_page_one_and_every_export_name_the_product_the_numbers_are_for(app):
+    c = local(app)
+    view = c.post("/api/calculate", json={"name": "Sample order", "inputs": NAMED}).json()
+    # Trimmed, kept with the result's inputs, never part of the calculation
+    assert view["inputs"]["product"] == "Example polo, style 1001"
+    assert view["inputs"]["description"] == "Example knit, left chest"
+    plain = c.post("/api/preview", json={"name": "Sample order", "inputs": SAMPLE}).json()
+    assert {k: v for k, v in view["output"].items() if k != "inputs_used"} == \
+        {k: v for k, v in plain["output"].items() if k != "inputs_used"}
+    url = f"/api/results/{view['id']}/export"
+    subject = "Product: Example polo, style 1001 · Example knit, left chest"
+    lines = pdf_text(c.get(f"{url}/pdf?lang=en&units=us").content).splitlines()
+    # The product line sits under the result's name, ahead of the first answer
+    assert subject in lines
+    assert lines.index("Sample order") < lines.index(subject) < lines.index("Rate")
+    # Each section's running footer names the product too, so a loose page still says what it is about
+    assert "Section 1 of 6 · Rate · Sample order · Example polo, style 1001" in lines
+    spanish = pdf_text(c.get(f"{url}/pdf?lang=es&units=us").content).splitlines()
+    assert "Producto: Example polo, style 1001 · Example knit, left chest" in spanish
+    rows = list(csv.reader(io.StringIO(c.get(f"{url}/csv?lang=en&units=us").content.decode("utf-8-sig"))))
+    assert ["Product", "Example polo, style 1001"] in rows and ["Description", "Example knit, left chest"] in rows
+    book = load_workbook(io.BytesIO(c.get(f"{url}/xlsx?lang=en&units=us").content))
+    assert book.worksheets[0].cell(4, 1).value == subject
+    heads = [ws.cell(1, 1).value for ws in book.worksheets if str(ws.cell(1, 1).value).startswith("Section ")]
+    assert len(heads) == 6 and all(head.endswith("Sample order · Example polo, style 1001") for head in heads)
+    # The hand-off file is versioned with the other calculators: it is left as it was
+    assert "product" not in c.get(f"{url}/json").text
+
+
+def test_an_order_that_names_no_product_says_so_on_page_one(saved):
+    c, view = saved
+    url = f"/api/results/{view['id']}/export"
+    lines = pdf_text(c.get(f"{url}/pdf?lang=en&units=us").content).splitlines()
+    assert "Product: not named in the order" in lines
+    spanish = pdf_text(c.get(f"{url}/pdf?lang=es&units=us").content).splitlines()
+    assert "Producto: no se nombró en la orden" in spanish
+    book = load_workbook(io.BytesIO(c.get(f"{url}/xlsx?lang=en&units=us").content))
+    assert book.worksheets[0].cell(4, 1).value == "Product: not named in the order"
+    heads = [ws.cell(1, 1).value for ws in book.worksheets if str(ws.cell(1, 1).value).startswith("Section ")]
+    assert heads and all(head.endswith("· Sample order") for head in heads)
+    rows = list(csv.reader(io.StringIO(c.get(f"{url}/csv?lang=en&units=us").content.decode("utf-8-sig"))))
+    assert ["Product", "not named in the order"] in rows and ["Description", ""] in rows
+
+
+def test_a_description_alone_is_named_without_saying_the_product_is_missing(app):
+    c = local(app)
+    view = c.post("/api/calculate", json={"inputs": {**SAMPLE, "description": "Example knit"}}).json()
+    url = f"/api/results/{view['id']}/export"
+    lines = pdf_text(c.get(f"{url}/pdf?lang=en&units=us").content).splitlines()
+    assert "Product: Example knit" in lines and "Product: not named in the order" not in lines
+    rows = list(csv.reader(io.StringIO(c.get(f"{url}/csv?lang=en&units=us").content.decode("utf-8-sig"))))
+    assert ["Product", ""] in rows and ["Description", "Example knit"] in rows
+
+
+def test_a_product_starting_like_a_formula_stays_text_in_the_spreadsheets(app):
+    c = local(app)
+    view = c.post("/api/calculate", json={"name": "Sample order", "inputs": {**SAMPLE, "product": "=1+1"}}).json()
+    url = f"/api/results/{view['id']}/export"
+    book = load_workbook(io.BytesIO(c.get(f"{url}/xlsx?lang=en&units=us").content))
+    heads = [ws.cell(1, 1).value for ws in book.worksheets if str(ws.cell(1, 1).value).startswith("Section ")]
+    assert heads and all(head.endswith("Sample order · =1+1") for head in heads)
+    assert ["Product", "'=1+1"] in list(csv.reader(io.StringIO(
+        c.get(f"{url}/csv?lang=en&units=us").content.decode("utf-8-sig"))))
+
+
+def test_a_long_section_label_is_cut_to_its_half_of_the_footer():
+    from app.report_kit import _Pdf
+    pdf = _Pdf("Embroidery calculator · Page {n}")
+    pdf.set_font("Sans", "", 8)
+    width = pdf.epw / 2 - 2
+    label = "Sección 3 de 6 · Personas y cabezas · Orden de muestra · " + "x" * 120
+    cut = pdf.fit(label, width)
+    assert cut.endswith("…") and pdf.get_string_width(cut) <= width
+    assert pdf.fit("Section 1 of 6", width) == "Section 1 of 6"
+
+
+@pytest.mark.parametrize(("field", "limit"), [("product", 120), ("description", 240)])
+def test_a_product_past_its_limit_stops_the_run_and_names_it(app, field, limit):
+    c = local(app)
+    # Spaces around it are trimmed before the limit
+    ok = c.post("/api/preview", json={"inputs": {**SAMPLE, field: "  " + "x" * limit + "  "}})
+    assert ok.status_code == 200 and ok.json()["inputs"][field] == "x" * limit
+    bad = c.post("/api/preview", json={"inputs": {**SAMPLE, field: "x" * (limit + 1)}})
+    assert bad.status_code == 422
+    assert bad.json()["detail"] == {"error": "too_long", "field": field, "params": {"maximum": limit}}
+    wrong = c.post("/api/preview", json={"inputs": {**SAMPLE, field: 7}})
+    assert wrong.status_code == 422 and wrong.json()["detail"]["error"] == "bad_request"
+
+
+
+def _pages(pdf: bytes) -> int:
+    return max(int(n) for n in re.findall(r"(?:Page|Página) (\d+)$", pdf_text(pdf), re.M))
+
+
+def test_a_product_and_description_at_their_limits_keep_the_cover_on_page_one(app):
+    c = local(app)
+    longest = {**SAMPLE, "product": "W" * 120, "description": "W" * 240}
+    plain = c.post("/api/calculate", json={"name": "Sample order", "inputs": SAMPLE}).json()
+    named = c.post("/api/calculate", json={"name": "Sample order", "inputs": longest}).json()
+    for lang, meta in (("en", "Run on"), ("es", "Calculado")):
+        plain_pdf, named_pdf = (c.get(f"/api/results/{v['id']}/export/pdf?lang={lang}&units=us").content
+                                for v in (plain, named))
+        # The cover's product line stops at two lines, the second ending in an ellipsis, so no page is added
+        assert _pages(named_pdf) == _pages(plain_pdf)
+        lines = pdf_text(named_pdf).splitlines()
+        start = lines.index("Sample order") + 1
+        subject = lines[start:next(i for i in range(start, len(lines)) if lines[i].startswith(meta))]
+        assert len(subject) == 2 and subject[0].startswith("Produc") and subject[-1].endswith("…")
+    # The spreadsheets keep the whole text
+    book = load_workbook(io.BytesIO(c.get(f"/api/results/{named['id']}/export/xlsx?lang=en&units=us").content))
+    assert book.worksheets[0].cell(4, 1).value == f'Product: {"W" * 120} · {"W" * 240}'
+
+
+@pytest.mark.parametrize("field", ["product", "description"])
+def test_a_line_break_inside_the_product_stops_the_run_and_names_it(app, field):
+    c = local(app)
+    bad = c.post("/api/preview", json={"inputs": {**SAMPLE, field: "Example polo\nstyle 1001"}})
+    assert bad.status_code == 422
+    assert bad.json()["detail"] == {"error": "bad_request", "field": field, "params": {}}
+    # A line break at either end is only space around the text, and is trimmed
+    ok = c.post("/api/preview", json={"inputs": {**SAMPLE, field: "Example polo\n"}})
+    assert ok.status_code == 200 and ok.json()["inputs"][field] == "Example polo"
+
+
+@pytest.mark.parametrize("name", ["W" * 120, ("Example polo order for the spring season, left chest logo, lot 17, "
+                                             "second run after the color change on the sleeve")[:120],
+                                  ("WWWW " * 24).strip(), "Ab\n" * 39 + "Ab"],
+                         ids=["widest letters", "words", "wide words", "line breaks"])
+def test_a_long_result_name_wraps_on_the_cover_and_the_cover_keeps_one_page(app, name):
+    c = local(app)
+    # The fullest cover: six answers, every input that can take a default left empty, a due date, and the product at
+    # both its limits
+    fullest = {"stitches": "7340", "colors": "1", "quantity": "2100", "due_date": (date.today() + timedelta(days=60)).isoformat(),
+               "product": "W" * 120, "description": "W" * 240}
+    short = c.post("/api/calculate", json={"name": "Order", "inputs": fullest}).json()
+    long = c.post("/api/calculate", json={"name": name, "inputs": fullest}).json()
+    for lang, meta in (("en", "Run on"), ("es", "Calculado")):
+        short_pdf, long_pdf = (c.get(f"/api/results/{v['id']}/export/pdf?lang={lang}&units=us").content
+                               for v in (short, long))
+        assert _pages(long_pdf) == _pages(short_pdf)
+        lines = pdf_text(long_pdf).splitlines()
+        top = lines.index("Embroidery calculator" if lang == "en" else "Calculadora de bordado") + 1
+        title = lines[top:next(i for i in range(top, len(lines)) if lines[i].startswith("Produc"))]
+        # Too long for one line, it wraps to two rather than running off the page; the second ends in an ellipsis
+        # only when the name needs more
+        assert len(title) == 2
+        typed = " ".join(name.split())
+        if name.startswith("W"):
+            # Cut at the end of the second line, which goes on with the name as typed after the first
+            assert title[-1].endswith("…")
+            assert typed[len(title[0]):].lstrip().startswith(title[-1][:-1].rstrip())
+        else:
+            assert " ".join(title) == typed
+        assert any(line.startswith(meta) for line in lines[top:top + 6])
+        # The cover's closing note sits above page 1's footer, so nothing of the cover spilled
+        footer = next(i for i, line in enumerate(lines) if line.endswith((" Page 1", " Página 1")))
+        note = next(i for i, line in enumerate(lines) if line.endswith(("are at the end.", "van al final.")))
+        assert note < footer
+
+
+def test_an_unnamed_result_reads_as_an_order_in_the_reports_language(app):
+    c = local(app)
+    view = c.post("/api/calculate?lang=es", json={"inputs": SAMPLE}).json()
+    n = view["id"]
+    stored = c.get("/api/results").json()[0]["name"]
+    assert stored == f"Order {n}"
+    # The screen and every export read it in their own language, whichever language saved it
+    assert view["name"] == f"Orden {n}"
+    assert c.get(f"/api/results/{n}?lang=en").json()["name"] == f"Order {n}"
+    url = f"/api/results/{n}/export"
+    spanish = pdf_text(c.get(f"{url}/pdf?lang=es&units=us").content).splitlines()
+    assert f"Orden {n}" in spanish and f"Order {n}" not in spanish
+    assert any(line.endswith(f"· Orden {n}") for line in spanish if line.startswith("Sección 1 de 6"))
+    english = pdf_text(c.get(f"{url}/pdf?lang=en&units=us").content).splitlines()
+    assert f"Order {n}" in english
+    rows = list(csv.reader(io.StringIO(c.get(f"{url}/csv?lang=es&units=us").content.decode("utf-8-sig"))))
+    assert ["Resultado", f"Orden {n}"] in rows
+    book = load_workbook(io.BytesIO(c.get(f"{url}/xlsx?lang=es&units=us").content))
+    assert book.worksheets[0].cell(2, 1).value == f"Orden {n}"
+    # A typed name stays as typed in either language
+    typed = c.post("/api/calculate?lang=es", json={"name": "Order for the spring run", "inputs": SAMPLE}).json()
+    assert typed["name"] == "Order for the spring run"

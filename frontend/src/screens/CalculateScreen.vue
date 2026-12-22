@@ -30,7 +30,7 @@ import ResultDetails from '@/components/embroidery/ResultDetails.vue'
 import { api, ApiError } from '@/api'
 import { useGuide } from '@/composables/useGuide'
 import { useUndoNote } from '@/composables/useUndoNote'
-import { blankInputs, DESIGN_FILE_MAX_BYTES, designSize, estimateMoves, hasRequired, numberFormat, otherSideMm, payload, PICTURE_MAX_BYTES, requiredFields, sampleInputs, sharePercent, shownArea, shownLength, typedSizeMm } from '@/lib/embroidery'
+import { blankInputs, DESIGN_FILE_MAX_BYTES, designSize, estimateMoves, hasRequired, numberFormat, otherSideMm, payload, PICTURE_MAX_BYTES, requiredFields, sampleInputs, sharePercent, shownArea, shownLength, shownName, typedSizeMm } from '@/lib/embroidery'
 import { kept, resetKept } from '@/lib/calcState'
 import type { KeptRow } from '@/lib/calcState'
 import { isRowPaste, readRows } from '@/lib/paste'
@@ -45,7 +45,7 @@ const undoNote = useUndoNote()
 const lists = computed(() => store.settings!.lists)
 
 // The job and its answer live in calcState, so they are still here after the person opens another tab and comes back.
-const { job, colorRows, designFile, picture, pictureEstimate, name, oneRun, sample, view, problem, savedId } = kept
+const { job, colorRows, designFile, picture, pictureEstimate, name, oneRun, sample, view, problem, savedId, savedName } = kept
 type Row = KeptRow
 const oneRunPick = ref('')
 const pasteProblems = ref<Record<string, PasteProblem>>({})
@@ -58,6 +58,15 @@ if (!returning)
 const canRun = computed(() => atLeast('creator'))
 const canOverride = computed(() => atLeast('poweruser'))
 
+// The sample's made-up product, in the page's language. While the sample is untouched and not saved, it follows a
+// language switch, so a Spanish answer and its exports never name the English sample product.
+const sampleAbout = () => ({ product: t('sample.product'), description: t('sample.description') })
+function sampleInLanguage() {
+  if (sample.value && savedId.value === null)
+    Object.assign(job, sampleAbout())
+}
+watch(locale, sampleInLanguage)
+
 // ----------------------------------------------------------------- opening
 // A returning person gets their last inputs; anyone else meets the sample order.
 onMounted(async () => {
@@ -66,6 +75,7 @@ onMounted(async () => {
   if (returning) {
     // Back from another tab: the language or the units may have changed meanwhile, so the answer is asked again;
     // a saved result stays saved.
+    sampleInLanguage()
     if (hasRequired(job))
       refresh()
     return
@@ -83,7 +93,7 @@ onMounted(async () => {
     syncSides()
   }
   else {
-    Object.assign(job, sampleInputs(lists.value))
+    Object.assign(job, sampleInputs(lists.value, sampleAbout()))
     sample.value = true
   }
 })
@@ -154,6 +164,7 @@ async function save() {
     asked++
     view.value = result
     savedId.value = result.id
+    savedName.value = result.name
     toast.success(t('job.saved', { name: result.name }))
   }
   catch (error) {
@@ -173,7 +184,9 @@ const hint = computed(() => {
     return t(`guideHint.${nextField.value}`)
   if (problem.value)
     return t('guideHint.fix')
-  return savedId.value !== null ? t('guideHint.saved', { name: view.value?.name ?? '' }) : t('guideHint.done')
+  return savedId.value !== null
+    ? t('guideHint.saved', { name: shownName(savedName.value, n => t('results.defaultName', { n })) })
+    : t('guideHint.done')
 })
 const isNext = (key: string) => guide.isOn.value && !sample.value && nextField.value === key
 const describedBy = (key: string) => (isNext(key) ? 'job-guide' : undefined)
@@ -221,7 +234,7 @@ function clearPicture() {
 function loadSample() {
   const saved = snapshot()
   const hadOwn = !sample.value && !isEmpty.value
-  Object.assign(job, sampleInputs(lists.value))
+  Object.assign(job, sampleInputs(lists.value, sampleAbout()))
   colorRows.value = []
   designFile.value = null
   fileError.value = null
@@ -957,6 +970,16 @@ const oneRunNames = computed(() => Object.keys(view.value?.one_run_changes ?? {}
           <section class="step" aria-labelledby="job-order" data-testid="job-order">
             <h3 id="job-order" class="sub hic"><IconCalendarEvent class="ic" aria-hidden="true" />{{ t('job.orderTitle') }}</h3>
             <p class="legend">{{ t('job.orderLead') }}</p>
+            <div class="fields two">
+              <div class="f">
+                <label for="job-product">{{ t('job.product') }}</label>
+                <input id="job-product" :value="job.product" maxlength="120" :placeholder="t('job.productHint')" @input="setField('product', ($event.target as HTMLInputElement).value)">
+              </div>
+              <div class="f">
+                <label for="job-description">{{ t('job.description') }}</label>
+                <input id="job-description" :value="job.description" maxlength="240" :placeholder="t('job.descriptionHint')" @input="setField('description', ($event.target as HTMLInputElement).value)">
+              </div>
+            </div>
             <div class="fields">
               <div class="f" :class="{ next: isNext('quantity') }">
                 <label for="job-quantity">{{ t('job.quantity') }}<i aria-hidden="true">*</i></label>

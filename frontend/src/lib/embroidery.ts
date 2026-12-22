@@ -15,6 +15,8 @@ export const SAMPLE = { stitches: 7340, colors: 1, quantity: 2100, heads: 21 }
 
 export function blankInputs(): Inputs {
   return {
+    product: '',
+    description: '',
     stitches: '',
     colors: '',
     trims: '',
@@ -34,11 +36,17 @@ export function blankInputs(): Inputs {
   }
 }
 
-/** The sample's inputs, with the sample machine picked by its heads from the machines this install has. */
-export function sampleInputs(lists: Lists): Inputs {
+/**
+ * The sample's inputs, with the sample machine picked by its heads from the machines this install has, and its own
+ * made-up product in the words the page gives (its language), so the answer and the reports say what the numbers are
+ * for.
+ */
+export function sampleInputs(lists: Lists, about: { product: string, description: string } = { product: '', description: '' }): Inputs {
   const machine = lists.machines.find(row => Number(row.heads) === SAMPLE.heads)
   return {
     ...blankInputs(),
+    product: about.product,
+    description: about.description,
     stitches: String(SAMPLE.stitches),
     colors: String(SAMPLE.colors),
     quantity: String(SAMPLE.quantity),
@@ -65,6 +73,15 @@ export function payload(inputs: Inputs): Partial<Inputs> {
 
 export function hasRequired(inputs: Inputs) {
   return requiredFields.every(key => String(inputs[key]).trim() !== '')
+}
+
+/**
+ * A result's name as it reads in the page's language: the name a result takes when saved unnamed ("Order 10", in
+ * either language) reads in this one; a name someone typed stays as typed. The backend's exports read it the same way.
+ */
+export function shownName(name: string, defaultName: (n: string) => string): string {
+  const match = /^(?:Order|Orden) ([0-9]+)$/.exec(name)
+  return match ? defaultName(match[1]!) : name
 }
 
 /** Numbers as written in the United States and in Mexico: a decimal point, a comma between thousands. */

@@ -152,11 +152,15 @@
     "pastedFlagged": "{count} value needs a look. | {count} values need a look.",
     "undoPaste": "Undo the paste",
     "readerNote": "A Reader opens and reviews saved results in Saved results. Running a job takes a Creator account or above.",
-    "sampleSource": "Based on a published study from a textile journal, run on a 21-head machine, and checked against other published examples. The order quantity is made up.",
+    "sampleSource": "Based on a published study from a textile journal, run on a 21-head machine, and checked against other published examples. The order quantity and the product are made up.",
     "logoTitle": "The logo",
     "logoLead": "From the design file.",
     "orderTitle": "The order",
-    "orderLead": "How many pieces, and by when.",
+    "orderLead": "What the order is for, how many pieces, and by when. The product, if you name it, tells a reader of the report which garment the numbers are for.",
+    "product": "Product or style",
+    "productHint": "e.g. Knit polo, style 1001",
+    "description": "Description",
+    "descriptionHint": "Fabric, logo place, version",
     "floorTitle": "The floor",
     "floorLead": "The machine, its speed, who tends it and how it is hooped.",
     "dueDate": "Due date (optional)",
@@ -232,6 +236,10 @@
       }
     }
   },
+  "sample": {
+    "product": "Knit polo, sample style",
+    "description": "Made-up, one-color logo"
+  },
   "result": {
     "title": "Result",
     "meta": "Run by {by} on {at}, settings version {version}",
@@ -262,6 +270,7 @@
     "title": "Saved results",
     "empty": "No saved results yet.",
     "name": "Name",
+    "defaultName": "Order {n}",
     "runBy": "Run by",
     "runAt": "Run at",
     "version": "Settings version",
@@ -443,7 +452,9 @@
     "sharedHere": "the one here | the {heads} here",
     "personWord": "person | people",
     "barDue": "The bar: the order's {hours} h against the {available} machine hours to {due}",
-    "barWeek": "The bar: the order's {hours} h against one week, {week} machine hours on {machine}, {heads} head | The bar: the order's {hours} h against one week, {week} machine hours on {machine}, {heads} heads"
+    "barWeek": "The bar: the order's {hours} h against one week, {week} machine hours on {machine}, {heads} head | The bar: the order's {hours} h against one week, {week} machine hours on {machine}, {heads} heads",
+    "product": "For: {product}",
+    "noProduct": "For: product not named in the order"
   },
   "materials": {
     "title": "Materials to buy",

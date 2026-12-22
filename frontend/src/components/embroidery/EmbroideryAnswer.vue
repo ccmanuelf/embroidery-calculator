@@ -18,6 +18,12 @@ const num = computed(() => numberFormat(locale.value))
 const a = computed(() => answerOf(props.view))
 
 const value = computed(() => (a.value ? num.value(a.value.rate.per_head_hour, 1) : null))
+// Names the product the numbers are for, as the order gives it, so a reader who did not fill the form knows.
+const productLine = computed(() => {
+  const inputs = props.view?.inputs as { product?: string, description?: string } | undefined
+  const named = [inputs?.product?.trim(), inputs?.description?.trim()].filter(Boolean).join(' · ')
+  return named ? t('answer.product', { product: named }) : t('answer.noProduct')
+})
 const shiftHours = computed(() => (a.value ? num.value(a.value.rate.shift_hours, 0) : ''))
 const second = computed(() => (a.value
   ? t('answer.second', { shift: num.value(a.value.rate.per_head_shift, 1), hours: shiftHours.value })
@@ -170,6 +176,7 @@ function seeTheMath() {
         </tbody>
       </table>
     </template>
+    <p v-if="a" class="prod" data-testid="answer-product">{{ productLine }}</p>
     <section v-if="time && a" class="part" data-testid="answer-time" aria-labelledby="answer-time-title">
       <h3 id="answer-time-title" class="pt"><IconClockHour4 class="ic" aria-hidden="true" />{{ t('answer.timeTitle') }}</h3>
       <p class="pl strong num">{{ time.line }}</p>
@@ -198,6 +205,7 @@ function seeTheMath() {
 
 <style scoped>
 .keep { white-space: nowrap; }
+.prod { margin: 10px 0 0; font-size: 15px; font-weight: 600; color: var(--foreground); overflow-wrap: anywhere; }
 .rate { width: 100%; border-collapse: collapse; font-size: 15px; margin: 2px 0 6px; }
 .rate th, .rate td { padding: 5px 8px; border-bottom: 1px solid var(--border); }
 .rate thead th { font-size: 13px; font-weight: 600; color: var(--muted-foreground); text-align: right; }

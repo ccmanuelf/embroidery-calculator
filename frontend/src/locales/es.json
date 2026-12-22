@@ -152,11 +152,15 @@
     "pastedFlagged": "{count} valor necesita revisión. | {count} valores necesitan revisión.",
     "undoPaste": "Deshacer lo pegado",
     "readerNote": "Un Reader abre y revisa los resultados guardados en Resultados guardados. Para correr una orden se necesita una cuenta Creator o superior.",
-    "sampleSource": "Basada en un estudio publicado en una revista textil, hecho en una máquina de 21 cabezas, y comparada con otros ejemplos publicados. La cantidad de la orden es inventada.",
+    "sampleSource": "Basada en un estudio publicado en una revista textil, hecho en una máquina de 21 cabezas, y comparada con otros ejemplos publicados. La cantidad de la orden y el producto son inventados.",
     "logoTitle": "El logo",
     "logoLead": "Del archivo del diseño.",
     "orderTitle": "La orden",
-    "orderLead": "Cuántas piezas, y para cuándo.",
+    "orderLead": "Para qué producto es la orden, cuántas piezas, y para cuándo. El producto, si lo nombra, le dice a quien lea el reporte a qué prenda pertenecen los números.",
+    "product": "Producto o estilo",
+    "productHint": "p. ej. Playera polo, estilo 1001",
+    "description": "Descripción",
+    "descriptionHint": "Tela, lugar del logo, versión",
     "floorTitle": "El piso",
     "floorLead": "La máquina, su velocidad, quién la atiende y cómo se embasta.",
     "dueDate": "Fecha de entrega (opcional)",
@@ -232,6 +236,10 @@
       }
     }
   },
+  "sample": {
+    "product": "Playera polo de muestra",
+    "description": "Inventado, logo de un color"
+  },
   "result": {
     "title": "Resultado",
     "meta": "Calculado por {by} el {at}, versión de la configuración {version}",
@@ -262,6 +270,7 @@
     "title": "Resultados guardados",
     "empty": "Aún no hay resultados guardados.",
     "name": "Nombre",
+    "defaultName": "Orden {n}",
     "runBy": "Calculado por",
     "runAt": "Fecha",
     "version": "Versión de la configuración",
@@ -443,7 +452,9 @@
     "sharedHere": "la de aquí | las {heads} de aquí",
     "personWord": "persona | personas",
     "barDue": "La barra: las {hours} h de la orden contra las {available} horas de máquina hasta el {due}",
-    "barWeek": "La barra: las {hours} h de la orden contra una semana, {week} horas de máquina en {machine}, {heads} cabeza | La barra: las {hours} h de la orden contra una semana, {week} horas de máquina en {machine}, {heads} cabezas"
+    "barWeek": "La barra: las {hours} h de la orden contra una semana, {week} horas de máquina en {machine}, {heads} cabeza | La barra: las {hours} h de la orden contra una semana, {week} horas de máquina en {machine}, {heads} cabezas",
+    "product": "Para: {product}",
+    "noProduct": "Para: producto sin nombre en la orden"
   },
   "materials": {
     "title": "Materiales a comprar",

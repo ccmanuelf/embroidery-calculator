@@ -111,7 +111,9 @@ the operator model on, it has a second work line, the operators' minutes for the
 fields follow the Calculator conventions note v1.3 (`docs/CONVENTIONS.md`), section 6; an example is
 `examples/handoff-example.json`.
 
-The PDF is a report in the same order as the screen. Its cover gives one line for each answer (rate, time to finish,
+The PDF is a report in the same order as the screen. Its cover names the product the numbers are for (the order's
+optional product or style and description, or a line saying it names none; the answer, the CSV and the XLSX summary
+say the same), then gives one line for each answer (rate, time to finish,
 people and heads, logo and order, materials and, for PowerUser and Admin, cost), each linking to its section; each
 section stands alone with its question, conditions, answer and a chart; the math behind every number follows the
 sections, and the full tables come last. The XLSX has the same sections, one sheet each, then a *Math* sheet, with

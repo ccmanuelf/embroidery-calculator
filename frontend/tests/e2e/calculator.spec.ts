@@ -46,6 +46,15 @@ test('a first visit opens the sample order from a published study, with its answ
   await expect(page.getByTestId('answer-people')).toContainText('Each head waits 0.63 min a piece for its operator')
   await expect(page.getByTestId('answer-people')).toContainText('Hooped on spare frames while the heads sew')
   await expect(page.getByTestId('guide-hint')).toContainText('sample order')
+  // The sample names its own made-up product, so the answer says what the numbers are for
+  await expect(page.locator('#job-product')).toHaveValue('Knit polo, sample style')
+  await expect(page.getByTestId('answer-product')).toHaveText('For: Knit polo, sample style · Made-up, one-color logo')
+  // The untouched sample's product follows a language switch, both ways
+  await page.getByRole('button', { name: 'Spanish' }).click()
+  await expect(page.getByTestId('answer-product')).toHaveText('Para: Playera polo de muestra · Inventado, logo de un color')
+  await expect(page.getByTestId('sample-note')).toContainText('Basada en un estudio publicado')
+  await page.getByRole('button', { name: 'Inglés' }).click()
+  await expect(page.getByTestId('answer-product')).toContainText('For: Knit polo, sample style')
   // Any change makes the order the person's own, and the note says the system adapts to them
   await page.getByLabel('Order quantity (pieces)').fill('2000')
   await expect(page.getByTestId('sample-note')).toContainText('configurable to be adapted')
@@ -70,12 +79,21 @@ test('a job answers while it is typed, names its defaults, and its saved result 
   await expect(heads.locator('.ag-row')).toHaveCount(6)
   await expect(heads.locator('.ag-row[row-index="5"] [col-id="c3"]')).toHaveText('1,211.7')
 
+  // An order of one's own names no product until one is typed, and the answer says so
+  await expect(page.getByTestId('answer-product')).toHaveText('For: product not named in the order')
+  await page.getByLabel('Product or style').fill('Example polo, style 1001')
+  await page.getByLabel('Description', { exact: true }).fill('Example knit')
+  await expect(page.getByTestId('answer-product')).toHaveText('For: Example polo, style 1001 · Example knit')
+  await expect(page.getByTestId('answer-value')).toHaveText('4.4')
+
   await page.getByLabel('Result name (optional)').fill('E2E order')
   await page.getByTestId('save').click()
   await expect(page.getByTestId('exports')).toBeVisible()
   const href = await page.getByTestId('exports').getByRole('link', { name: 'CSV' }).getAttribute('href')
   const csv = await (await page.request.get(href!)).text()
   expect(csv).toMatch(/Cones to buy,[^\n]*,22,/)
+  expect(csv).toContain('Product,"Example polo, style 1001"')
+  expect(csv).toContain('Description,Example knit')
   // Once saved, the button says so and waits for a change, and the hint no longer asks to save
   await expect(page.getByTestId('save')).toBeDisabled()
   await expect(page.getByTestId('save')).toHaveText('Saved')
@@ -88,6 +106,7 @@ test('a job answers while it is typed, names its defaults, and its saved result 
   await page.getByRole('tabpanel').locator('.ag-row', { hasText: 'E2E order' }).click()
   await expect(page.getByTestId('result-name')).toHaveText('E2E order')
   await expect(page.getByTestId('result').getByTestId('answer-value')).toHaveText('4.4')
+  await expect(page.getByTestId('result').getByTestId('answer-product')).toHaveText('For: Example polo, style 1001 · Example knit')
 })
 
 test('a saved job keeps its export links when the person opens another tab and comes back', async ({ page }) => {
@@ -489,4 +508,56 @@ test.describe('at phone width in Spanish', () => {
     await group.getByRole('button', { name: 'Agregar' }).click()
     await expect(page.locator('label[for="one-heads_per_operator"]')).toHaveText('Cabezas por operador (cabezas)')
   })
+})
+
+// The product fields and the answer's product line read whole, in both languages, on a phone and on a laptop.
+for (const width of [390, 1280]) {
+  for (const lang of ['en', 'es'] as const) {
+    test(`the product reads whole at ${width} px in ${lang}`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 })
+      await page.addInitScript(l => localStorage.setItem('language', l), lang)
+      await firstVisit(page)
+      // The sample's product and description fill their fields; a long typed one wraps in the answer, never past it
+      const line = page.getByTestId('answer-product')
+      await expect(line).toContainText(lang === 'en' ? 'For: Knit polo, sample style' : 'Para: Playera polo de muestra')
+      // The sample's product and description show whole in their fields
+      for (const id of ['#job-product', '#job-description']) {
+        const field = page.locator(id)
+        const fit = await textRoom(field, await field.inputValue())
+        expect(fit.need, id).toBeLessThanOrEqual(fit.room)
+      }
+      await page.locator('#job-product').fill('W'.repeat(120))
+      await expect(line).toContainText('W'.repeat(40))
+      const spill = await line.evaluate(el => el.scrollWidth - el.clientWidth)
+      expect(spill).toBeLessThanOrEqual(0)
+      const card = await line.evaluate(el => ({ line: el.getBoundingClientRect().right, card: el.parentElement!.getBoundingClientRect().right }))
+      expect(card.line).toBeLessThanOrEqual(card.card)
+      // Each hint shows whole in its field (measured as the field draws it, whatever the field holds now)
+      for (const id of ['#job-product', '#job-description']) {
+        const field = page.locator(id)
+        const fit = await textRoom(field, (await field.getAttribute('placeholder'))!)
+        expect(fit.need, id).toBeLessThanOrEqual(fit.room)
+      }
+    })
+  }
+}
+
+test('a result saved unnamed reads Order or Orden in the page\'s language, on the hint, the list and the result', async ({ page }) => {
+  await workedJob(page)
+  await expect(page.getByTestId('answer-value')).toHaveText('4.4')
+  await page.getByTestId('save').click()
+  await expect(page.getByTestId('exports')).toBeVisible()
+  const hint = page.getByTestId('guide-hint')
+  await expect(hint).toContainText(/Saved as Order \d+\./)
+  const n = /Saved as Order (\d+)\./.exec((await hint.textContent())!)![1]!
+  // The answer is asked again in Spanish, and the hint still names the saved result, in Spanish
+  await page.getByRole('button', { name: 'Spanish' }).click()
+  await expect(hint).toContainText(`Guardado como Orden ${n}.`)
+  await page.getByRole('tab', { name: 'Resultados guardados' }).click()
+  const row = page.getByRole('tabpanel').locator('.ag-row', { hasText: `Orden ${n}` })
+  await expect(row).toHaveCount(1)
+  await row.click()
+  await expect(page.getByTestId('result-name')).toHaveText(`Orden ${n}`)
+  await page.getByRole('button', { name: 'Inglés' }).click()
+  await expect(page.getByTestId('result-name')).toHaveText(`Order ${n}`)
 })

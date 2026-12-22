@@ -56,6 +56,8 @@ export async function loadSettings() {
 }
 
 const JOB_FIELDS: Record<string, string> = {
+  product: 'job.product',
+  description: 'job.description',
   stitches: 'job.stitches',
   colors: 'job.colors',
   trims: 'job.trims',

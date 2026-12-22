@@ -348,9 +348,37 @@ def picture_region_rows(view: dict, lang: str) -> list[list[str]]:
     return rows
 
 
+# The name a result takes when it is saved unnamed (api.py), in either language: it reads in the report's language.
+DEFAULT_NAME = re.compile(r"(?:Order|Orden) ([0-9]+)")
+
+
+def shown_name(name: str, lang: str) -> str:
+    """The result's name as it reads in this language: the default "Order 10" reads "Orden 10" in Spanish; a name
+    someone typed stays as typed."""
+    match = DEFAULT_NAME.fullmatch(name)
+    return WORDS[lang]["default_name"].format(n=match[1]) if match else name
+
+
+def about(view: dict) -> tuple[str, str]:
+    """The product or style and the description the order names, as typed; a result saved before the fields existed
+    names none."""
+    inputs = view.get("inputs") or {}
+    return (inputs.get("product") or "").strip(), (inputs.get("description") or "").strip()
+
+
+def subject_line(view: dict, lang: str) -> str:
+    """What the numbers are for: "Product: <product> · <description>", or a plain note that the order names none."""
+    w = WORDS[lang]
+    named = " · ".join(part for part in about(view) if part)
+    return w["product_line"].format(product=named) if named else w["no_product"]
+
+
 def _header(view: dict, lang: str, units: str = "us") -> list[list[str]]:
     w = WORDS[lang]
-    rows = [[w["result"], view["name"]], [w["run_by"], view["run_by"]], [w["run_at"], view["run_at"]],
+    product, description = about(view)
+    rows = [[w["result"], view["name"]],
+            [w["product"], product or ("" if description else w["not_named"])], [w["description"], description],
+            [w["run_by"], view["run_by"]], [w["run_at"], view["run_at"]],
             [w["settings_version"], str(view["settings_version"])]]
     line = design_file_line(view, units)
     if line:
@@ -606,7 +634,8 @@ def to_xlsx(view: dict, lang: str, units: str) -> bytes:
         ws = sheets[section.key]
         for col, width in widths.items():
             ws.column_dimensions[col].width = width
-        ws.cell(1, 1, f'{x["section_of"].format(n=n, total=total)} · {r["app"]} · {view["name"]}').font = muted
+        named = f'{view["name"]} · {layout.product}' if layout.product else view["name"]
+        ws.cell(1, 1, _cell(f'{x["section_of"].format(n=n, total=total)} · {r["app"]} · {named}')).font = muted
         ws.cell(2, 1, section.title).font = title_font
         q = ws.cell(3, 1, _cell(section.question))
         q.font, q.alignment = Font(name=sans, size=12, color=K.INK), wrap
@@ -800,6 +829,7 @@ def to_xlsx(view: dict, lang: str, units: str) -> bytes:
     ws.cell(1, 1, r["app"]).font = Font(name=display, bold=True, size=20, color=K.INK)
     ws.cell(2, 1, _cell(view["name"])).font = Font(name=display, bold=True, size=14, color=K.INK)
     ws.cell(3, 1, _cell(layout.meta)).font = muted
+    ws.cell(4, 1, _cell(layout.subject)).font = Font(name=sans, bold=True, size=12, color=K.INK)
     ws.cell(5, 1, x["answers"]).font = heading
     header_row(ws, 6, [x["answer"], w["value"], w["unit"], r["detail"], x["go_to_sheet"]])
     keys = [s.key for s in layout.sections]
@@ -1505,7 +1535,8 @@ def pdf_report(view: dict, lang: str, units: str) -> report_kit.Report:
         K.Table(w["warnings"], [w["row"], w["message"]], warning_rows(view, lang) or [[w["none"], ""]], [50, 120]),
     ]
     return K.Report(r["app"], view["name"], meta, words, cover, [(k, v) for k, v in rep["defaults"]], sections,
-                    appendix, math=math_steps, math_title=x["math_all"], math_lead=x["math_all_lead"])
+                    appendix, math=math_steps, math_title=x["math_all"], math_lead=x["math_all_lead"],
+                    subject=subject_line(view, lang), product=about(view)[0])
 
 
 def to_pdf(view: dict, lang: str, units: str) -> bytes:

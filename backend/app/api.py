@@ -22,7 +22,7 @@ router = APIRouter(prefix="/api")
 INPUT_KEYS = ("stitches", "stitches_per_color", "colors", "trims", "logos", "pieces_per_hoop", "quantity",
               "thread_item_id", "bobbin_id", "hoop_id", "layers", "topping", "machine_id",
               "compare_heads", "bobbin_stitches", "heads_per_operator", "due_date", "design_file",
-              "picture")
+              "picture", "product", "description")
 
 
 def _bad(code: str, where: str, **params):
@@ -385,6 +385,7 @@ def _run(body: Run, db: Session, caller: Caller) -> Result:
 
 def _shown(view: dict, lang: str, units: str) -> dict:
     """The tables and the math the page shows, built from the same view the exports use."""
+    view["name"] = exports.shown_name(view["name"], lang)
     view["shown"] = exports.screen_tables(view, lang, units)
     view["math"] = mathview.steps(view, lang, units)
     return view
@@ -460,6 +461,7 @@ def export_result(result_id: int, fmt: str, lang: str = Query("en", pattern="^(e
     if fmt not in makers:
         raise HTTPException(404, detail={"error": "no_such_format"})
     maker, media = makers[fmt]
+    view["name"] = exports.shown_name(view["name"], lang)
     return Response(maker(view, lang, units), media_type=media,
                     headers={"Content-Disposition": f'attachment; filename="result-{result_id}.{fmt}"'})
 

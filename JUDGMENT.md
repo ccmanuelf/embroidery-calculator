@@ -117,3 +117,32 @@ What reviews changed. One entry per change a review made, in the same commit as 
   - Caught by: the separate review.
   - Decision: settled by the agent: PNG copies of the mark at 32 and 180 px, declared before the SVG, and AC19 with
     the browser tests that check every file the page names is served.
+- **2026-12-22 — The sample's product follows a language switch** (pull request #19)
+  - Produced: the sample's made-up product and description, copied into the job once, in the page's language at load.
+  - Wrong: after a switch from English to Spanish, a Spanish answer and its exports still named the English sample
+    product.
+  - Caught by: the reviewer agent.
+  - Decision: settled by the agent: while the sample is untouched and not saved, its product follows the page's
+    language, also on coming back from another tab; a browser test switches both ways.
+- **2026-12-22 — A line break inside the product stops the run** (pull request #19)
+  - Produced: the product and description were trimmed and length-checked only.
+  - Wrong: a line break sent straight to the API reached the PDF footer and the sheet headings, which take one line.
+  - Caught by: the reviewer agent.
+  - Decision: settled by the agent: a line break or other control character inside either field stops the run with
+    its name, with a test; one at either end is trimmed.
+- **2026-12-22 — A result name with line breaks keeps to two lines on the cover** (pull request #19)
+  - Produced: the cover's name, wrapped to at most two lines by the lines the PDF library drew.
+  - Wrong: a name sent straight to the API with line breaks inside drew every line, and the cover ran over several
+    pages; a soft hyphen could also repeat the name from its start on the second line.
+  - Caught by: the reviewer agent.
+  - Decision: settled by the agent: the cover reads line breaks, tabs and soft hyphens in the name and the product
+    line as one space or nothing before it wraps them, with a test; the test also checks that the cover's closing
+    note sits above page 1's footer.
+- **2026-12-22 — The hint keeps naming a saved result after a language switch** (pull request #19)
+  - Produced: the guide hint named the saved result from the answer on screen.
+  - Wrong: a language switch or a return to the tab asks the answer again as a preview, which carries no name, so the
+    hint read "Saved as ." after an unnamed save.
+  - Caught by: the reviewer agent.
+  - Decision: settled by the agent: the page keeps the saved result's name and the hint reads it in the page's
+    language; a browser test saves unnamed, switches to Spanish and checks the hint, the saved results list and the
+    saved result's heading.
