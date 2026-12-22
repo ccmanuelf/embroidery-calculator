@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
+import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import en from '@/locales/en.json'
 import es from '@/locales/es.json'
@@ -23,7 +23,7 @@ describe('the language files', () => {
 
   // The Spanish text speaks to the reader as usted throughout, and calls the sample order one name (Mac check, Dec 21).
   it('speak to the reader as usted in Spanish, and name the sample order one way', () => {
-    const guide = readFileSync(fileURLToPath(new URL('../../src/guide/es.md', import.meta.url)), 'utf8')
+    const guide = readFileSync(resolve(process.cwd(), 'src/guide/es.md'), 'utf8')
     for (const text of [Object.values(flatten(es)).join('\n'), guide]) {
       expect(text.match(/\b(eres|tienes|puedes|quieres|necesitas|tu|tus|haz)\b/giu) ?? []).toEqual([])
       expect(text.match(/orden de ejemplo|carga del ejemplo/giu) ?? []).toEqual([])
