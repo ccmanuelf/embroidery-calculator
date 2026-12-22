@@ -34,7 +34,7 @@ import { blankInputs, DESIGN_FILE_MAX_BYTES, designSize, estimateMoves, hasRequi
 import { kept, resetKept } from '@/lib/calcState'
 import type { KeptRow } from '@/lib/calcState'
 import { isRowPaste, readRows } from '@/lib/paste'
-import { atLeast, errorText, fieldName, store } from '@/store'
+import { atLeast, errorText, fieldName, settingLabel, store } from '@/store'
 
 // The job screen in the calculator look: the answer leads and updates while the person types (nothing is saved until
 // they press Save); the inputs need only stitches, colors and quantity, and every other field falls back to a default
@@ -1046,7 +1046,7 @@ const oneRunNames = computed(() => Object.keys(view.value?.one_run_changes ?? {}
             <p class="legend">{{ t('job.oneRunHint') }}</p>
             <div v-for="(value, key) in oneRun" :key="key" class="orow">
               <div class="f">
-                <label :for="`one-${key}`">{{ fieldName(String(key)) }} ({{ store.settings!.settings[key].unit }})</label>
+                <label :for="`one-${key}`">{{ settingLabel(String(key)) }}</label>
                 <select v-if="store.settings!.settings[key].kind === 'choice'" :id="`one-${key}`" v-model="oneRun[key] as string" @change="edited">
                   <option v-for="c in store.settings!.settings[key].choices ?? []" :key="c" :value="c">{{ c }}</option>
                 </select>

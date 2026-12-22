@@ -102,6 +102,17 @@ export function fieldName(field: string | undefined): string {
   return field
 }
 
+/** A setting's name with its unit in brackets, in the reader's language, as Settings and lists writes it. A setting
+ * with no unit gets no brackets. */
+export function settingLabel(key: string): string {
+  const unit = store.settings?.settings[key]?.unit
+  if (!unit)
+    return fieldName(key)
+  const lang = i18n.global.locale.value as 'en' | 'es'
+  const units = store.settings?.labels[lang].units ?? {}
+  return `${fieldName(key)} (${units[unit] ?? unit})`
+}
+
 /** A refusal in the reader's language, with the field named the way the page names it. */
 export function errorText(error: unknown): string {
   const { t, te } = i18n.global

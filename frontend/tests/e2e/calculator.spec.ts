@@ -480,5 +480,11 @@ test.describe('at phone width in Spanish', () => {
     await expect(name).toBeVisible()
     await expect(name).toHaveText('Unidad del hilo de bobina en la lista de materiales')
     expect(await name.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+    // Added, a setting with no unit is labelled with no empty brackets; one with a unit names it
+    await group.getByRole('button', { name: 'Agregar' }).click()
+    await expect(page.locator('label[for="one-bobbin_bom_unit"]')).toHaveText('Unidad del hilo de bobina en la lista de materiales')
+    await picker.selectOption('heads_per_operator')
+    await group.getByRole('button', { name: 'Agregar' }).click()
+    await expect(page.locator('label[for="one-heads_per_operator"]')).toHaveText('Cabezas por operador (cabezas)')
   })
 })
