@@ -363,8 +363,9 @@ class _Draw:
         self.font("Display", "", 15)
         pdf.cell(0, 8, r.title, new_x="LMARGIN", new_y="NEXT")
         if r.subject:
-            # At most two lines, so a long product and description never push the cover onto a second page; the
-            # answer, the CSV and the XLSX carry them whole.
+            # At most two lines, so a long product and description add no more than two lines to the cover (the sample
+            # order at both limits stays on one page in English and Spanish, test_report.py); the answer, the CSV
+            # and the XLSX carry them whole.
             self.font("Sans", "B", 11, INK)
             lines = pdf.multi_cell(0, 5.6, r.subject, dry_run=True, output="LINES")
             if len(lines) > SUBJECT_LINES:
