@@ -59,6 +59,9 @@ INPUT_MAX = 100_000_000
 MAX_HEADS = 24
 # Heads one operator tends, as the setting's own ceiling in the seed file.
 MAX_HEADS_PER_OPERATOR = 100
+# What the numbers are for, as the order names it (owner, Dec 22): a guard against absurd input, not a spec value.
+MAX_PRODUCT = 120
+MAX_DESCRIPTION = 240
 # How far ahead a due date can be, in days (ten years): past it a date is more likely a typing slip than a plan.
 MAX_DUE_DAYS = 3660
 # The shift length a result falls back to when it was saved before the setting existed (the seed file's value).
@@ -225,6 +228,20 @@ def _picture(inputs: dict, settings: dict, design: dict | None) -> dict | None:
         raise InputError(err.code, "picture", **err.params) from None
 
 
+def _about(inputs: dict, name: str, limit: int) -> str:
+    """The product or style the order is for, or a line describing it: optional text, trimmed, carried into the
+    result and every report as typed so a reader who did not fill the form knows the product. No formula reads it."""
+    value = inputs.get(name)
+    if value is None:
+        return ""
+    if not isinstance(value, str):
+        raise InputError("bad_request", name)
+    value = value.strip()
+    if len(value) > limit:
+        raise InputError("too_long", name, maximum=limit)
+    return value
+
+
 def _due_date(inputs: dict, today: date) -> date | None:
     """The order's due date, an ISO date (YYYY-MM-DD), or None when it is left empty. It must fall after today,
     since the days left before it are what the order can use."""
@@ -286,6 +303,8 @@ def calculate(inputs: dict, settings: dict, lists: dict, today: date | None = No
     colors = _require_int(inputs, "colors", 1)
     quantity = _require_int(inputs, "quantity", 1)
     due = _due_date(inputs, today)
+    product = _about(inputs, "product", MAX_PRODUCT)
+    description = _about(inputs, "description", MAX_DESCRIPTION)
     trims = _require_int(inputs, "trims", 0, default=0)
     logos = _require_int(inputs, "logos", 1, default=1)
     per_hoop = _require_int(inputs, "pieces_per_hoop", 1, default=1)
@@ -644,6 +663,7 @@ def calculate(inputs: dict, settings: dict, lists: dict, today: date | None = No
 
     return {
         "inputs_used": {
+            "product": product, "description": description,
             "stitches": stitches, "colors": colors, "trims": trims, "logos": logos,
             "pieces_per_hoop": per_hoop, "quantity": quantity, "layers": layers,
             "hoop_id": hoop["id"], "thread_item_id": thread_item["id"], "machine_id": machine["id"],

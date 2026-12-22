@@ -22,7 +22,7 @@ router = APIRouter(prefix="/api")
 INPUT_KEYS = ("stitches", "stitches_per_color", "colors", "trims", "logos", "pieces_per_hoop", "quantity",
               "thread_item_id", "bobbin_id", "hoop_id", "layers", "topping", "machine_id",
               "compare_heads", "bobbin_stitches", "heads_per_operator", "due_date", "design_file",
-              "picture")
+              "picture", "product", "description")
 
 
 def _bad(code: str, where: str, **params):

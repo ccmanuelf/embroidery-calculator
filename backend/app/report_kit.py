@@ -215,6 +215,10 @@ class Report:
     math: list[MathStep] = field(default_factory=list)
     math_title: str = ""
     math_lead: str = ""
+    # What the numbers are for: a line under the title on the cover ("Product: ..."), and the product's short name,
+    # which every section's footer repeats after the result's name, so a printed page still says what it is about.
+    subject: str = ""
+    product: str = ""
 
 
 # ----------------------------------------------------------------------------------------------- drawing
@@ -236,8 +240,17 @@ class _Pdf(FPDF):
         self.set_y(-12)
         self.set_font("Sans", "", 8)
         self.set_text_color(*rgb(SUBTLE))
-        self.cell(self.epw / 2, 5, self.section_label)
+        self.cell(self.epw / 2, 5, self.fit(self.section_label, self.epw / 2 - 2))
         self.cell(self.epw / 2, 5, self.footer_text.format(n=self.page_no()), align="R")
+
+    def fit(self, text: str, width: float) -> str:
+        """The text in the current font, cut with an ellipsis where it would run past the width, so a long product
+        name never runs into the page number beside it."""
+        if self.get_string_width(text) <= width:
+            return text
+        while text and self.get_string_width(text + "…") > width:
+            text = text[:-1]
+        return text.rstrip(" ·") + "…"
 
 
 class _Draw:
@@ -345,6 +358,10 @@ class _Draw:
         pdf.ln(3)
         self.font("Display", "", 15)
         pdf.cell(0, 8, r.title, new_x="LMARGIN", new_y="NEXT")
+        if r.subject:
+            self.font("Sans", "B", 11, INK)
+            pdf.multi_cell(0, 5.6, r.subject, new_x="LMARGIN", new_y="NEXT", align="L")
+            pdf.ln(0.5)
         self.font("Sans", "", 9.5, MUTED)
         pdf.multi_cell(0, 5, r.meta, new_x="LMARGIN", new_y="NEXT", align="L")
         pdf.ln(6)
@@ -430,7 +447,8 @@ class _Draw:
         pdf.add_page()
         self.pages[s.key] = pdf.page_no()
         # Which section, of which report, sits in the footer, so a printed section still says where it came from.
-        pdf.section_label = f'{w.section_of.format(n=n, total=len(self.r.sections))} · {s.title} · {self.r.title}'
+        about = f'{self.r.title} · {self.r.product}' if self.r.product else self.r.title
+        pdf.section_label = f'{w.section_of.format(n=n, total=len(self.r.sections))} · {s.title} · {about}'
         y = pdf.get_y()
         self.icon_tile(s.icon, pdf.l_margin, y, 13)
         pdf.set_xy(pdf.l_margin + 17, y + 1.5)

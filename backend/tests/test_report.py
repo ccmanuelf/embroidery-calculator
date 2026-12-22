@@ -354,3 +354,95 @@ def test_the_spanish_pdf_reads_in_spanish(app):
     # the operator conditions read whole, and the labels shortened for them too
     assert "Embastado en la máquina" in text and "Manejo por pieza 2.5 min" in text
     assert "Horas por semana 46 h" in text and "Comparar hasta 1" in text
+
+
+NAMED = {**SAMPLE, "product": "  Example polo, style 1001 ", "description": "Example knit, left chest"}
+
+
+def test_page_one_and_every_export_name_the_product_the_numbers_are_for(app):
+    c = local(app)
+    view = c.post("/api/calculate", json={"name": "Sample order", "inputs": NAMED}).json()
+    # Trimmed, kept with the result's inputs, never part of the calculation
+    assert view["inputs"]["product"] == "Example polo, style 1001"
+    assert view["inputs"]["description"] == "Example knit, left chest"
+    plain = c.post("/api/preview", json={"name": "Sample order", "inputs": SAMPLE}).json()
+    assert {k: v for k, v in view["output"].items() if k != "inputs_used"} == \
+        {k: v for k, v in plain["output"].items() if k != "inputs_used"}
+    url = f"/api/results/{view['id']}/export"
+    subject = "Product: Example polo, style 1001 · Example knit, left chest"
+    lines = pdf_text(c.get(f"{url}/pdf?lang=en&units=us").content).splitlines()
+    # The product line sits under the result's name, ahead of the first answer
+    assert subject in lines
+    assert lines.index("Sample order") < lines.index(subject) < lines.index("Rate")
+    # Each section's running footer names the product too, so a loose page still says what it is about
+    assert "Section 1 of 6 · Rate · Sample order · Example polo, style 1001" in lines
+    spanish = pdf_text(c.get(f"{url}/pdf?lang=es&units=us").content).splitlines()
+    assert "Producto: Example polo, style 1001 · Example knit, left chest" in spanish
+    rows = list(csv.reader(io.StringIO(c.get(f"{url}/csv?lang=en&units=us").content.decode("utf-8-sig"))))
+    assert ["Product", "Example polo, style 1001"] in rows and ["Description", "Example knit, left chest"] in rows
+    book = load_workbook(io.BytesIO(c.get(f"{url}/xlsx?lang=en&units=us").content))
+    assert book.worksheets[0].cell(4, 1).value == subject
+    heads = [ws.cell(1, 1).value for ws in book.worksheets if str(ws.cell(1, 1).value).startswith("Section ")]
+    assert len(heads) == 6 and all(head.endswith("Sample order · Example polo, style 1001") for head in heads)
+    # The hand-off file is versioned with the other calculators: it is left as it was
+    assert "product" not in c.get(f"{url}/json").text
+
+
+def test_an_order_that_names_no_product_says_so_on_page_one(saved):
+    c, view = saved
+    url = f"/api/results/{view['id']}/export"
+    lines = pdf_text(c.get(f"{url}/pdf?lang=en&units=us").content).splitlines()
+    assert "Product: not named in the order" in lines
+    spanish = pdf_text(c.get(f"{url}/pdf?lang=es&units=us").content).splitlines()
+    assert "Producto: no se nombró en la orden" in spanish
+    book = load_workbook(io.BytesIO(c.get(f"{url}/xlsx?lang=en&units=us").content))
+    assert book.worksheets[0].cell(4, 1).value == "Product: not named in the order"
+    heads = [ws.cell(1, 1).value for ws in book.worksheets if str(ws.cell(1, 1).value).startswith("Section ")]
+    assert heads and all(head.endswith("· Sample order") for head in heads)
+    rows = list(csv.reader(io.StringIO(c.get(f"{url}/csv?lang=en&units=us").content.decode("utf-8-sig"))))
+    assert ["Product", "not named in the order"] in rows and ["Description", ""] in rows
+
+
+def test_a_description_alone_is_named_without_saying_the_product_is_missing(app):
+    c = local(app)
+    view = c.post("/api/calculate", json={"inputs": {**SAMPLE, "description": "Example knit"}}).json()
+    url = f"/api/results/{view['id']}/export"
+    lines = pdf_text(c.get(f"{url}/pdf?lang=en&units=us").content).splitlines()
+    assert "Product: Example knit" in lines and "Product: not named in the order" not in lines
+    rows = list(csv.reader(io.StringIO(c.get(f"{url}/csv?lang=en&units=us").content.decode("utf-8-sig"))))
+    assert ["Product", ""] in rows and ["Description", "Example knit"] in rows
+
+
+def test_a_product_starting_like_a_formula_stays_text_in_the_spreadsheets(app):
+    c = local(app)
+    view = c.post("/api/calculate", json={"name": "Sample order", "inputs": {**SAMPLE, "product": "=1+1"}}).json()
+    url = f"/api/results/{view['id']}/export"
+    book = load_workbook(io.BytesIO(c.get(f"{url}/xlsx?lang=en&units=us").content))
+    heads = [ws.cell(1, 1).value for ws in book.worksheets if str(ws.cell(1, 1).value).startswith("Section ")]
+    assert heads and all(head.endswith("Sample order · =1+1") for head in heads)
+    assert ["Product", "'=1+1"] in list(csv.reader(io.StringIO(
+        c.get(f"{url}/csv?lang=en&units=us").content.decode("utf-8-sig"))))
+
+
+def test_a_long_section_label_is_cut_to_its_half_of_the_footer():
+    from app.report_kit import _Pdf
+    pdf = _Pdf("Embroidery calculator · Page {n}")
+    pdf.set_font("Sans", "", 8)
+    width = pdf.epw / 2 - 2
+    label = "Sección 3 de 6 · Personas y cabezas · Orden de muestra · " + "x" * 120
+    cut = pdf.fit(label, width)
+    assert cut.endswith("…") and pdf.get_string_width(cut) <= width
+    assert pdf.fit("Section 1 of 6", width) == "Section 1 of 6"
+
+
+@pytest.mark.parametrize(("field", "limit"), [("product", 120), ("description", 240)])
+def test_a_product_past_its_limit_stops_the_run_and_names_it(app, field, limit):
+    c = local(app)
+    # Spaces around it are trimmed before the limit
+    ok = c.post("/api/preview", json={"inputs": {**SAMPLE, field: "  " + "x" * limit + "  "}})
+    assert ok.status_code == 200 and ok.json()["inputs"][field] == "x" * limit
+    bad = c.post("/api/preview", json={"inputs": {**SAMPLE, field: "x" * (limit + 1)}})
+    assert bad.status_code == 422
+    assert bad.json()["detail"] == {"error": "too_long", "field": field, "params": {"maximum": limit}}
+    wrong = c.post("/api/preview", json={"inputs": {**SAMPLE, field: 7}})
+    assert wrong.status_code == 422 and wrong.json()["detail"]["error"] == "bad_request"

@@ -126,6 +126,9 @@ export interface PictureEstimate {
 
 // Numbers travel as the text the person typed; the backend checks them and names the field it refuses.
 export interface Inputs {
+  // What the numbers are for (owner, Dec 22): optional text the reports repeat, never calculated with.
+  product: string
+  description: string
   stitches: string
   colors: string
   trims: string

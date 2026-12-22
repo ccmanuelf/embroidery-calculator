@@ -18,6 +18,11 @@ describe('the sample order', () => {
     expect(SAMPLE.heads).toBe(21)
   })
 
+  it('carries its own made-up product, and none when no words are given', () => {
+    expect(sampleInputs(lists, { product: 'Sample polo', description: 'Made up' })).toMatchObject({ product: 'Sample polo', description: 'Made up' })
+    expect(sampleInputs(lists)).toMatchObject({ product: '', description: '' })
+  })
+
   it('falls back to the default machine when no machine on the list has 21 heads', () => {
     expect(sampleInputs({ ...lists, machines: [lists.machines[0]] }).machine_id).toBe('')
   })
@@ -28,6 +33,12 @@ describe('what goes to the backend', () => {
     const inputs = { ...blankInputs(), stitches: '10000', colors: '5', quantity: '1500', trims: '' }
     expect(payload(inputs)).toEqual({ stitches: '10000', colors: '5', quantity: '1500' })
     expect(payload({ ...inputs, topping: true })).toMatchObject({ topping: true })
+  })
+
+  it('sends the product and its description only when typed', () => {
+    const inputs = { ...blankInputs(), stitches: '1', colors: '1', quantity: '1' }
+    expect(payload(inputs)).not.toHaveProperty('product')
+    expect(payload({ ...inputs, product: 'Example polo', description: 'Example knit' })).toMatchObject({ product: 'Example polo', description: 'Example knit' })
   })
 
   it('needs only stitches, colors and quantity', () => {

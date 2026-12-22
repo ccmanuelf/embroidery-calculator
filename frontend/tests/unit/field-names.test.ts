@@ -26,6 +26,12 @@ describe('the inputs that take a default', () => {
     expect(defaulted.filter(name => fieldName(name) === name || /^[a-z]+\.\w+/.test(fieldName(name)))).toEqual([])
   })
 
+  it('name the product and its description as the form does, for an error that names them', () => {
+    expect([fieldName('product'), fieldName('description')]).toEqual(['Product or style', 'Description'])
+    i18n.global.locale.value = 'es'
+    expect([fieldName('product'), fieldName('description')]).toEqual(['Producto o estilo', 'Descripción'])
+  })
+
   it('name the topping as the form does', () => {
     expect(fieldName('topping')).toBe('Topping')
     i18n.global.locale.value = 'es'

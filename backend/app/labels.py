@@ -130,6 +130,8 @@ WORDS = {
     "en": {
         "title": "Embroidery calculator: saved result",
         "result": "Result", "run_by": "Run by", "run_at": "Run at", "settings_version": "Settings version",
+        "product": "Product", "description": "Description", "not_named": "not named in the order",
+        "product_line": "Product: {product}", "no_product": "Product: not named in the order",
         "design_file": "Design file", "from_file_inputs": "Read from the design file",
         "typed_over_inputs": "Typed over the design file", "file_value": "file",
         "picture": "Logo picture", "picture_estimate": "Estimated from the picture",
@@ -182,6 +184,8 @@ WORDS = {
     "es": {
         "title": "Calculadora de bordado: resultado guardado",
         "result": "Resultado", "run_by": "Calculado por", "run_at": "Calculado el",
+        "product": "Producto", "description": "Descripción", "not_named": "no se nombró en la orden",
+        "product_line": "Producto: {product}", "no_product": "Producto: no se nombró en la orden",
         "design_file": "Archivo del diseño", "from_file_inputs": "Leído del archivo del diseño",
         "typed_over_inputs": "Escrito sobre el archivo del diseño", "file_value": "archivo",
         "picture": "Imagen del logo", "picture_estimate": "Estimado desde la imagen",

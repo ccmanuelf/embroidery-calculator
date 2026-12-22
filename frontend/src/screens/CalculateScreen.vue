@@ -58,6 +58,9 @@ if (!returning)
 const canRun = computed(() => atLeast('creator'))
 const canOverride = computed(() => atLeast('poweruser'))
 
+// The sample's made-up product, in the page's language.
+const sampleAbout = () => ({ product: t('sample.product'), description: t('sample.description') })
+
 // ----------------------------------------------------------------- opening
 // A returning person gets their last inputs; anyone else meets the sample order.
 onMounted(async () => {
@@ -83,7 +86,7 @@ onMounted(async () => {
     syncSides()
   }
   else {
-    Object.assign(job, sampleInputs(lists.value))
+    Object.assign(job, sampleInputs(lists.value, sampleAbout()))
     sample.value = true
   }
 })
@@ -221,7 +224,7 @@ function clearPicture() {
 function loadSample() {
   const saved = snapshot()
   const hadOwn = !sample.value && !isEmpty.value
-  Object.assign(job, sampleInputs(lists.value))
+  Object.assign(job, sampleInputs(lists.value, sampleAbout()))
   colorRows.value = []
   designFile.value = null
   fileError.value = null
@@ -957,6 +960,16 @@ const oneRunNames = computed(() => Object.keys(view.value?.one_run_changes ?? {}
           <section class="step" aria-labelledby="job-order" data-testid="job-order">
             <h3 id="job-order" class="sub hic"><IconCalendarEvent class="ic" aria-hidden="true" />{{ t('job.orderTitle') }}</h3>
             <p class="legend">{{ t('job.orderLead') }}</p>
+            <div class="fields two">
+              <div class="f">
+                <label for="job-product">{{ t('job.product') }}</label>
+                <input id="job-product" :value="job.product" maxlength="120" :placeholder="t('job.productHint')" @input="setField('product', ($event.target as HTMLInputElement).value)">
+              </div>
+              <div class="f">
+                <label for="job-description">{{ t('job.description') }}</label>
+                <input id="job-description" :value="job.description" maxlength="240" :placeholder="t('job.descriptionHint')" @input="setField('description', ($event.target as HTMLInputElement).value)">
+              </div>
+            </div>
             <div class="fields">
               <div class="f" :class="{ next: isNext('quantity') }">
                 <label for="job-quantity">{{ t('job.quantity') }}<i aria-hidden="true">*</i></label>
