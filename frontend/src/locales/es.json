@@ -299,11 +299,7 @@
       "picture": "Estimado desde una imagen"
     },
     "source": "Fuente",
-    "default": "Inicial {value}",
     "estimated": "Estimado hasta verificar",
-    "on": "Sí",
-    "off": "No",
-    "empty": "Sin valor",
     "legalMax": "Vacío significa el máximo legal semanal del año del plan: {hours} h.",
     "note": "Nota para esta versión (opcional)",
     "save": "Guardar como nueva versión",

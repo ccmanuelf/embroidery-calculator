@@ -20,7 +20,6 @@ export interface SettingMeta {
   source: string
   estimated?: boolean
   note?: string
-  default: unknown
 }
 
 export interface ListRow { id: string, name: string, [field: string]: string | number }

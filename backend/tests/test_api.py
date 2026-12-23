@@ -831,3 +831,9 @@ def test_expired_sign_ins_are_cleared_on_the_next_sign_in(app):
     local(app).post("/api/session", json={"username": "Admin 1", "password": PASSWORD})
     with app.state.sessionmaker() as db:
         assert len(db.scalars(select(SessionToken)).all()) == 1
+
+
+def test_settings_carry_no_default_line_for_the_screen(solo):
+    # Dec 23, the owner: a setting shows its value, source and estimate flag; no "Default N" line under it
+    for meta in solo.get("/api/settings").json()["settings"].values():
+        assert "default" not in meta

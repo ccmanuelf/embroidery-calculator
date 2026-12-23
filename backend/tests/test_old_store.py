@@ -476,7 +476,7 @@ def test_a_60_a_person_changed_and_changed_back_before_the_upgrade_stays(tmp_pat
     person_saves(rows, picture_satin_high={k: DEC_21_SATIN[k] for k in ("value", "source", "estimated", "note")})
     assert rows["settings_versions"][-1]["settings"]["picture_satin_high"] == DEC_21_SATIN
     c = old_store(tmp_path, "edited", rows)
-    assert c.get("/api/settings").json()["settings"]["picture_satin_high"] == {**DEC_21_SATIN, "default": 90}
+    assert c.get("/api/settings").json()["settings"]["picture_satin_high"] == DEC_21_SATIN
     path = tmp_path / "edited.sqlite"
     assert latest(path)["picture_satin_high"] == DEC_21_SATIN
     assert latest(path)["picture_blend_percent"]["max"] == 80
