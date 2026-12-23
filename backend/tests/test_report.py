@@ -245,9 +245,10 @@ def test_the_xlsx_words_and_chart_data_are_formulas_on_the_named_cells(saved):
     assert all(str(summary.cell(r, 4).value).startswith("=") for r in range(7, 13))
     assert all(str(rate.cell(r, 3).value).startswith("=") for r in range(7, 11))
     sentences = [cycle.cell(r, 2).value for r in range(1, cycle.max_row + 1)]
-    # Sewing and stops add up to the cycle as shown, in the workbook too (largest remainder, Dec 23)
-    split = next(s for s in sentences if str(s).startswith('="Sewing "&FIXED(ROUND(sew_min,2)+IF('))
-    assert '&" min · stops "&FIXED(ROUND(cycle_min-sew_min,2)+IF(' in split
+    # Sewing and stops add up to the cycle as shown, in the workbook too (largest remainder, Dec 23); sewing keeps the
+    # math view's own rounding and stops take the gap (sweep, Dec 23)
+    split = next(s for s in sentences if str(s).startswith('="Sewing "&FIXED(ROUND(sew_min,2),2)'))
+    assert '&" min · stops "&FIXED(ROUND(cycle_min-sew_min,2)+ROUND(ROUND(cycle_min,2)-' in split
     rate_lines = [rate.cell(r, 2).value for r in range(1, rate.max_row + 1)]
     assert ('="Per head: "&FIXED(head_pieces_hour,1)&" an hour · "&FIXED(head_pieces_shift,1)&" a shift of "'
             '&(shift_h)&" h"') in rate_lines
@@ -554,3 +555,71 @@ def test_an_unnamed_result_reads_as_an_order_in_the_reports_language(app):
     other = c.post("/api/calculate?lang=es", json={"name": "Order 1", "inputs": SAMPLE}).json()
     assert other["id"] != 1 and other["name"] == "Order 1"
     assert c.get(f"/api/results/{other['id']}?lang=es").json()["name"] == "Order 1"
+
+
+# The sweep's stitch-count job (Dec 22): sewing 16,095 / 450 = 35.7667 min and stops 148 s = 2.4667 min make a
+# 38.2333 min cycle. Rounded alone, 35.77 + 2.47 = 38.24 against 38.23, and the two parts tie for the missing
+# hundredth; the split used to take it from sewing (35.76), which the math view shows on its own line as 35.77.
+E3 = {"stitches": 16095, "colors": 10, "trims": 17, "quantity": 4274, "machine_id": "machine-3", "pieces_per_hoop": 3}
+
+
+@pytest.mark.parametrize("lang,split", [("en", "Sewing 35.77 min · stops 2.46 min"),
+                                        ("es", "Costura 35.77 min · paros 2.46 min")])
+def test_sewing_reads_the_same_in_the_split_and_in_the_math_and_the_parts_add_up(app, lang, split):
+    c = local(app)
+    view = c.post("/api/calculate", json={"inputs": E3}).json()
+    assert view["output"]["machine"]["sew_min"] == pytest.approx(16095 / 450)  # the figure itself is unchanged
+    text = pdf_text(c.get(f"/api/results/{view['id']}/export/pdf?lang={lang}").content)
+    flat = re.sub(r"\s+", " ", text)
+    assert split in flat
+    assert "= (( 16095 ) ÷ ( 450 )) = 35.77 min" in flat and ")) = 38.23 min" in flat
+    assert "35.76 min" not in flat
+
+
+@pytest.mark.skipif(shutil.which("soffice") is None, reason="LibreOffice is not installed here")
+def test_the_xlsx_split_recalculates_to_the_typed_report(app, tmp_path):
+    c = local(app)
+    view = c.post("/api/calculate", json={"inputs": E3}).json()
+    source = tmp_path / "e3.xlsx"
+    source.write_bytes(c.get(f"/api/results/{view['id']}/export/xlsx").content)
+    bare = tmp_path / "bare.xlsx"
+    load_workbook(source).save(bare)  # the formulas without their stored values
+    out = tmp_path / "out"
+    subprocess.run(["soffice", "--headless", "--calc", "--convert-to", "xlsx", "--outdir", str(out), str(bare)],
+                   check=True, capture_output=True, timeout=180)
+    stored = load_workbook(source, data_only=True)["Logo and order"]
+    calculated = load_workbook(out / "bare.xlsx", data_only=True)["Logo and order"]
+    lines = [(cell.coordinate, cell.value) for row in stored.iter_rows() for cell in row
+             if isinstance(cell.value, str) and cell.value.startswith("Sewing ")]
+    assert [v for _, v in lines] == ["Sewing 35.77 min · stops 2.46 min"]
+    assert calculated[lines[0][0]].value == lines[0][1]
+
+
+@pytest.mark.parametrize("lang", ["en", "es"])
+def test_a_year_takes_no_thousands_separator_on_the_page_or_in_any_export(app, lang):
+    c = local(app)
+    view = c.post("/api/calculate", json={"inputs": SAMPLE}).json()
+    shown = c.get(f"/api/results/{view['id']}?lang={lang}").json()["shown"]
+    year = "Plan year" if lang == "en" else "Año del plan"
+    assert next(r for r in shown["settings"] if r[0] == year)[1] == "2027"
+    rows = list(csv.reader(io.StringIO(
+        c.get(f"/api/results/{view['id']}/export/csv?lang={lang}").content.decode("utf-8-sig"))))
+    assert next(r for r in rows if r and r[0] == year)[1] == "2027"
+    book = load_workbook(io.BytesIO(c.get(f"/api/results/{view['id']}/export/xlsx?lang={lang}").content))
+    cells = [cell for ws in book for row in ws.iter_rows() for cell in row if cell.value == 2027]
+    assert cells and all(cell.number_format == "0" for cell in cells)
+    text = pdf_text(c.get(f"/api/results/{view['id']}/export/pdf?lang={lang}").content)
+    assert "2,027" not in text and "2027" in text
+    # A number that is not a year keeps its separator: the order's 2,100 pieces
+    assert "2,100" in text
+
+
+@pytest.mark.parametrize("lang,stem", [("en", "result"), ("es", "resultado")])
+def test_downloads_are_named_in_the_exports_language_and_the_hand_off_keeps_its_name(saved, lang, stem):
+    c, view = saved
+    n = view["id"]
+    for fmt in ("pdf", "xlsx", "csv"):
+        disposition = c.get(f"/api/results/{n}/export/{fmt}?lang={lang}").headers["content-disposition"]
+        assert disposition == f'attachment; filename="{stem}-{n}.{fmt}"'
+    assert (c.get(f"/api/results/{n}/export/json").headers["content-disposition"]
+            == f'attachment; filename="result-{n}-handoff.json"')

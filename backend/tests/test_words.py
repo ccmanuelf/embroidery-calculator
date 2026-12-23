@@ -5,9 +5,13 @@ lists and the run's time are read for the screen and the reports; nothing stored
 """
 
 import csv
+import importlib
 import io
+import pkgutil
+import re
 from datetime import datetime
 
+import app
 from app import exports, labels, mathview
 from app.defaults import seed_lists, seed_settings
 from test_api import JOB, local
@@ -112,3 +116,44 @@ def test_parts_shown_add_up_to_the_total_shown():
     parts = exports.shown_parts(1.667, None, [(1.334, None), (0.333, None)])
     assert [p for p, _ in parts] == [1.34, 0.33]
     assert round(sum(p for p, _ in parts), 2) == mathview.rounded(1.667, 2)
+
+
+def test_a_part_shown_on_its_own_elsewhere_keeps_its_rounding_and_the_other_part_takes_the_gap():
+    # 35.7667 + 2.4667 = 38.2333: rounded alone 35.77 + 2.47 = 38.24, one hundredth over 38.23. The parts tie, so the
+    # largest remainder alone could take it from either; sewing is the math view's own figure, so stops take it.
+    parts = exports.shown_parts(16095 / 450 + 148 / 60, None, [(16095 / 450, None), (148 / 60, None)],
+                                keep=frozenset({0}))
+    assert [p for p, _ in parts] == [35.77, 2.46]
+    # Without a kept part the rule is unchanged
+    assert [p for p, _ in exports.shown_parts(1.667, None, [(1.334, None), (0.333, None)])] == [1.34, 0.33]
+
+
+def test_a_year_setting_is_written_without_a_thousands_separator():
+    assert exports.plain(2027, grouping=False) == "2027" and exports.plain(2027) == "2,027"
+
+
+def test_every_spanish_word_table_the_app_writes_from_names_the_roles_in_spanish():
+    # The roles in Spanish, as the page and the other calculators write them (sweep, Dec 23). Every module-level table
+    # with a Spanish half, in every module of the app (labels, exports with INPUT_LABELS, mathview, ...), is read.
+    def spanish(table):
+        texts = []
+        def walk(x):
+            if isinstance(x, str):
+                texts.append(x)
+            elif isinstance(x, dict):
+                for v in x.values():
+                    walk(v)
+            elif isinstance(x, (list, tuple)):
+                for v in x:
+                    walk(v)
+        walk(table.get("es", {}))
+        return texts
+
+    modules = [importlib.import_module(f"app.{m.name}") for m in pkgutil.iter_modules(app.__path__)]
+    tables = {f"{mod.__name__}.{k}": v for mod in modules for k, v in vars(mod).items()
+              if isinstance(v, dict) and "es" in v}
+    found = [(name, t) for name, table in tables.items() for t in spanish(table)
+             if re.search(r"\b(PowerUser|Admin|Creator|Reader)\b", t)]
+    assert "app.exports.INPUT_LABELS" in tables and "app.mathview.FN_WORDS" in tables and len(tables) > 20
+    assert found == []
+    assert labels.WORDS["es"]["cost"] == "Costo (solo Usuario avanzado y Administrador)"

@@ -45,13 +45,13 @@
       "group": "Rol de la cuenta",
       "reader": "Lector",
       "creator": "Creador",
-      "poweruser": "PowerUser",
-      "admin": "Admin",
+      "poweruser": "Usuario avanzado",
+      "admin": "Administrador",
       "short": {
         "reader": "Lector",
         "creator": "Creador",
-        "poweruser": "Power",
-        "admin": "Admin"
+        "poweruser": "Avanzado",
+        "admin": "Adm."
       }
     },
     "paste": {
@@ -71,15 +71,15 @@
     "guide": "Guía"
   },
   "who": {
-    "solo": "Uso individual: usted es Admin",
+    "solo": "Uso individual: usted es Administrador",
     "signedInAs": "{name}, {role}",
     "signOut": "Cerrar sesión"
   },
   "roles": {
     "reader": "Lector",
     "creator": "Creador",
-    "poweruser": "PowerUser",
-    "admin": "Admin"
+    "poweruser": "Usuario avanzado",
+    "admin": "Administrador"
   },
   "signIn": {
     "title": "Iniciar sesión",
@@ -126,7 +126,7 @@
     "colorStitches": "Puntadas",
     "colorItem": "Hilo",
     "oneRun": "Configuración solo para este cálculo",
-    "oneRunHint": "PowerUser y Admin pueden cambiar cualquier ajuste para un cálculo. La configuración guardada no cambia y el resultado marca el cambio.",
+    "oneRunHint": "El Usuario avanzado y el Administrador pueden cambiar cualquier ajuste para un cálculo. La configuración guardada no cambia y el resultado marca el cambio.",
     "oneRunPick": "Ajuste",
     "oneRunValue": "Valor para este cálculo",
     "oneRunAdd": "Agregar",
@@ -151,7 +151,7 @@
     "pasted": "Se pegó {rows} fila de color. | Se pegaron {rows} filas de color.",
     "pastedFlagged": "{count} valor necesita revisión. | {count} valores necesitan revisión.",
     "undoPaste": "Deshacer lo pegado",
-    "readerNote": "Un Reader abre y revisa los resultados guardados en Resultados guardados. Para correr una orden se necesita una cuenta Creator o superior.",
+    "readerNote": "Un Lector abre y revisa los resultados guardados en Resultados guardados. Para correr una orden se necesita una cuenta de Creador o superior.",
     "sampleSource": "Basada en un estudio publicado en una revista textil, hecho en una máquina de 21 cabezas, y comparada con otros ejemplos publicados. La cantidad de la orden y el producto son inventados.",
     "sampleSourceNoMachine": "Basada en un estudio publicado en una revista textil, hecho en una máquina de 21 cabezas, y comparada con otros ejemplos publicados. Su lista de máquinas no tiene una de 21 cabezas, así que la muestra corre en {machine}, la primera de la lista. La cantidad de la orden y el producto son inventados.",
     "pictureOutdated": "La imagen del logo de su último trabajo la leyó una versión anterior de la aplicación, así que se dejó fuera. Lea la imagen de nuevo para estimar sus puntadas; los números que llenó quedan como escritos.",
@@ -257,7 +257,7 @@
     "crp": "Planeación de capacidad",
     "handoff": "Archivo de entrega (JSON)",
     "empty": "Haga un cálculo para ver su resultado aquí.",
-    "settingsLead": "aquí solo se leen; PowerUser y Admin los cambian en Configuración y listas",
+    "settingsLead": "aquí solo se leen; el Usuario avanzado y el Administrador los cambian en Configuración y listas",
     "estimatedCount": "{n} ajuste está estimado hasta verificarse | {n} ajustes están estimados hasta verificarse",
     "fromFile": "Leído del archivo del diseño",
     "fromFileNone": "Ningún dato del logo tiene ahora los números del archivo.",
@@ -287,7 +287,7 @@
   },
   "settings": {
     "title": "Configuración",
-    "readOnly": "Esta es la configuración que usa cada cálculo. Solo PowerUser y Admin la cambian.",
+    "readOnly": "Esta es la configuración que usa cada cálculo. Solo el Usuario avanzado y el Administrador la cambian.",
     "version": "Versión {version}, guardada por {by} el {at}",
     "groups": {
       "thread": "Hilo",
@@ -320,7 +320,6 @@
       "bobbins": "Bobinas"
     },
     "fields": {
-      "id": "Id",
       "name": "Nombre",
       "type": "Tipo",
       "size": "Calibre",
@@ -353,12 +352,12 @@
   "accounts": {
     "title": "Cuentas",
     "mode": "Cómo corre la aplicación",
-    "soloMode": "Individual: sin inicio de sesión, la única persona es Admin",
+    "soloMode": "Individual: sin inicio de sesión, la única persona es Administrador",
     "teamMode": "Equipo: cada quien inicia sesión y tiene un rol",
     "toTeam": "Cambiar a equipo",
     "toSolo": "Cambiar a individual",
-    "firstAdmin": "La primera cuenta Admin",
-    "toSoloWarning": "Cambiar a individual cierra la sesión de todos, y quien abra la aplicación es Admin.",
+    "firstAdmin": "La primera cuenta de Administrador",
+    "toSoloWarning": "Cambiar a individual cierra la sesión de todos, y quien abra la aplicación es Administrador.",
     "users": "Personas",
     "add": "Agregar persona",
     "role": "Rol",
@@ -382,9 +381,11 @@
     "cut_bigger_than_sheet": "El corte de entretela es más grande que la hoja. Use una hoja más grande, un rollo o un bastidor más chico.",
     "cut_wider_than_roll": "El corte de entretela es más ancho que el rollo en ambos sentidos. Use un rollo más ancho o un bastidor más chico.",
     "hours_above_legal": "Las horas de máquina por semana pueden ser como máximo {legal} h en {year}, el máximo legal semanal.",
-    "list_empty": "La lista de {field} está vacía. Pida a un PowerUser o Admin que agregue una fila.",
+    "list_empty": "La lista de {field} está vacía. Pida a un Usuario avanzado o a un Administrador que agregue una fila.",
     "lists_incomplete": "Hay que enviar todas las listas.",
-    "duplicate_id": "{field}: el id se repite.",
+    "duplicate_id": "{field} tiene el mismo código que otra fila.",
+    "missing_id": "{field} no tiene código. Quite la fila y agréguela de nuevo.",
+    "id_too_long": "{field} tiene un código de más de {maximum} caracteres.",
     "too_long": "{field} puede tener como máximo {maximum} caracteres.",
     "too_many": "{field} tiene demasiadas filas.",
     "unknown_setting": "{field} no es un ajuste.",
@@ -393,7 +394,7 @@
     "setting_missing": "Falta el ajuste {field}.",
     "password_short": "La contraseña necesita al menos {minimum} caracteres.",
     "name_taken": "Ese usuario ya existe.",
-    "last_admin": "No se puede quitar ni bajar de rol al último Admin activo.",
+    "last_admin": "No se puede quitar ni bajar de rol al último Administrador activo.",
     "role_needed": "Su rol no puede hacer eso.",
     "sign_in_needed": "Inicie sesión de nuevo.",
     "wrong_sign_in": "El usuario y la contraseña no coinciden.",
@@ -490,7 +491,7 @@
     "rollsDetail": "exacto {exact} · {length}",
     "cost": "Costo de hilo, conos a comprar",
     "costDetail": "exacto {exact} · {piece} por pieza",
-    "locked": "Las tarifas y los costos los ven PowerUser y Admin."
+    "locked": "Las tarifas y los costos los ven el Usuario avanzado y el Administrador."
   },
   "defaults": {
     "title": "Llenado con valores predeterminados",

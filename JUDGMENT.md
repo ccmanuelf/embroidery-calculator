@@ -175,3 +175,17 @@ What reviews changed. One entry per change a review made, in the same commit as 
     sheet.
   - Caught by: the reviewer agent.
   - Decision: settled by the agent: both read the value to 15 significant digits and round half up, with tests.
+- **2026-12-23 — Sewing time reads the same in the split and in the math** (pull request #21)
+  - Produced: the cycle's split took the missing hundredth from sewing, so the PDF read 35.76 min of sewing.
+  - Wrong: the math view shows sewing on its own line as 35.77; one figure read two ways whenever the hundredth would
+    go to sewing.
+  - Caught by: the owner's browser sweep of the four calculators.
+  - Decision: settled by the agent under the owner's rounding rule: sewing keeps its own rounding and stops take the
+    gap, in the PDF and in the XLSX's live line, with tests; no figure changes.
+- **2026-12-23 — A fault in a row's code names the row by its name** (pull request #21)
+  - Produced: with the lists' id column gone, a repeated or missing row code was still reported as "Hoops 3, Id",
+    naming a column the page no longer shows.
+  - Wrong: the message pointed at something the reader cannot see or fix.
+  - Caught by: the reviewer agent.
+  - Decision: settled by the agent: the fault names the list, the row's number and its name (a shipped name in the
+    page's language), with tests on the API and the page's message.

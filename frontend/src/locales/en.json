@@ -320,7 +320,6 @@
       "bobbins": "Bobbins"
     },
     "fields": {
-      "id": "Id",
       "name": "Name",
       "type": "Type",
       "size": "Size",
@@ -384,7 +383,9 @@
     "hours_above_legal": "Machine hours per week can be at most {legal} h for {year}, the legal weekly maximum.",
     "list_empty": "The list for {field} is empty. Ask a PowerUser or Admin to add a row.",
     "lists_incomplete": "Every list needs to be sent.",
-    "duplicate_id": "{field}: the id is used twice.",
+    "duplicate_id": "{field} has the same code as another row.",
+    "missing_id": "{field} has no code. Remove the row and add it again.",
+    "id_too_long": "{field} has a code longer than {maximum} characters.",
     "too_long": "{field} can be at most {maximum} characters.",
     "too_many": "{field} has too many rows.",
     "unknown_setting": "{field} is not a setting.",

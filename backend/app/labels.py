@@ -232,7 +232,7 @@ WORDS = {
         "settings_version": "Versión de la configuración",
         "section": "Sección", "item": "Concepto", "per_piece": "Por pieza", "per_order": "Por orden", "per_time": "Por periodo",
         "unit": "Unidad", "bom": "Consumo para la lista de materiales", "crp": "Planeación de capacidad",
-        "cost": "Costo (solo PowerUser y Admin)",
+        "cost": "Costo (solo Usuario avanzado y Administrador)",
         "needle": "Hilo de aguja", "bobbin": "Hilo de bobina", "backing": "Entretela", "topping": "Cubridor",
         "length": "Longitud", "weight": "Peso", "cones_exact": "Conos, exacto", "cones_up": "Conos a comprar",
         "cones_min": "Conos si se cuentan por color, al menos", "bobbins_exact": "Bobinas, exacto",

@@ -29,10 +29,20 @@ describe('the language files', () => {
       expect(text.match(/orden de ejemplo|carga del ejemplo/giu) ?? []).toEqual([])
     }
     // The lines the check found in the tú form, each now in usted
-    expect(es.who.solo).toBe('Uso individual: usted es Admin')
+    expect(es.who.solo).toBe('Uso individual: usted es Administrador')
     expect(es.result.empty).toBe('Haga un cálculo para ver su resultado aquí.')
     expect(es.results.addOnly).toContain('Vuelva a calcular')
     expect(es.errors.sign_in_needed).toBe('Inicie sesión de nuevo.')
     expect(es.errors.too_many_tries).toBe('Demasiados intentos. Espere 15 minutos y vuelva a intentarlo.')
+  })
+
+  // The roles read in Spanish on the Spanish page, in the guide and in the exports, with the words the other
+  // calculators use (sweep, Dec 23; the exports' words: backend/tests/test_words.py): no PowerUser, Admin, Creator or Reader left in Spanish text.
+  it('name every role in Spanish', () => {
+    const guide = readFileSync(resolve(process.cwd(), 'src/guide/es.md'), 'utf8')
+    for (const text of [Object.values(flatten(es)).join('\n'), guide])
+      expect(text.match(/\b(PowerUser|Power|Admin|Creator|Reader)\b/gu) ?? []).toEqual([])
+    expect([es.roles.reader, es.roles.creator, es.roles.poweruser, es.roles.admin])
+      .toEqual(['Lector', 'Creador', 'Usuario avanzado', 'Administrador'])
   })
 })

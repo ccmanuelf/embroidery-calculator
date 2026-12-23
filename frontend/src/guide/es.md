@@ -1,6 +1,6 @@
 ## Para quién es esta guía
 
-Esta guía es para el PowerUser y el Admin, quienes preparan la calculadora para los demás. Todo valor que usa un cálculo se puede cambiar: las listas de hilos, bastidores, máquinas y bobinas, y cada ajuste en Configuración y listas. Creator y Reader ven los mismos valores, solo para leer, y el precio del cono queda oculto para ellos.
+Esta guía es para el Usuario avanzado y el Administrador, quienes preparan la calculadora para los demás. Todo valor que usa un cálculo se puede cambiar: las listas de hilos, bastidores, máquinas y bobinas, y cada ajuste en Configuración y listas. El Creador y el Lector ven los mismos valores, solo para leer, y el precio del cono queda oculto para ellos.
 
 Los métodos siguen la práctica publicada del bordado y se revisaron contra estudios publicados. Cada valor predeterminado es un punto de partida: cámbielo para que coincida con sus máquinas, sus hilos y su taller.
 
@@ -50,13 +50,13 @@ Región 3: 180 píxeles, 184 bordes
 
 La respuesta se lee como un supervisor planea una orden: el ritmo, luego el tiempo, luego las personas.
 
-El ritmo va primero: piezas por hora de una cabeza, el número grande, y luego por turno. La tabla debajo da los mismos dos para las cabezas de un operador juntas y para todo el trabajo, todas las cabezas de la máquina. Un turno es de 8 horas salvo que un PowerUser cambie Duración del turno.
+El ritmo va primero: piezas por hora de una cabeza, el número grande, y luego por turno. La tabla debajo da los mismos dos para las cabezas de un operador juntas y para todo el trabajo, todas las cabezas de la máquina. Un turno es de 8 horas salvo que un Usuario avanzado cambie Duración del turno.
 
 Tiempo para terminar da las horas de máquina de la orden, sus turnos y sus semanas. Con fecha de entrega, una línea dice si la orden alcanza, con las horas de sobra o las que faltan, y la siguiente da las cabezas y personas que la terminarían a tiempo (Fecha de entrega, abajo). La barra mide la orden contra las horas de máquina hasta la fecha de entrega, y se pone ámbar solo por las horas que faltan; sin fecha de entrega la mide contra una semana, solo como referencia. El texto bajo la barra dice cuál.
 
 Personas y cabezas da las personas que necesita la máquina, personas enteras, junto a sus cabezas, luego qué limita el ritmo y cuánto espera una cabeza a su operador (Operadores y personas, abajo). La capacidad se expresa en piezas; cada reducción es un ajuste con nombre, aplicado una sola vez, nunca una pila de porcentajes.
 
-Materiales a comprar está junto a la respuesta: conos de hilo de aguja, bobinas, y entretela y cubridor en hojas o rollos. Cada uno muestra primero el número entero a comprar y debajo la cifra exacta. PowerUser y Admin también ven el costo del hilo.
+Materiales a comprar está junto a la respuesta: conos de hilo de aguja, bobinas, y entretela y cubridor en hojas o rollos. Cada uno muestra primero el número entero a comprar y debajo la cifra exacta. El Usuario avanzado y el Administrador también ven el costo del hilo.
 
 Ver el cálculo abre el cálculo detrás de cada número. Cada resultado es una fórmula con nombre y cada grupo entre paréntesis, y luego la misma fórmula con los números de esta corrida, para que cualquiera la rehaga a mano. Cada resultado se muestra con los decimales que usa la respuesta, redondeado hacia arriba desde la mitad, así que el cálculo termina en el mismo número de la respuesta; una línea de números escribe sus valores con los decimales de más que pida rehacerla a mano.
 
@@ -145,11 +145,11 @@ Los ajustes de tiempo de máquina son los segundos de un cambio de color, un cor
 
 Los ajustes de operador son el modelo de operador, encendido o apagado; el tiempo de manejo por pieza; las cabezas que atiende un operador, el valor predeterminado de Cabezas por operador; y dónde se embasta una cabeza sencilla, en la máquina o en bastidores de repuesto. Una máquina de varias cabezas se toma como embastada en bastidores de repuesto mientras borda, así que solo se detiene para el cambio de bastidor. Otro taller fija aquí su propio tiempo de manejo y sus cabezas por operador.
 
-La capacidad usa las horas de máquina por semana. Vacío, es el máximo legal semanal del año del plan; un PowerUser puede poner un número menor, como 40. El año del plan también es un ajuste, y también la duración del turno que usan el ritmo por turno y los turnos para la orden; la capacidad sigue por semana.
+La capacidad usa las horas de máquina por semana. Vacío, es el máximo legal semanal del año del plan; un Usuario avanzado puede poner un número menor, como 40. El año del plan también es un ajuste, y también la duración del turno que usan el ritmo por turno y los turnos para la orden; la capacidad sigue por semana.
 
 Los ajustes de la imagen son las densidades baja y alta de un relleno (puntadas por cm²), una columna de satín y una línea corrida (puntadas por cm), la línea corrida y la columna de satín más anchas, y la mezcla alrededor de cada límite de ancho (0 para un salto directo). Un resultado los muestra solo cuando su logo vino de una imagen.
 
-PowerUser y Admin también pueden cambiar cualquier ajuste para una sola corrida, en Configuración solo para este cálculo. Los ajustes guardados quedan como están, y el resultado dice qué ajustes cambió esa corrida.
+El Usuario avanzado y el Administrador también pueden cambiar cualquier ajuste para una sola corrida, en Configuración solo para este cálculo. Los ajustes guardados quedan como están, y el resultado dice qué ajustes cambió esa corrida.
 
 ## Versiones de ajustes y notas de cambio
 
@@ -165,7 +165,7 @@ Un resultado conserva los ajustes y las listas con que se corrió. Cambiar un aj
 
 ## Exportaciones y el archivo de entrega
 
-Cada resultado guardado se exporta como PDF, XLSX o CSV, en inglés o español, en las unidades que muestra la página. El PDF es un reporte, en el mismo orden que la respuesta en la pantalla. Su portada nombra el producto al que pertenecen los números: el **Producto o estilo** y la **Descripción** escritos en La orden, ambos opcionales. Si se dejan vacíos, la portada dice que la orden no nombra producto, y lo mismo dicen la respuesta, el CSV y el resumen del XLSX; un producto nombrado también sigue al nombre del resultado en el pie de cada sección y encabeza su hoja. Luego la portada da una línea por respuesta, Ritmo, Tiempo para terminar, Personas y cabezas, Logo y orden, Materiales y Costo, cada una con liga a su sección. Cada sección se sostiene sola, así que puede imprimirse o enviarse por separado: la pregunta que responde, las condiciones que usó (con los valores predeterminados y los estimados marcados), la respuesta y una gráfica. El cálculo detrás de cada número sigue a las secciones, y las tablas completas van al final. El XLSX tiene las mismas secciones, una hoja cada una, y luego una hoja Cálculo con cada fórmula viva sobre celdas con nombre; la hoja Entradas tiene los valores de los que parten, así que cambiar uno ahí recalcula todas las secciones, con sus frases y su gráfica. Cada fórmula guarda también su valor calculado, así que una vista previa que no calcula muestra igual los números. Las filas de costo aparecen solo para PowerUser y Admin.
+Cada resultado guardado se exporta como PDF, XLSX o CSV, en inglés o español, en las unidades que muestra la página. El PDF es un reporte, en el mismo orden que la respuesta en la pantalla. Su portada nombra el producto al que pertenecen los números: el **Producto o estilo** y la **Descripción** escritos en La orden, ambos opcionales. Si se dejan vacíos, la portada dice que la orden no nombra producto, y lo mismo dicen la respuesta, el CSV y el resumen del XLSX; un producto nombrado también sigue al nombre del resultado en el pie de cada sección y encabeza su hoja. Luego la portada da una línea por respuesta, Ritmo, Tiempo para terminar, Personas y cabezas, Logo y orden, Materiales y Costo, cada una con liga a su sección. Cada sección se sostiene sola, así que puede imprimirse o enviarse por separado: la pregunta que responde, las condiciones que usó (con los valores predeterminados y los estimados marcados), la respuesta y una gráfica. El cálculo detrás de cada número sigue a las secciones, y las tablas completas van al final. El XLSX tiene las mismas secciones, una hoja cada una, y luego una hoja Cálculo con cada fórmula viva sobre celdas con nombre; la hoja Entradas tiene los valores de los que parten, así que cambiar uno ahí recalcula todas las secciones, con sus frases y su gráfica. Cada fórmula guarda también su valor calculado, así que una vista previa que no calcula muestra igual los números. Las filas de costo aparecen solo para el Usuario avanzado y el Administrador.
 
 El archivo de entrega es un archivo JSON para otra aplicación, como una de planeación o de costos. Elija Consumo para BOM o Planeación de capacidad como su propósito. Lleva la orden, las cantidades en unidades fijas (libras, conos, bobinas, hojas y minutos de máquina) y la versión de ajustes, y nunca una tarifa ni un costo. El formato del archivo está en el README del repositorio.
 
@@ -177,8 +177,8 @@ Oscuro cambia entre claro y oscuro, y Animación apaga o enciende los pequeños 
 
 ## Cuentas y roles
 
-El uso individual no pide iniciar sesión: quien abre la aplicación es Admin. En uso individual la aplicación solo escucha en esta computadora.
+El uso individual no pide iniciar sesión: quien abre la aplicación es Administrador. En uso individual la aplicación solo escucha en esta computadora.
 
-Un Admin puede cambiar a uso en equipo en la pestaña Cuentas. Entonces cada persona inicia sesión y tiene un rol. Reader abre resultados. Creator además corre cálculos. PowerUser además cambia ajustes y listas y ve tarifas y costos. Admin además administra personas y el modo.
+Un Administrador puede cambiar a uso en equipo en la pestaña Cuentas. Entonces cada persona inicia sesión y tiene un rol. El Lector abre resultados. El Creador además corre cálculos. El Usuario avanzado además cambia ajustes y listas y ve tarifas y costos. El Administrador además administra personas y el modo.
 
-Cambiar a uso en equipo crea la primera cuenta Admin cuando no hay ninguna. Las contraseñas necesitan al menos 10 caracteres. Después de cinco contraseñas equivocadas, el inicio de sesión espera 15 minutos. Cambiar el rol de una persona o desactivarla cierra su sesión. El último Admin activo no se puede quitar.
+Cambiar a uso en equipo crea la primera cuenta de Administrador cuando no hay ninguna. Las contraseñas necesitan al menos 10 caracteres. Después de cinco contraseñas equivocadas, el inicio de sesión espera 15 minutos. Cambiar el rol de una persona o desactivarla cierra su sesión. El último Administrador activo no se puede quitar.
