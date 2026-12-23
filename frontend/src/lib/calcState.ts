@@ -2,7 +2,7 @@
 // answer and a saved result's id (with its export links) are still there when the person comes back. A different
 // person or mode starts from their own last inputs again.
 import type { ColorRow, DesignFile, Inputs, Picture, PictureEstimate, ResultView } from '@/api'
-import { reactive, ref } from 'vue'
+import { reactive, ref, toRaw } from 'vue'
 import { blankInputs } from '@/lib/embroidery'
 
 export type KeptRow = ColorRow & { id: number }
@@ -45,4 +45,59 @@ export function resetKept(owner: string) {
   kept.problem.value = ''
   kept.savedId.value = null
   kept.savedName.value = ''
+}
+
+/** What the Calculate tab holds now, to put back with restoreKept. */
+function snapshotKept() {
+  return {
+    owner: kept.owner.value,
+    job: { ...kept.job },
+    colorRows: kept.colorRows.value.map(row => ({ ...row })),
+    designFile: kept.designFile.value,
+    picture: kept.picture.value ? structuredClone(toRaw(kept.picture.value)) : null,
+    pictureEstimate: kept.pictureEstimate.value,
+    name: kept.name.value,
+    oneRun: { ...kept.oneRun },
+    sample: kept.sample.value,
+    view: kept.view.value,
+    problem: kept.problem.value,
+    savedId: kept.savedId.value,
+    savedName: kept.savedName.value,
+  }
+}
+
+function restoreKept(saved: ReturnType<typeof snapshotKept>) {
+  kept.owner.value = saved.owner
+  Object.assign(kept.job, saved.job)
+  kept.colorRows.value = saved.colorRows
+  kept.designFile.value = saved.designFile
+  kept.picture.value = saved.picture
+  kept.pictureEstimate.value = saved.pictureEstimate
+  kept.name.value = saved.name
+  for (const key of Object.keys(kept.oneRun))
+    delete kept.oneRun[key]
+  Object.assign(kept.oneRun, saved.oneRun)
+  kept.sample.value = saved.sample
+  kept.view.value = saved.view
+  kept.problem.value = saved.problem
+  kept.savedId.value = saved.savedId
+  kept.savedName.value = saved.savedName
+}
+
+/**
+ * Fill the Calculate tab with an order from the quick answer screen, for this owner: the job as given and nothing else
+ * (no color rows, no design file or picture, no one-run setting, no name), so the tab sends the same body the quick
+ * answer sent. The tab then opens on it as on a return from another tab. Returns whether the tab held an order of the
+ * person's own that was not saved, which this replaced, and a function that puts it back.
+ */
+export function fillKept(owner: string, job: Inputs, sample: boolean): { replacedOwn: boolean, undo: () => void } {
+  const saved = snapshotKept()
+  const blank = blankInputs()
+  const own = saved.owner === owner && !saved.sample && saved.savedId === null
+    && (Object.entries(saved.job).some(([key, value]) => value !== blank[key as keyof Inputs])
+      || saved.colorRows.length > 0 || saved.designFile !== null || saved.picture !== null)
+  resetKept(owner)
+  Object.assign(kept.job, job)
+  kept.sample.value = sample
+  return { replacedOwn: own, undo: () => restoreKept(saved) }
 }

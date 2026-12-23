@@ -126,6 +126,8 @@ test('the language switch changes the text and survives a reload', async ({ page
   await page.goto('/')
   await expect(page.locator(html)).toHaveAttribute('lang', 'en')
   await expect(page.getByRole('tab', { name: 'Calculate' })).toBeVisible()
+  // The app opens on the quick answer; the Calculate tab holds the full planner
+  await page.getByRole('tab', { name: 'Calculate' }).click()
   await expect(page.getByRole('button', { name: 'Save result' })).toBeVisible()
   await expect(page.getByRole('contentinfo')).toHaveText('Made by Manuel Campos for the manufacturing industry')
 
@@ -142,12 +144,14 @@ test('the language switch changes the text and survives a reload', async ({ page
 
   await page.reload()
   await expect(page.locator(html)).toHaveAttribute('lang', 'es')
+  await page.getByRole('tab', { name: 'Calcular' }).click()
   await expect(page.getByRole('button', { name: 'Guardar resultado' })).toBeVisible()
 })
 
 test('Source Sans 3 and Archivo really load, in the weights the page uses', async ({ page }) => {
   await page.route('**/api/last-inputs', route => route.fulfill({ json: { inputs: null } }))
   await page.goto('/')
+  await page.getByRole('tab', { name: 'Calculate' }).click()
   await expect(page.getByTestId('answer-value')).toBeVisible()
   await page.evaluate(() => document.fonts.ready)
   const loaded = (family: string) => page.evaluate(name => [...document.fonts]

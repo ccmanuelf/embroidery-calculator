@@ -30,7 +30,7 @@ import ResultDetails from '@/components/embroidery/ResultDetails.vue'
 import { api, ApiError } from '@/api'
 import { useGuide } from '@/composables/useGuide'
 import { useUndoNote } from '@/composables/useUndoNote'
-import { blankInputs, DESIGN_FILE_MAX_BYTES, designSize, estimateMoves, hasRequired, numberFormat, otherSideMm, payload, PICTURE_MAX_BYTES, requiredFields, sampleInputs, sharePercent, shownArea, shownLength, shownName, typedSizeMm } from '@/lib/embroidery'
+import { blankInputs, DESIGN_FILE_MAX_BYTES, designSize, estimateMoves, hasRequired, numberFormat, otherSideMm, PICTURE_MAX_BYTES, requiredFields, runBody, sampleInputs, sharePercent, shownArea, shownLength, shownName, typedSizeMm } from '@/lib/embroidery'
 import { kept, resetKept } from '@/lib/calcState'
 import type { KeptRow } from '@/lib/calcState'
 import { isRowPaste, readRows } from '@/lib/paste'
@@ -103,18 +103,18 @@ onMounted(async () => {
 })
 
 // ----------------------------------------------------------------- the live answer
-const complete = (row: Row) => String(row.stitches).trim() !== '' && row.thread_item_id !== ''
+// The body is built in lib/embroidery.ts (runBody), so the quick answer screen sends the same body for the same order.
 function body() {
-  const inputs: Partial<Inputs> = payload(job)
-  const rows = colorRows.value.filter(complete).map(({ stitches, thread_item_id }) => ({ stitches, thread_item_id }))
-  if (rows.length)
-    inputs.stitches_per_color = rows
-  if (designFile.value)
-    inputs.design_file = designFile.value
-  // The picture goes with the run once its stitches are estimated, so the result compares the numbers it filled.
-  if (picture.value && pictureEstimate.value)
-    inputs.picture = picture.value
-  return { name: name.value, inputs, one_run: canOverride.value ? { ...oneRun } : {} }
+  return runBody({
+    name: name.value,
+    job,
+    colorRows: colorRows.value,
+    designFile: designFile.value,
+    picture: picture.value,
+    pictureEstimate: pictureEstimate.value,
+    oneRun,
+    canOverride: canOverride.value,
+  })
 }
 
 let timer: ReturnType<typeof setTimeout> | undefined

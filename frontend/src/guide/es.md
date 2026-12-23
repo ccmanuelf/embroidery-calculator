@@ -4,9 +4,28 @@ Esta guía es para el Usuario avanzado y el Administrador, quienes preparan la c
 
 Los métodos siguen la práctica publicada del bordado y se revisaron contra estudios publicados. Cada valor predeterminado es un punto de partida: cámbielo para que coincida con sus máquinas, sus hilos y su taller.
 
+## ¿Llegamos a la fecha?
+
+La aplicación abre en Respuesta rápida. Escriba las puntadas de un logo, sus colores y la cantidad de la orden, y luego presione para cuándo es o elija una fecha. Todo lo demás sale de Configuración y listas, como en la pestaña Calcular: la primera máquina de la lista, o la máquina de 21 cabezas de la muestra mientras la orden parte de la muestra.
+
+El número grande son las cabezas de ese tipo de máquina que terminarían la orden para la fecha, con las personas que necesitan; debajo, las piezas por turno de una cabeza y de toda la máquina. La línea siguiente dice si la máquina llega a la fecha, contando en días desde hoy con las horas de máquina por semana. Ver cómo se calcula muestra los ajustes usados y cada paso; Abrir el planeador completo abre la pestaña Calcular con esta orden ya escrita, y las mismas cifras.
+
+```simple-example
+Puntadas por logo: 7340
+Colores: 1
+Cantidad de la orden (piezas): 2100
+Máquina: Máquina 4
+¿Para cuándo es?: En 1 semana
+=> Cabezas para llegar a la fecha: 8 cabezas de este tipo y 2 personas
+=> Piezas por turno, por cabeza: 48.0
+=> Piezas por turno, toda la máquina: 1,008.0
+=> La orden toma: 16.67 horas de máquina
+=> Horas de máquina hasta la fecha de entrega: 46.00 h
+```
+
 ## Empiece con la orden de muestra
 
-La primera visita abre una orden de muestra, basada en un estudio textil publicado sobre bordado en una máquina de 21 cabezas, con la guía paso a paso encendida. La nota al inicio de la respuesta dice de dónde viene la orden de muestra. Cambie cualquier valor, o presione Empezar mi propia orden, y la orden es suya: una nota al pie de la respuesta dice entonces que el sistema se adapta a sus requisitos y a las condiciones de su taller, debajo de los números que quizá aún no coinciden con su taller. Cargar la orden de muestra la trae de vuelta, y Deshacer sigue a cada borrado durante cinco segundos.
+En la pestaña Calcular también, la primera visita abre una orden de muestra, basada en un estudio textil publicado sobre bordado en una máquina de 21 cabezas, con la guía paso a paso encendida. La nota al inicio de la respuesta dice de dónde viene la orden de muestra. Cambie cualquier valor, o presione Empezar mi propia orden, y la orden es suya: una nota al pie de la respuesta dice entonces que el sistema se adapta a sus requisitos y a las condiciones de su taller, debajo de los números que quizá aún no coinciden con su taller. Cargar la orden de muestra la trae de vuelta, y Deshacer sigue a cada borrado durante cinco segundos.
 
 La línea de guía sobre los campos nombra el siguiente campo por llenar. Apáguela con el interruptor de la guía paso a paso; la página guarda su elección en esta computadora.
 

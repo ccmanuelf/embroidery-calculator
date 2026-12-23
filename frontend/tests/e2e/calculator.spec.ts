@@ -4,11 +4,13 @@ import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
 
 // The whole path through the real wiring: the form, the backend, the database file and back to the screen.
-// Each test opens as a first visit (no last inputs), so it meets the sample order whatever ran before it.
+// Each test opens as a first visit (no last inputs), so it meets the sample order whatever ran before it. The app
+// opens on the quick answer (simple.spec.ts); these tests open the Calculate tab, the full planner, first.
 
 async function firstVisit(page: Page) {
   await page.route('**/api/last-inputs', route => route.fulfill({ json: { inputs: null } }))
   await page.goto('/')
+  await page.getByRole('tab', { name: /^(Calculate|Calcular)$/ }).click()
   await expect(page.getByTestId('job-form')).toBeVisible()
 }
 

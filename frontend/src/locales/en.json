@@ -64,6 +64,7 @@
     "noRows": "No rows to show"
   },
   "tabs": {
+    "simple": "Quick answer",
     "calculate": "Calculate",
     "results": "Saved results",
     "settings": "Settings and lists",
@@ -512,5 +513,49 @@
     "fix": "Fix the value the message names, and the answer comes back.",
     "saved": "Saved as {name}. Change any field to work out a new answer; the saved result stays as it is.",
     "done": "The answer is ready. Change any optional field, or press Save result to keep it."
+  },
+  "simple": {
+    "question": "Will we make the date?",
+    "lead": "Three numbers from the logo and the order, and the day it is due. Every other value comes from Settings and lists, as in the full planner.",
+    "dueStep": "When is it due?",
+    "dueHelp": "Counted in days from today, at the machine hours a week set under Settings and lists.",
+    "dueIn": {
+      "1": "Tomorrow",
+      "3": "In 3 days",
+      "7": "In 1 week",
+      "14": "In 2 weeks",
+      "28": "In 4 weeks"
+    },
+    "pickDate": "Or pick a date",
+    "label": "Heads it takes to make the date",
+    "unit": "head of this kind | heads of this kind",
+    "people": "and {people} {peopleWord}",
+    "empty": "Enter stitches, colors and quantity to see whether the order makes the date",
+    "fits": "Yes: {machine}, with {machineHeads} {machineWord}, makes it with {spare} h to spare, if it starts this order today and runs {week} machine hours a week.",
+    "short": "{machine}, with {machineHeads} {machineWord}, is {short} h short. To make the date, plan {heads} {headWord} of this kind{andPeople}, starting this order today at {week} machine hours a week, or ask for a later date.",
+    "andPeople": " and {people} {peopleWord}",
+    "tileHead": "Pieces a shift, per head",
+    "tileHeadSmall": "A shift of {hours} h",
+    "tileJob": "Pieces a shift, whole machine",
+    "tileJobSmall": "{machine}, {heads} {headWord}",
+    "takes": "The order takes",
+    "takesValue": "{hours} machine hours",
+    "available": "Machine hours to the due date",
+    "dueFact": "Due",
+    "availableValue": "{hours} h",
+    "sampleSource": "Based on a published study from a textile journal, run on a 21-head machine, and checked against other published examples. The order quantity, the due date and the product are made up.",
+    "sampleSourceNoMachine": "Based on a published study from a textile journal, run on a 21-head machine, and checked against other published examples. Your machine list has no 21-head machine, so the sample runs on {machine}, the first machine on it. The order quantity, the due date and the product are made up.",
+    "sampleBack": "Bring the sample back",
+    "how": "See how it's figured",
+    "hide": "Hide how it's figured",
+    "uses": "What it uses",
+    "machineLine": "{machine}: {heads} {headWord}, {speed} stitches a minute",
+    "usesNote": "These come from Settings and lists, as in the full planner; a PowerUser or an Admin can change each one there.",
+    "steps": "Each step, with this order's numbers",
+    "planner": "Open the full planner: every input, the materials, the math and the exports",
+    "filled": "The Calculate tab now holds this order.",
+    "undoFill": "Undo: put back the order the Calculate tab held",
+    "slimFits": "makes the date",
+    "slimShort": "{short} h short"
   }
 }
