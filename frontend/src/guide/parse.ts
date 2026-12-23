@@ -1,7 +1,9 @@
 // The in-app guide is plain text with three kinds of block: "## " headings, paragraphs, and ```example blocks
 // whose lines are "Label: value" inputs and "=> Item, Column: value" expectations. backend/tests/test_guide.py
 // runs every example through the calculator, so a number in the guide is a checked number. A ```picture-example
-// block reads the same way; backend/tests/test_picture.py runs it through the picture's estimate.
+// block reads the same way; backend/tests/test_picture.py runs it through the picture's estimate. A ```simple-example
+// block is the quick answer's: test_guide.py runs it through the API, tests/unit/simple.test.ts through the body the
+// screen sends, and the e2e quick answer test through the screen itself.
 
 export type GuideBlock =
   | { kind: 'heading', text: string }
@@ -19,7 +21,7 @@ export function parseGuide(text: string): GuideBlock[] {
   }
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i].trim()
-    if (line.startsWith('```example') || line.startsWith('```picture-example')) {
+    if (line.startsWith('```example') || line.startsWith('```picture-example') || line.startsWith('```simple-example')) {
       flush()
       const example: GuideBlock = { kind: 'example', inputs: [], expects: [] }
       for (i++; i < lines.length && !lines[i].trim().startsWith('```'); i++) {

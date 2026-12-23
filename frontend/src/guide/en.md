@@ -4,9 +4,29 @@ This guide is for the PowerUser and the Admin, the people who set the calculator
 
 The methods follow published embroidery practice and were checked against published studies. Every default is a starting point: change it to match your own machines, threads and shop.
 
+## Will we make the date?
+
+The app opens on Quick answer. Type one logo's stitch count, its colors, the order quantity and the heads you can run, then press when the order is due or pick a date. Every other value comes from Settings and lists, as on the Calculate tab; one head's pace is the first listed machine's, or the sample's 21-head machine's.
+
+The line under the big number says yes or no for your heads: the order's machine hours on them (the Calculate tab's Heads compared row) against the machine hours from today to the date. The big number is the heads, and the people, that would make the date; the tiles give pieces a shift per head and a week on your heads. See how it's figured shows the settings and each step; Open the full planner opens the Calculate tab with this order.
+
+```simple-example
+Stitch count per logo: 7340
+Colors: 1
+Order quantity (pieces): 2100
+Heads you can run (1 to 24): 12
+Machine (the sample's): Machine 4
+When is it due?: In 1 week
+=> Heads it takes to make the date: 8 heads of this kind and 2 people
+=> Pieces a shift, per head: 48.0
+=> Pieces a week, your heads: 3,312.0
+=> The order takes, with 12 heads: 29.17 machine hours
+=> Machine hours to the due date: 46.00 h
+```
+
 ## Start from the sample order
 
-A first visit opens a sample order, based on a published textile study of embroidery on a 21-head machine, with the step-by-step guide on. The note at the top of the answer says where the sample comes from. Change any value, or press Start my own order, and the order is yours: a note at the foot of the answer then says that the system adapts to your own requirements and shop conditions, under the numbers that may not match your shop yet. Load the sample order brings it back, and Undo follows every clear for five seconds.
+On the Calculate tab too, a first visit opens a sample order, based on a published textile study of embroidery on a 21-head machine, with the step-by-step guide on. The note at the top of the answer says where the sample comes from. Change any value, or press Start my own order, and the order is yours: a note at the foot of the answer then says that the system adapts to your own requirements and shop conditions, under the numbers that may not match your shop yet. Load the sample order brings it back, and Undo follows every clear for five seconds.
 
 The guide line above the fields names the next field to fill. Turn it off with the Step-by-step guide switch; the page keeps your choice on this computer.
 

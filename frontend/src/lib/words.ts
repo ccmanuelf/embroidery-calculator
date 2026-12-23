@@ -21,10 +21,11 @@ export function versionNote(v: { note: string, note_code: string | null }, t: Tr
 }
 
 /** The sample's note: where the sample comes from, and, on a machine list with no 21-head machine, the machine it
- * runs on instead (named in the page's language); no machine is added to the list. */
-export function sampleSourceLine(lists: Lists, t: Translate, listWord: (name: unknown) => string): string {
+ * runs on instead (named in the page's language); no machine is added to the list. The quick answer screen's note
+ * (`words` 'simple') also names its made-up due date. */
+export function sampleSourceLine(lists: Lists, t: Translate, listWord: (name: unknown) => string, words = 'job'): string {
   const standIn = sampleStandIn(lists)
-  return standIn ? t('job.sampleSourceNoMachine', { machine: listWord(standIn.name) }) : t('job.sampleSource')
+  return standIn ? t(`${words}.sampleSourceNoMachine`, { machine: listWord(standIn.name) }) : t(`${words}.sampleSource`)
 }
 
 /** A time the API returns (ISO 8601 with its UTC offset) in this computer's own time zone, or in `timeZone`. */

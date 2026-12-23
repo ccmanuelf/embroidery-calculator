@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { IconRuler2 } from '@tabler/icons-vue'
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { api } from '@/api'
 import AppShell from '@/components/shared/AppShell.vue'
@@ -12,10 +12,12 @@ import ResultPanel from '@/screens/ResultPanel.vue'
 import ResultsScreen from '@/screens/ResultsScreen.vue'
 import SettingsScreen from '@/screens/SettingsScreen.vue'
 import SignInScreen from '@/screens/SignInScreen.vue'
+import SimpleScreen from '@/screens/SimpleScreen.vue'
 import { atLeast, errorText, loadMe, setUnits, store } from '@/store'
 
 const { t } = useI18n()
-const tab = ref('calculate')
+// The quick answer is the first screen for every role (owner, Dec 23); the full planner is the Calculate tab.
+const tab = ref('simple')
 const failed = ref('')
 
 const metric = computed(() => store.units === 'metric')
@@ -32,8 +34,15 @@ async function start() {
 
 async function signOut() {
   await api.signOut()
-  tab.value = 'calculate'
+  tab.value = 'simple'
   await start()
+}
+
+// "Open the full planner" on the quick answer: the Calculate tab, filled with that order, from its top.
+async function openPlanner() {
+  tab.value = 'calculate'
+  await nextTick()
+  window.scrollTo({ top: 0 })
 }
 
 function openResult(id: number) {
@@ -63,6 +72,7 @@ onMounted(start)
       <Tabs v-model="tab">
         <div class="shell-wrap tabbar">
           <TabsList class="max-w-full flex-wrap justify-start group-data-horizontal/tabs:h-auto">
+            <TabsTrigger value="simple">{{ t('tabs.simple') }}</TabsTrigger>
             <TabsTrigger value="calculate">{{ t('tabs.calculate') }}</TabsTrigger>
             <TabsTrigger value="results">{{ t('tabs.results') }}</TabsTrigger>
             <TabsTrigger value="settings">{{ t('tabs.settings') }}</TabsTrigger>
@@ -74,6 +84,9 @@ onMounted(start)
           </span>
           <button v-if="store.me.mode === 'team'" type="button" class="obtn" @click="signOut">{{ t('who.signOut') }}</button>
         </div>
+        <TabsContent value="simple">
+          <SimpleScreen @open-planner="openPlanner" />
+        </TabsContent>
         <TabsContent value="calculate">
           <CalculateScreen />
         </TabsContent>

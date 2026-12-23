@@ -1,5 +1,5 @@
 // What the embroidery screens share: the sample order, how numbers are written, and the answer read from a result.
-import type { DesignFile, Inputs, Lists, Picture, ResultView, Units } from '@/api'
+import type { ColorRow, DesignFile, Inputs, Lists, Picture, PictureEstimate, ResultView, RunBody, Units } from '@/api'
 
 /** The fields only the person can know. Every other input falls back to a default, which the result names. */
 export const requiredFields = ['stitches', 'colors', 'quantity'] as const
@@ -80,6 +80,40 @@ export function payload(inputs: Inputs): Partial<Inputs> {
       out[key] = value
   }
   return out as Partial<Inputs>
+}
+
+/** What the job screen holds for one run: the job, its color rows, the logo's file or picture, and the one-run
+ * settings. */
+export interface JobState {
+  name: string
+  job: Inputs
+  colorRows: ColorRow[]
+  designFile: DesignFile | null
+  picture: Picture | null
+  pictureEstimate: PictureEstimate | null
+  oneRun: Record<string, string | boolean>
+  /** PowerUser and Admin: their one-run settings go with the run. */
+  canOverride: boolean
+}
+
+/**
+ * The body the job screen sends to the backend for a run, built in one place so the quick answer screen sends the
+ * same body for the same order (lib/simple.ts). Only the color rows with stitches and a thread item go; the design
+ * file goes when one was read, and the picture once its stitches are estimated, so the result compares the numbers it
+ * filled.
+ */
+export function runBody(state: JobState): RunBody {
+  const inputs: Partial<Inputs> = payload(state.job)
+  const rows = state.colorRows
+    .filter(row => String(row.stitches).trim() !== '' && row.thread_item_id !== '')
+    .map(({ stitches, thread_item_id }) => ({ stitches, thread_item_id }))
+  if (rows.length)
+    inputs.stitches_per_color = rows
+  if (state.designFile)
+    inputs.design_file = state.designFile
+  if (state.picture && state.pictureEstimate)
+    inputs.picture = state.picture
+  return { name: state.name, inputs, one_run: state.canOverride ? { ...state.oneRun } : {} }
 }
 
 export function hasRequired(inputs: Inputs) {

@@ -53,7 +53,9 @@ watchEffect(() => {
             />
           </div>
         </div>
-        <div class="flex flex-nowrap items-center gap-2 @max-[700px]:w-full @max-[700px]:gap-1.5" data-testid="shell-controls">
+        <!-- At 380 px and under (a 360 px phone), the buttons' side padding narrows, so the row of controls stays inside
+             the screen in Spanish too, whose words are the longer. -->
+        <div class="flex flex-nowrap items-center gap-2 @max-[700px]:w-full @max-[700px]:gap-1.5 @max-[380px]:[&_.seg_button]:px-2 @max-[380px]:[&_.tbtn]:px-2" data-testid="shell-controls">
           <slot name="controls" />
           <div class="seg" role="group" :aria-label="t('shell.language')">
             <button
