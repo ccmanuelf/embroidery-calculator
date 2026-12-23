@@ -35,19 +35,22 @@ M_PER_IN = 0.0254
 
 
 def shown_parts(total: float, total_expr: str | None, parts: list[tuple[float, str | None]],
-                places: int = 2) -> list[tuple[float, str | None]]:
+                places: int = 2, keep: frozenset[int] = frozenset()) -> list[tuple[float, str | None]]:
     """Parts of a total, shown so they add up to the total as shown: each part is rounded, and the hundredths the
     rounded parts miss go one each to the parts whose rounding moved them furthest the other way (largest remainder).
-    The figures are not changed, only what is shown. With every expression given, each part also comes as a workbook
-    expression that gives the same with ROUND, so a recalculated sheet reads as the typed report."""
+    A part in `keep` is a figure shown elsewhere on its own (the math view's sewing time), so it keeps its own rounded
+    value and takes no hundredth: every copy of it reads the same (sweep, Dec 23). The figures are not changed, only
+    what is shown. With every expression given, each part also comes as a workbook expression that gives the same with
+    ROUND, so a recalculated sheet reads as the typed report."""
     def rnd(x: float) -> float:
         return mathview.rounded(x, places)
     step = 10 ** -places
     shown = [rnd(p) for p, _ in parts]
     missing = round((rnd(total) - sum(shown)) / step)
-    order = sorted(range(len(parts)), key=lambda k: (parts[k][0] - shown[k]) * (1 if missing > 0 else -1),
-                   reverse=True)
-    for k in order[:abs(missing)]:
+    free = [k for k in range(len(parts)) if k not in keep]
+    order = sorted(free, key=lambda k: (parts[k][0] - shown[k]) * (1 if missing > 0 else -1), reverse=True)
+    for n in range(abs(missing)):
+        k = order[n % len(order)]
         shown[k] = mathview.rounded(shown[k] + step * (1 if missing > 0 else -1), places)
     exprs: list[str | None] = [None] * len(parts)
     if total_expr is not None and len(parts) == 2 and all(e is not None for _, e in parts):
@@ -55,16 +58,25 @@ def shown_parts(total: float, total_expr: str | None, parts: list[tuple[float, s
         r = lambda e: f"ROUND({e},{places})"  # noqa: E731
         gap = f"ROUND({r(total_expr)}-{r(ae)}-{r(be)},{places})"
         ka, kb = f"(({ae})-{r(ae)})", f"(({be})-{r(be)})"
-        exprs = [f"{r(ae)}+IF({gap}>0,IF({ka}>={kb},{gap},0),IF({gap}<0,IF({ka}<={kb},{gap},0),0))",
-                 f"{r(be)}+IF({gap}>0,IF({ka}>={kb},0,{gap}),IF({gap}<0,IF({ka}<={kb},0,{gap}),0))"]
+        if keep == {0}:
+            exprs = [r(ae), f"{r(be)}+{gap}"]
+        elif keep == {1}:
+            exprs = [f"{r(ae)}+{gap}", r(be)]
+        else:
+            exprs = [f"{r(ae)}+IF({gap}>0,IF({ka}>={kb},{gap},0),IF({gap}<0,IF({ka}<={kb},{gap},0),0))",
+                     f"{r(be)}+IF({gap}>0,IF({ka}>={kb},0,{gap}),IF({gap}<0,IF({ka}<={kb},0,{gap}),0))"]
     return list(zip(shown, exprs, strict=True))
 
 
-def plain(value: float) -> str:
+# Settings that hold a year: a year never takes a thousands separator ("2027", not "2,027"; sweep, Dec 23).
+YEAR_SETTINGS = frozenset({"plan_year"})
+
+
+def plain(value: float, grouping: bool = True) -> str:
     """A setting's or list's own value as typed: its shortest decimal form, a comma between thousands, no exponent and
-    no trailing zeros (20,000; 1,000,000; 2.5), never rounded."""
+    no trailing zeros (20,000; 1,000,000; 2.5), never rounded. A year passes grouping=False: 2027."""
     exact = Decimal(repr(float(value))).normalize()
-    text = f"{exact:,f}"
+    text = f"{exact:,f}" if grouping else f"{exact:f}"
     return text.rstrip("0").rstrip(".") if "." in text else text
 
 
@@ -297,7 +309,7 @@ def settings_rows(view: dict, lang: str) -> list[list[str]]:
             flags.append(w["one_run"])
         value = s["value"]
         yes_no = REPORT[lang]
-        shown = "" if value is None else ((yes_no["yes"] if value else yes_no["no"]) if isinstance(value, bool) else plain(value)
+        shown = "" if value is None else ((yes_no["yes"] if value else yes_no["no"]) if isinstance(value, bool) else plain(value, s["name"] not in YEAR_SETTINGS)
                                           if isinstance(value, (int, float)) else CHOICE_WORDS[lang].get(value, str(value)))
         source = SOURCES[lang].get(s["source"], s["source"])
         if s["name"] == "machine_hours_per_week" and value is None:
@@ -1231,7 +1243,7 @@ def pdf_report(view: dict, lang: str, units: str) -> report_kit.Report:
             if isinstance(v, bool):
                 value = x["on"] if v else x["off"]
             elif isinstance(v, (int, float)):
-                value = f'{plain(v)} {unit}'.strip()
+                value = f'{plain(v, name not in YEAR_SETTINGS)} {unit}'.strip()
             else:
                 value = CHOICE_WORDS[lang].get(v, str(v))
         tags = []
@@ -1485,8 +1497,10 @@ def pdf_report(view: dict, lang: str, units: str) -> report_kit.Report:
                                             [x["typed"] if typed else x["calculated"]],
                                             live=L("{v}", v=("bobbin_typed" if typed else "bobbin_lasts", 0))))
     # Sewing and stops add up to the cycle as shown (one rule for parts of a total, Dec 23); no figure changes.
+    # Sewing is also the math view's own figure, so it keeps its own rounding and stops take the gap (sweep, Dec 23).
     (sew_shown, sew_expr), (stops_shown, stops_expr) = shown_parts(
-        m["cycle_min"], "cycle_min", [(m["sew_min"], "sew_min"), (stops_min, "cycle_min-sew_min")])
+        m["cycle_min"], "cycle_min", [(m["sew_min"], "sew_min"), (stops_min, "cycle_min-sew_min")],
+        keep=frozenset({0}))
     cycle = K.Section(
         "cycle", "palette", x["logo"], x["q_logo"], cycle_conditions,
         answer=K.Answer(x["cycle_label"], _num(m["cycle_min"], 2), x["min_cycle"],

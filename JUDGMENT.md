@@ -175,3 +175,10 @@ What reviews changed. One entry per change a review made, in the same commit as 
     sheet.
   - Caught by: the reviewer agent.
   - Decision: settled by the agent: both read the value to 15 significant digits and round half up, with tests.
+- **2026-12-23 — Sewing time reads the same in the split and in the math** (pull request #21)
+  - Produced: the cycle's split took the missing hundredth from sewing, so the PDF read 35.76 min of sewing.
+  - Wrong: the math view shows sewing on its own line as 35.77; one figure read two ways. The two parts tied, and the
+    tie went to the part shown elsewhere.
+  - Caught by: the owner's browser sweep of the four calculators.
+  - Decision: settled by the agent under the owner's rounding rule: sewing keeps its own rounding and stops take the
+    gap, in the PDF and in the XLSX's live line, with tests; no figure changes.

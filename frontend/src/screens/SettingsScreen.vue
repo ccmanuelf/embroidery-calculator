@@ -83,7 +83,9 @@ function defaultText(name: string) {
 }
 
 function listColumns(name: typeof LIST_NAMES[number]): ColDef[] {
-  const fields = Object.keys(s.value.lists[name][0] ?? lists.value[name][0] ?? { id: '', name: '' })
+  // A row's id ("hoop-1") is a code, not a word: the grid shows the row's name, and the id stays as stored (a new row
+  // gets one by itself, below), so no code reads where a name belongs (sweep, Dec 23).
+  const fields = Object.keys(s.value.lists[name][0] ?? lists.value[name][0] ?? { id: '', name: '' }).filter(field => field !== 'id')
   return fields.map(field => ({
     field,
     headerName: t(`settings.fields.${field}`),

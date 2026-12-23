@@ -510,8 +510,10 @@ def export_result(result_id: int, fmt: str, lang: str = Query("en", pattern="^(e
     maker, media = makers[fmt]
     view = exports.in_language(view, lang)
     view["name"] = exports.shown_name(view["name"], lang, view["id"])
+    # The file's name in the export's language; the hand-off file above keeps its English name by design.
+    stem = "resultado" if lang == "es" else "result"
     return Response(maker(view, lang, units), media_type=media,
-                    headers={"Content-Disposition": f'attachment; filename="result-{result_id}.{fmt}"'})
+                    headers={"Content-Disposition": f'attachment; filename="{stem}-{result_id}.{fmt}"'})
 
 
 # ---------------------------------------------------------------- accounts

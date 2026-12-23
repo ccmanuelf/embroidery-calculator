@@ -138,6 +138,17 @@ test('the settings show each default the way its dropdown names it', async ({ pa
   await expect(page.getByText('Default sheet', { exact: true })).toHaveCount(0)
 })
 
+test('the lists name each row and show no row code, in both languages', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('tab', { name: 'Settings and lists' }).click()
+  const hoops = page.locator('[data-list="hoops"]')
+  await expect(hoops.getByText('Hoop 1', { exact: true })).toBeVisible()
+  await expect(page.getByText(/^(hoop|thread|machine|bobbin)-\d+$/)).toHaveCount(0)
+  await page.getByRole('button', { name: 'Spanish' }).click()
+  await expect(hoops.getByText('Bastidor 1', { exact: true })).toBeVisible()
+  await expect(page.getByText(/^(hoop|thread|machine|bobbin)-\d+$/)).toHaveCount(0)
+})
+
 test('the math behind every number shows each formula with this run\'s numbers', async ({ page }) => {
   await workedJob(page)
   const math = page.getByTestId('math')
