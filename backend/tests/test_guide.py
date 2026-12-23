@@ -85,10 +85,11 @@ def test_every_worked_example_matches_the_calculator(app, lang):
 
 
 # The quick answer's worked example (SPEC S12): a ```simple-example block, its inputs in the quick answer's own words
-# (the job screen's labels, and the due-date button it presses), its expectations in the words the answer shows them
-# with. Run through the API with the inputs the screen sends; tests/unit/simple.test.ts shows the screen sends exactly
-# those, and the e2e quick answer test reads the same lines off the screen.
-SIMPLE_INPUTS = {"stitches": "stitches", "colors": "colors", "quantity": "quantity", "machine": "machine_id"}
+# (the job screen's labels, the sample's machine, which the screen has no field for, and the due-date button it presses),
+# its expectations in the words the answer shows them with. Run through the API with the inputs the screen sends;
+# tests/unit/simple.test.ts shows the screen sends exactly those, and the e2e quick answer test reads the same lines off
+# the screen.
+SIMPLE_INPUTS = {"stitches": "stitches", "colors": "colors", "quantity": "quantity"}
 
 
 def simple_examples(lang: str) -> list[dict]:
@@ -124,7 +125,7 @@ def test_the_quick_answer_example_matches_the_calculator(app, lang):
                         headers={"Origin": "http://127.0.0.1:8712"})
     words = json.loads((LOCALES / f"{lang}.json").read_text(encoding="utf-8"))
     job, simple, answer = words["job"], words["simple"], words["answer"]
-    by_label = {job[key]: field for key, field in SIMPLE_INPUTS.items()}
+    by_label = {job[key]: field for key, field in SIMPLE_INPUTS.items()} | {simple["sampleMachine"]: "machine_id"}
     due_by_label = {text: int(days) for days, text in simple["dueIn"].items()}
     settings = client.get("/api/settings").json()
     shipped = settings["labels"][lang]["lists"]

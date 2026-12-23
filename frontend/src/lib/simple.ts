@@ -57,6 +57,23 @@ export function dayAfter(today: Date, days: number) {
   return isoDay(day)
 }
 
+/** Whether the date field holds a whole calendar day (YYYY-MM-DD that names a real day). */
+export function isRealDay(text: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text))
+    return false
+  const [year, month, day] = text.split('-').map(Number) as [number, number, number]
+  return isoDay(new Date(year, month - 1, day)) === text
+}
+
+/** The due date once the date field is left: the day it holds, or, when it was cleared or holds no whole day, the
+ * pressed button's (or the sample's one week when no button was pressed), so the field never sits blank while another
+ * date is in use. */
+export function pickedDue(current: Due, typed: string): Due {
+  if (isRealDay(typed))
+    return { date: typed }
+  return 'days' in current ? current : { days: SAMPLE_DUE_DAYS }
+}
+
 /** The order's due date as the job screen's date field holds it. */
 export function dueDate(due: Due, today: Date) {
   return 'days' in due ? dayAfter(today, due.days) : due.date

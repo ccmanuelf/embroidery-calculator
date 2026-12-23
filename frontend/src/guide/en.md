@@ -14,7 +14,7 @@ The big number is the heads of that machine's kind that would finish the order b
 Stitch count per logo: 7340
 Colors: 1
 Order quantity (pieces): 2100
-Machine: Machine 4
+Machine (the sample's): Machine 4
 When is it due?: In 1 week
 => Heads it takes to make the date: 8 heads of this kind and 2 people
 => Pieces a shift, per head: 48.0

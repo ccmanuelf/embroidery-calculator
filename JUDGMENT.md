@@ -189,3 +189,18 @@ What reviews changed. One entry per change a review made, in the same commit as 
   - Caught by: the reviewer agent.
   - Decision: settled by the agent: the fault names the list, the row's number and its name (a shipped name in the
     page's language), with tests on the API and the page's message.
+- **2026-12-23 — A cleared due date goes back to the date in use** (pull request #24)
+  - Produced: the quick answer's date field ignored a blank or partial date, so it could sit blank while the old date
+    stayed in use.
+  - Wrong: the screen showed no date while the answer was figured for one.
+  - Caught by: the reviewer agent.
+  - Decision: settled by the agent: once the field is left, a blank or partial date goes back to the pressed button's
+    date, or the sample's one week, and the field shows it again, with tests.
+- **2026-12-23 — Undo covers the last inputs the planner had not opened yet** (pull request #24)
+  - Produced: "Open the full planner" offered Undo only for an order the Calculate tab already held this visit.
+  - Wrong: a person who had not opened the Calculate tab yet lost the last inputs it would have opened on, with no
+    Undo.
+  - Caught by: the reviewer agent.
+  - Decision: settled by the agent: before the tab has opened, the person's last inputs (unless they are the sample)
+    are read first and the same Undo puts them back, with tests; the Calculate tab loads them through the same
+    function.

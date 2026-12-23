@@ -105,7 +105,7 @@ test('the guide\'s quick answer example reads the same on the screen', async ({ 
   await expect(page.getByTestId('simple-colors')).toHaveValue(inputs[en.job.colors])
   await expect(page.getByTestId('simple-quantity')).toHaveValue(inputs[en.job.quantity])
   await page.getByRole('button', { name: inputs[en.simple.dueStep] }).click()
-  await expect(page.getByTestId('simple-verdict')).toContainText(inputs[en.job.machine])
+  await expect(page.getByTestId('simple-verdict')).toContainText(inputs[en.simple.sampleMachine])
   const card = page.getByTestId('answer-card')
   const big = `${await card.getByTestId('answer-value').textContent()} ${await card.locator('.unit').textContent()} ${await card.getByTestId('answer-second').textContent()}`
   expect(big).toBe(expects[en.simple.label])

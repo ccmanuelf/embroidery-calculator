@@ -6,13 +6,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApp, h, nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 import { api } from '@/api'
-import { fillKept, kept } from '@/lib/calcState'
+import { fillKept, kept, ownLastInputs } from '@/lib/calcState'
 import { blankInputs, runBody, SAMPLE, sampleInputs } from '@/lib/embroidery'
-import { blankOrder, dayAfter, DUE_DAYS, editField, isSample, readOrder, SAMPLE_DUE_DAYS, sampleOrder, settingsUsed, simpleAnswer, simpleBody, simpleJob, simpleSteps } from '@/lib/simple'
+import { blankOrder, dayAfter, DUE_DAYS, editField, isRealDay, isSample, pickedDue, readOrder, SAMPLE_DUE_DAYS, sampleOrder, settingsUsed, simpleAnswer, simpleBody, simpleJob, simpleSteps } from '@/lib/simple'
 import en from '@/locales/en.json'
 import es from '@/locales/es.json'
 import SimpleScreen from '@/screens/SimpleScreen.vue'
 import { store } from '@/store'
+import { useUndoNote } from '@/composables/useUndoNote'
 
 // The quick answer (SPEC S12, AC22) sends the backend the very body the Calculate tab sends for the same order, so
 // every figure it shows is the Calculate tab's own. These tests build the Calculate tab's body the way that tab builds
@@ -135,6 +136,26 @@ describe('the quick answer sends the Calculate tab\'s own body', () => {
     fillKept('team:pat', { ...blankInputs(), stitches: '5000', colors: '2', quantity: '300' }, false)
     expect(fillKept('team:sam', simpleJob(sampleOrder(), LISTS, ABOUT.en, new Date()), true).replacedOwn).toBe(false)
   })
+
+  it('and, before the Calculate tab has opened, Undo puts back the person\'s last inputs the backend keeps', () => {
+    const mine = { ...blankInputs(), stitches: 5000, colors: 2, quantity: 300, topping: true, stitches_per_color: [{ stitches: 3000, thread_item_id: '' }, { stitches: 2000, thread_item_id: '' }] } as any
+    kept.owner.value = null
+    const last = ownLastInputs(mine, LISTS, [ABOUT.en, ABOUT.es])
+    expect(last).toBe(mine)
+    const filled = fillKept('team:pat', simpleJob(sampleOrder(), LISTS, ABOUT.en, new Date()), true, last)
+    expect(filled.replacedOwn).toBe(true)
+    expect(kept.job.stitches).toBe('7340')
+    filled.undo()
+    expect([kept.owner.value, kept.job.stitches, kept.job.quantity, kept.job.topping, kept.sample.value]).toEqual(['team:pat', '5000', '300', true, false])
+    expect(kept.colorRows.value.map(row => row.stitches)).toEqual(['3000', '2000'])
+    // No last inputs, or the sample saved as last inputs (in either language, any due date): nothing of the person's own
+    expect(ownLastInputs(null, LISTS, [ABOUT.en, ABOUT.es])).toBeNull()
+    expect(ownLastInputs({ ...sampleInputs(LISTS, ABOUT.es), due_date: '2027-01-15' }, LISTS, [ABOUT.en, ABOUT.es])).toBeNull()
+    expect(ownLastInputs({ ...sampleInputs(LISTS, ABOUT.en), quantity: '500' }, LISTS, [ABOUT.en, ABOUT.es])).not.toBeNull()
+    expect(ownLastInputs({ ...sampleInputs(LISTS, ABOUT.en), product: 'Polo' }, LISTS, [ABOUT.en, ABOUT.es])).not.toBeNull()
+    kept.owner.value = null
+    expect(fillKept('team:pat', simpleJob(sampleOrder(), LISTS, ABOUT.en, new Date()), true, null).replacedOwn).toBe(false)
+  })
 })
 
 describe('the quick answer\'s order', () => {
@@ -154,6 +175,14 @@ describe('the quick answer\'s order', () => {
     expect(readOrder({ ...sampleOrder(), stitches: 7 })).toBeNull()
     expect(readOrder('text')).toBeNull()
     expect(readOrder({ ...blankOrder({ date: '2027-01-15' }), stitches: '9' })).toEqual({ ...blankOrder({ date: '2027-01-15' }), stitches: '9' })
+  })
+
+  it('goes back to the pressed button\'s date, or one week, when the date field is cleared or holds no whole day', () => {
+    expect(pickedDue({ days: 3 }, '')).toEqual({ days: 3 })
+    expect(pickedDue({ date: '2027-01-15' }, '')).toEqual({ days: SAMPLE_DUE_DAYS })
+    expect(pickedDue({ days: 14 }, '2027-02-31')).toEqual({ days: 14 })
+    expect(pickedDue({ days: 3 }, '2027-01-15')).toEqual({ date: '2027-01-15' })
+    expect([isRealDay('2028-02-29'), isRealDay('2027-02-29'), isRealDay('2027-1-5'), isRealDay('')]).toEqual([true, false, false, false])
   })
 
   it('offers the due-date buttons the words name, in both languages', () => {
@@ -233,7 +262,7 @@ describe('the guide\'s quick answer example', () => {
         stitches: inputs[words.job.stitches],
         colors: inputs[words.job.colors],
         quantity: inputs[words.job.quantity],
-        machine: inputs[words.job.machine],
+        machine: inputs[words.simple.sampleMachine],
         due: dayAfter(today, 7),
       })
     })
@@ -284,5 +313,55 @@ describe('the quick answer screen', () => {
     // The sample loads first, and the week button is pressed
     expect(host.querySelector('[data-testid="due-7"]')!.getAttribute('aria-pressed')).toBe('true')
     expect((host.querySelector('[data-testid="simple-stitches"]') as HTMLInputElement).value).toBe('7340')
+  })
+
+  it('shows the date in use again when the date field is cleared', async () => {
+    vi.spyOn(api, 'preview').mockResolvedValue(VIEW)
+    const host = await render('creator')
+    const field = host.querySelector('[data-testid="simple-date"]') as HTMLInputElement
+    const leave = async (value: string) => {
+      field.value = value
+      field.dispatchEvent(new Event('input'))
+      field.dispatchEvent(new Event('change'))
+      await nextTick()
+      await nextTick()
+    }
+    // A button pressed: the field goes back to its date and the button stays pressed
+    ;(host.querySelector('[data-testid="due-3"]') as HTMLButtonElement).click()
+    await leave('')
+    expect(field.value).toBe(dayAfter(new Date(), 3))
+    expect(host.querySelector('[data-testid="due-3"]')!.getAttribute('aria-pressed')).toBe('true')
+    // A date picked, then cleared: the sample's one week
+    await leave(dayAfter(new Date(), 40))
+    expect(host.querySelector('[data-testid="due-3"]')!.getAttribute('aria-pressed')).toBe('false')
+    await leave('')
+    expect(field.value).toBe(dayAfter(new Date(), SAMPLE_DUE_DAYS))
+    expect(host.querySelector(`[data-testid="due-${SAMPLE_DUE_DAYS}"]`)!.getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('writes the heads and people to make the date with the page\'s number format', async () => {
+    const big = structuredClone(VIEW) as any
+    big.output.due.heads_needed = 1234
+    big.output.due.people_needed = 1500
+    vi.spyOn(api, 'preview').mockResolvedValue(big)
+    const host = await render('creator')
+    await vi.waitFor(() => expect(host.querySelector('[data-testid="answer-value"]')?.textContent).toBe('1,234'))
+    const text = (id: string) => host.querySelector(`[data-testid="${id}"]`)!.textContent!.replace(/\s+/g, ' ').trim()
+    expect(text('answer-second')).toBe('and 1,500 people')
+    expect(text('simple-verdict')).toContain('plan 1,234 heads of this kind and 1,500 people')
+  })
+
+  it('offers Undo for the person\'s last inputs when "Open the full planner" fills a Calculate tab not yet opened', async () => {
+    vi.spyOn(api, 'preview').mockResolvedValue(VIEW)
+    vi.spyOn(api, 'lastInputs').mockResolvedValue({ inputs: { ...blankInputs(), stitches: '5000', colors: '2', quantity: '300' }, picture_outdated: false })
+    kept.owner.value = null
+    const host = await render('creator')
+    await vi.waitFor(() => expect(host.querySelector('[data-testid="open-planner"]')).not.toBeNull())
+    ;(host.querySelector('[data-testid="open-planner"]') as HTMLButtonElement).click()
+    const note = useUndoNote()
+    await vi.waitFor(() => expect(note.current.value?.text).toBe(en.simple.filled))
+    expect(kept.job.stitches).toBe('7340')
+    note.undo()
+    expect([kept.owner.value, kept.job.stitches, kept.job.quantity]).toEqual(['team:pat', '5000', '300'])
   })
 })

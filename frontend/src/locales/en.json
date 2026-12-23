@@ -546,6 +546,7 @@
     "hide": "Hide how it's figured",
     "uses": "What it uses",
     "machineLine": "{machine}: {heads} {headWord}, {speed} stitches a minute",
+    "sampleMachine": "Machine (the sample's)",
     "usesNote": "These come from Settings and lists, as in the full planner; a PowerUser or an Admin can change each one there.",
     "steps": "Each step, with this order's numbers",
     "planner": "Open the full planner: every input, the materials, the math and the exports",

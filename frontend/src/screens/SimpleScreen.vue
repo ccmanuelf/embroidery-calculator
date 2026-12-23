@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Lang, ResultView } from '@/api'
+import type { Inputs, Lang, ResultView } from '@/api'
 import type { SimpleField, SimpleOrder } from '@/lib/simple'
 import type { Formula } from '@/lib/formula'
 import { IconCalendarEvent, IconChevronDown, IconCircleCheck, IconClipboardList, IconClockHour4, IconMathFunction, IconPalette, IconStack2, IconUsers } from '@tabler/icons-vue'
@@ -12,9 +12,9 @@ import SampleNote from '@/components/calc/SampleNote.vue'
 import { api } from '@/api'
 import { motionAllowed } from '@/composables/useMotion'
 import { useUndoNote } from '@/composables/useUndoNote'
-import { fillKept } from '@/lib/calcState'
+import { fillKept, kept, ownLastInputs } from '@/lib/calcState'
 import { hasRequired, numberFormat } from '@/lib/embroidery'
-import { blankOrder, dayAfter, DUE_DAYS, dueDate, editField, isSample, readOrder, sampleOrder, settingsUsed, shownFields, SIMPLE_FIELDS, simpleAnswer, simpleBody, simpleJob, simpleSteps } from '@/lib/simple'
+import { blankOrder, dayAfter, DUE_DAYS, dueDate, editField, isRealDay, isSample, pickedDue, readOrder, sampleOrder, settingsUsed, shownFields, SIMPLE_FIELDS, simpleAnswer, simpleBody, simpleJob, simpleSteps } from '@/lib/simple'
 import { sampleSourceLine } from '@/lib/words'
 import { atLeast, errorText, store } from '@/store'
 
@@ -68,9 +68,20 @@ function setField(field: SimpleField, value: string) {
 function pickDays(days: number) {
   order.value = { ...order.value, due: { days } }
 }
+// While the person types, a whole day takes effect at once; once they leave the field, a cleared or partial date goes
+// back to the pressed button's date (or one week), and the field shows the date in use again.
 function pickDate(date: string) {
-  if (/^\d{4}-\d{2}-\d{2}$/.test(date))
+  if (isRealDay(date))
     order.value = { ...order.value, due: { date } }
+}
+function leaveDate(field: HTMLInputElement) {
+  const due = pickedDue(order.value.due, field.value)
+  if (JSON.stringify(due) !== JSON.stringify(order.value.due))
+    order.value = { ...order.value, due }
+  nextTick(() => {
+    if (field.value !== shownDate.value)
+      field.value = shownDate.value
+  })
 }
 const shownDate = computed(() => dueDate(order.value.due, new Date()))
 const tomorrow = computed(() => dayAfter(new Date(), 1))
@@ -134,7 +145,7 @@ const a = computed(() => simpleAnswer(view.value))
 const headWord = (n: number) => t('answer.headWord', n)
 const people = computed(() => {
   const x = a.value
-  return x && x.peopleNeeded != null ? { people: x.peopleNeeded, peopleWord: t('answer.personWord', x.peopleNeeded) } : null
+  return x && x.peopleNeeded != null ? { people: num.value(x.peopleNeeded, 0), peopleWord: t('answer.personWord', x.peopleNeeded) } : null
 })
 const value = computed(() => (a.value ? num.value(a.value.headsNeeded, 0) : null))
 const unit = computed(() => (a.value ? t('simple.unit', a.value.headsNeeded) : ''))
@@ -150,7 +161,7 @@ const verdict = computed(() => {
     : t('simple.short', {
         ...machine,
         short: num.value(-x.hoursSpare, 2),
-        heads: x.headsNeeded,
+        heads: num.value(x.headsNeeded, 0),
         headWord: headWord(x.headsNeeded),
         andPeople: people.value ? t('simple.andPeople', people.value) : '',
       })
@@ -173,8 +184,25 @@ const machineLine = computed(() => {
 })
 const asFormula = (f: unknown) => f as Formula
 
-function openPlanner() {
-  const filled = fillKept(owner, job(), sample.value)
+// When the Calculate tab has not opened yet for this person, it would have opened on their last inputs as the backend
+// keeps them; those are fetched first, so an order of their own among them gets the same Undo.
+let opening = false
+async function openPlanner() {
+  if (opening)
+    return
+  opening = true
+  let last: Partial<Inputs> | null = null
+  if (kept.owner.value !== owner) {
+    try {
+      const samples = (['en', 'es'] as const).map(lang => ({ product: t('sample.product', {}, { locale: lang }), description: t('sample.description', {}, { locale: lang }) }))
+      last = ownLastInputs((await api.lastInputs()).inputs, lists.value, samples)
+    }
+    catch {
+      // Without them the planner still opens with this order; there is nothing to offer back.
+    }
+  }
+  opening = false
+  const filled = fillKept(owner, job(), sample.value, last)
   if (filled.replacedOwn)
     undoNote.show({ text: t('simple.filled'), undoLabel: t('simple.undoFill'), undo: filled.undo, dropOnEdit: true })
   emit('openPlanner')
@@ -241,7 +269,7 @@ function toAnswer() {
             </div>
             <div class="f date">
               <label for="simple-date">{{ t('simple.pickDate') }}</label>
-              <input id="simple-date" type="date" :value="shownDate" :min="tomorrow" data-testid="simple-date" @input="pickDate(($event.target as HTMLInputElement).value)">
+              <input id="simple-date" type="date" :value="shownDate" :min="tomorrow" data-testid="simple-date" @input="pickDate(($event.target as HTMLInputElement).value)" @change="leaveDate($event.target as HTMLInputElement)">
             </div>
           </section>
           <p v-if="problem" role="alert" class="problem" data-testid="simple-problem">{{ problem }}</p>

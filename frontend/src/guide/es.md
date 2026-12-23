@@ -14,7 +14,7 @@ El número grande son las cabezas de ese tipo de máquina que terminarían la or
 Puntadas por logo: 7340
 Colores: 1
 Cantidad de la orden (piezas): 2100
-Máquina: Máquina 4
+Máquina (la de la muestra): Máquina 4
 ¿Para cuándo es?: En 1 semana
 => Cabezas para llegar a la fecha: 8 cabezas de este tipo y 2 personas
 => Piezas por turno, por cabeza: 48.0

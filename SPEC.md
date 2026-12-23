@@ -111,7 +111,8 @@ count; slivers of blended color along an edge are not counted as colors of their
 ### S12 — The quick answer (【M】 Dec 23)
 Given any role, when the app opens, then it opens on the quick answer, before the Calculate tab: one floor question,
 "Will we make the date?" ("¿Llegamos a la fecha?"), with the stitch count of one logo, its colors, the order quantity
-and the due date (buttons for tomorrow, 3 days, 1, 2 and 4 weeks from today, or a date). Every other input takes the
+and the due date (buttons for tomorrow, 3 days, 1, 2 and 4 weeks from today, or a date; a date field left blank or
+without a whole day goes back to the pressed button's date, or one week). Every other input takes the
 Calculate tab's default from Settings and lists; the sample keeps its 21-head machine and made-up product, as on the
 Calculate tab. A new visitor meets the sample due in one week, with the sample note: 8 heads of this kind and 2 people
 make the date, 48.0 pieces a shift per head and 1,008.0 for the whole machine, 16.67 machine hours against the 46.00 to
@@ -119,7 +120,8 @@ the date. Due tomorrow, the answer says the 21 heads are 10.10 h short and that 
 starting the order today at 46.0 machine hours a week, would make it, or a later date. "See how it's figured" (closed
 at first) lists the settings used and the Calculate tab's own steps for the machine time, the rate and the due date,
 with this order's numbers, and ends with "Open the full planner", which opens the Calculate tab with this order filled
-in (with Undo when it replaces an order of the person's own that was not saved). A Reader sees the Calculate tab's
+in (with Undo when it replaces an order of the person's own that was not saved, or, before the Calculate tab has
+opened, the person's last inputs, unless they are the sample). A Reader sees the Calculate tab's
 reader note. The answer's figures are the Calculate tab's for the same order: the screen sends the backend the same
 request the Calculate tab sends, and shows each figure as that tab shows it.
 

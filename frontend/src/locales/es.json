@@ -546,6 +546,7 @@
     "hide": "Ocultar cómo se calcula",
     "uses": "Lo que usa",
     "machineLine": "{machine}: {heads} {headWord}, {speed} puntadas por minuto",
+    "sampleMachine": "Máquina (la de la muestra)",
     "usesNote": "Salen de Configuración y listas, como en el planeador completo; un Usuario avanzado o un Administrador puede cambiar cada uno ahí.",
     "steps": "Cada paso, con los números de esta orden",
     "planner": "Abrir el planeador completo: todos los datos, los materiales, el cálculo y las exportaciones",

@@ -31,7 +31,7 @@ import { api, ApiError } from '@/api'
 import { useGuide } from '@/composables/useGuide'
 import { useUndoNote } from '@/composables/useUndoNote'
 import { blankInputs, DESIGN_FILE_MAX_BYTES, designSize, estimateMoves, hasRequired, numberFormat, otherSideMm, PICTURE_MAX_BYTES, requiredFields, runBody, sampleInputs, sharePercent, shownArea, shownLength, shownName, typedSizeMm } from '@/lib/embroidery'
-import { kept, resetKept } from '@/lib/calcState'
+import { kept, loadLastInputs, resetKept } from '@/lib/calcState'
 import type { KeptRow } from '@/lib/calcState'
 import { isRowPaste, readRows } from '@/lib/paste'
 import { sampleSourceLine } from '@/lib/words'
@@ -86,14 +86,7 @@ onMounted(async () => {
   if (pictureOutdated)
     toast.warning(t('job.pictureOutdated'), { duration: 20000 })
   if (inputs) {
-    for (const key of Object.keys(job) as (keyof Inputs)[]) {
-      const value = inputs[key]
-      if (value !== undefined && value !== null)
-        (job as any)[key] = typeof value === 'boolean' ? value : String(value)
-    }
-    colorRows.value = (inputs.stitches_per_color ?? []).map(row => ({ id: kept.nextRow.value++, stitches: String(row.stitches ?? ''), thread_item_id: row.thread_item_id }))
-    designFile.value = inputs.design_file ?? null
-    picture.value = inputs.picture ?? null
+    loadLastInputs(inputs)
     syncSides()
   }
   else {
@@ -448,6 +441,8 @@ function syncSides() {
   sides.value = { ...sides.value, [pic.size_side]: sideText(pic.size_mm), [other]: sideText(otherSideMm(pic)) }
 }
 watch(() => store.units, syncSides)
+// A picture put back from outside this screen (the quick answer's Undo) shows its sides too.
+watch(picture, syncSides)
 // Back from another tab with a picture kept: its sides show again.
 syncSides()
 function setSide(side: 'width' | 'height', text: string) {
