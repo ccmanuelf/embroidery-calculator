@@ -30,10 +30,11 @@ import ResultDetails from '@/components/embroidery/ResultDetails.vue'
 import { api, ApiError } from '@/api'
 import { useGuide } from '@/composables/useGuide'
 import { useUndoNote } from '@/composables/useUndoNote'
-import { blankInputs, DESIGN_FILE_MAX_BYTES, designSize, estimateMoves, hasRequired, numberFormat, otherSideMm, payload, PICTURE_MAX_BYTES, requiredFields, sampleInputs, sampleStandIn, sharePercent, shownArea, shownLength, shownName, typedSizeMm } from '@/lib/embroidery'
+import { blankInputs, DESIGN_FILE_MAX_BYTES, designSize, estimateMoves, hasRequired, numberFormat, otherSideMm, payload, PICTURE_MAX_BYTES, requiredFields, sampleInputs, sharePercent, shownArea, shownLength, shownName, typedSizeMm } from '@/lib/embroidery'
 import { kept, resetKept } from '@/lib/calcState'
 import type { KeptRow } from '@/lib/calcState'
 import { isRowPaste, readRows } from '@/lib/paste'
+import { sampleSourceLine } from '@/lib/words'
 import { atLeast, choiceLabel, errorText, fieldName, settingLabel, store } from '@/store'
 
 // The job screen in the calculator look: the answer leads and updates while the person types (nothing is saved until
@@ -621,8 +622,7 @@ const threadNames = (row: { id: string, name: string, color?: unknown }) => [row
 // The sample runs on a 21-head machine; on a machine list without one it runs on the first machine and says so
 // (a machine is never added to the person's list).
 const sampleSource = computed(() => {
-  const standIn = sampleStandIn(lists.value)
-  return standIn ? t('job.sampleSourceNoMachine', { machine: listWord(standIn.name) }) : t('job.sampleSource')
+  return sampleSourceLine(lists.value, t, listWord)
 })
 const pasteFields = computed<PasteField[]>(() => [
   { key: 'stitches', kind: 'number', names: ['stitches', 'stitch count', 'puntadas', t('job.colorStitches').toLowerCase()] },

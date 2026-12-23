@@ -727,6 +727,27 @@ def test_only_the_cost_roles_read_version_notes(app):
         assert clients[role].get("/api/settings/versions").json()[0]["note"] == ""
 
 
+def test_a_person_named_like_the_app_with_a_note_typed_as_a_code_is_a_person_and_their_note_stays_private(app):
+    # A person can be named "code:upgrade" or "upgrade" and type a note that looks like one of the app's codes; only a
+    # version the app itself saved reads as the app's, so the note stays private to the roles that see costs.
+    clients = team(app, roles=("reader",))
+    admin = clients["admin"]
+    for name in ("code:upgrade", "upgrade"):
+        assert admin.post("/api/users", json={"username": name, "password": PASSWORD, "role": "poweruser"}).status_code == 200
+        c = local(app)
+        assert c.post("/api/session", json={"username": name, "password": PASSWORD}).status_code == 200
+        assert c.put("/api/settings", json={"settings": {"needle_mm_per_stitch": 5 if name == "upgrade" else 4.5},
+                                            "note": "code:upgrade_shift_hours"}).status_code == 200
+        latest = c.get("/api/settings/versions").json()[0]
+        assert (latest["saved_by"], latest["saved_by_code"]) == (name, None)
+        assert (latest["note"], latest["note_code"]) == ("code:upgrade_shift_hours", None)
+        reader = clients["reader"].get("/api/settings/versions").json()[0]
+        assert (reader["saved_by"], reader["note"], reader["note_code"]) == (name, "", None)
+    # The app's own seed version still reads as the app's, for every role
+    first = clients["reader"].get("/api/settings/versions").json()[-1]
+    assert (first["saved_by_code"], first["note_code"]) == ("seed", "seed")
+
+
 def test_tries_from_one_address_are_limited_across_names(app):
     team(app, roles=())
     c = local(app)

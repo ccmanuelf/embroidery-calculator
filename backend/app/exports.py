@@ -161,6 +161,8 @@ def table_rows(view: dict, lang: str, units: str) -> list[list[str]]:
     if rt:
         crp.append([w["crp"], w["rate_head_hour"], "", "", _num(rt["per_head_hour"], 1), w["pieces"]])
         crp.append([w["crp"], w["shift_length"], "", "", _num(rt["shift_hours"], 1), w["hours"]])
+        if view.get("shift_not_recorded"):
+            crp.append([w["crp"], w["shift_assumed"].format(hours=plain(rt["shift_hours"])), "", "", "", ""])
         crp.append([w["crp"], w["rate_head_shift"], "", "", _num(rt["per_head_shift"], 1), w["pieces"]])
     if op:
         crp.append([w["crp"], w["pieces_per_operator_hour"], "", "", _num(op["pieces_per_operator_hour"], 1),
@@ -1017,9 +1019,9 @@ _XL_REF = re.compile(r'"(?:[^"]|"")*"|([A-Za-z_][A-Za-z0-9_.]*)(\s*\()?')
 
 
 def _xl_round(value: float, places: int) -> float:
-    """Excel's ROUND: halves away from zero."""
-    scale = 10 ** int(places)
-    return math.copysign(math.floor(abs(value) * scale + 0.5 + 1e-9), value) / scale
+    """Excel's ROUND (halves away from zero, on the value read to 15 significant digits): the one rounding rule every
+    shown number follows (mathview.rounded)."""
+    return mathview.rounded(value, int(places))
 
 
 def _cached_values(wb, statics: dict[tuple[str, str], str]) -> dict[tuple[str, str], float | str]:
@@ -1270,6 +1272,9 @@ def pdf_report(view: dict, lang: str, units: str) -> report_kit.Report:
             x["c_hooping"], x["hooping_machine"] if op["hooping"] == "machine" else x["hooping_frames"],
             live=L("{v}", v=(f'IF(on_machine=1,"{x["hooping_machine"]}","{x["hooping_frames"]}")', None)))
     shift_condition = setting("shift_hours", code="shift_h")
+    if view.get("shift_not_recorded"):
+        shift_condition = K.Condition(SETTINGS[lang].get("shift_hours", "shift_hours"),
+                                      f'{plain(out["rate"]["shift_hours"])} h', [w["not_recorded"]], warn=True)
     hours_condition = K.Condition(x["c_hours"], f'{plain(c["machine_hours_per_week"])} h', [hours_tag],
                                   live=L("{v} h", v=("hours_week", None)))
     due_condition = (inp(x["c_due"], "due_date", due_text) if due
@@ -1300,6 +1305,10 @@ def pdf_report(view: dict, lang: str, units: str) -> report_kit.Report:
                                            hour=_num(rt["per_job_hour"], 1), shift=_num(rt["per_job_shift"], 1)))
     rate_live.append(L(x["rate_job"], machine=m["name"], heads=("heads", None), head_word=head_words("heads"),
                        hour=("pieces_hour", 1), shift=("job_pieces_shift", 1)))
+    if view.get("shift_not_recorded"):
+        # A result saved before the shift length existed: its per-shift figures stand on the seed file's 8 h.
+        rate_lines.append(w["shift_assumed"].format(hours=shift_h))
+        rate_live.append(None)
     levels = [(x["level_head"], rt["per_head_shift"])]
     if op:
         levels.append((x["level_operator"], rt["per_operator_shift"]))

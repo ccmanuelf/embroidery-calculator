@@ -128,3 +128,12 @@ def test_cost_formulas_only_where_the_view_carries_costs():
 def test_every_name_has_both_languages():
     for key, (en, es) in mathview.N.items():
         assert en and es, key
+
+
+def test_the_xlsx_stored_values_round_by_the_one_rule():
+    # The value a recalculated sheet's ROUND shows is the value read to 15 significant digits, rounded half up: the
+    # same rule as the page and the PDF, with no nudge that rounds a number just under a half up.
+    from app import exports
+    assert exports._xl_round(0.1249999999995, 2) == mathview.rounded(0.1249999999995, 2) == 0.12
+    assert exports._xl_round(-0.1249999999995, 2) == -0.12
+    assert exports._xl_round(22.985, 2) == 22.99 and exports._xl_round(55 / 8, 2) == 6.88

@@ -111,10 +111,13 @@ export function numberFormat(locale: string) {
       .format(Number.isFinite(value) ? Number(value.toPrecision(15)) : value)
 }
 
-/** A blend's share of the wider type as a percent, as the exports write it: up to two decimals, no trailing zeros. */
+/** A blend's share of the wider type as a percent, as the exports write it: up to two decimals, no trailing zeros,
+ * by the one rounding rule (numberFormat, above): 0.145% shows 0.15. */
 export function sharePercent(share: number, locale: string) {
   const intl = locale === 'es' ? 'es-MX' : 'en-US'
-  return new Intl.NumberFormat(intl, { maximumFractionDigits: 2 }).format(Math.round(share * 10000) / 100)
+  const percent = share * 100
+  return new Intl.NumberFormat(intl, { maximumFractionDigits: 2 })
+    .format(Number.isFinite(percent) ? Number(percent.toPrecision(15)) : percent)
 }
 
 /** The largest design file the page sends, the backend's own limit (backend/app/designfile.py, MAX_BYTES). */

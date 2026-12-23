@@ -121,3 +121,17 @@ describe('the answer, in the floor\'s order', () => {
     expect(host.querySelector('[data-testid="rate-operator"]')).toBeNull()
   })
 })
+
+describe('a result that recorded no shift length', () => {
+  it('says its per-shift figures assume an 8 h shift, in both languages, and a recorded one says nothing', async () => {
+    const old = { ...view(ONE, 1), shift_not_recorded: true } as ResultView
+    expect((await render('en', old)).text('answer-shift-assumed'))
+      .toBe('Per-shift figures assume an 8 h shift: this result did not record a shift length')
+    document.body.innerHTML = ''
+    expect((await render('es', old)).text('answer-shift-assumed'))
+      .toBe('Las cifras por turno suponen un turno de 8 h: este resultado no registró la duración del turno')
+    document.body.innerHTML = ''
+    const { host } = await render('en', view(ONE, 1))
+    expect(host.querySelector('[data-testid="answer-shift-assumed"]')).toBeNull()
+  })
+})

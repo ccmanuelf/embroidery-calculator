@@ -14,7 +14,7 @@ from app import auth, calc, designfile, exports, mathview, picture, record
 from app.labels import screen_labels
 from app.auth import Caller, current_caller, get_db, require
 from app.db import (AppState, LastInputs, Result, SettingsVersion, User, latest_settings, now, stamp,
-                    version_code)
+                    version_codes)
 from app.defaults import cost_settings, default_values, seed_settings
 from app.rules import SOURCE_TAGS, RuleError, check_lists, check_settings, check_value, differs_from_default
 
@@ -39,7 +39,8 @@ def _latest(db: Session) -> SettingsVersion:
     settings = {name: {**{k: seed[name][k] for k in SEED_KEYS if name in seed and k in seed[name] and k not in meta},
                        **meta} for name, meta in current.settings.items()}
     return SettingsVersion(version=current.version, settings=settings, lists=current.lists,
-                           saved_by=current.saved_by, saved_at=current.saved_at, note=current.note)
+                           saved_by=current.saved_by, saved_at=current.saved_at, note=current.note,
+                           by_app=current.by_app)
 
 
 def _bad(code: str, where: str, **params):
@@ -87,9 +88,13 @@ def result_view(r: Result, caller: Caller) -> dict:
         "id": r.id, "name": exports.stored_name(r.id, r.name), "run_by": r.run_by, "run_at": stamp(r.run_at),
         "settings_version": r.settings_version, "inputs": r.inputs,
         "output": _redact_output(calc.with_face(output, values), caller),
+        # A result saved before the rate block and the shift length existed (Dec 20) gets its per-shift figures at the
+        # seed file's 8 h; the page and every export say so, since the result did not record a shift length.
+        "shift_not_recorded": "rate" not in output and not values.get("shift_hours"),
         "settings": settings_rows,
         "lists": r.settings_used["lists"],
-        # A result saved before the shift length existed shows its per-shift rates at the seed file's 8 h.
+        # A result saved before the shift length existed shows its per-shift rates at the seed file's 8 h (said on
+        # screen and in every export through shift_not_recorded, above).
         "settings_values": {"shift_hours": calc.DEFAULT_SHIFT_HOURS,
                             **{k: v for k, v in values.items() if k not in hidden}},
         "one_run_changes": {k: v for k, v in r.one_run_changes.items() if k not in hidden},
@@ -283,8 +288,7 @@ def settings_versions(db: Session = Depends(get_db), caller: Caller = Depends(cu
 
 def _saved(v: SettingsVersion) -> dict:
     """Who saved a version and its note: a person's name and words as written, or the app's own as codes."""
-    by_code = version_code(v.saved_by, True)
-    note_code = version_code(v.note or "", by_code is not None)
+    by_code, note_code = version_codes(v.saved_by, v.note or "", bool(v.by_app))
     return {"saved_by": "" if by_code else v.saved_by, "saved_by_code": by_code,
             "note": "" if note_code else v.note, "note_code": note_code}
 

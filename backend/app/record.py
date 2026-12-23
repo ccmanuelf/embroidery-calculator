@@ -2,7 +2,9 @@
 
 A saved result is never changed (app.db). An older one may lack a key a later version added. Where the result itself
 recorded the value under an older name, it is read from there; anything else stays missing, and the screens and
-exports say "not recorded" in its place or leave its part out with that line. Nothing here works out a figure.
+exports say "not recorded" in its place or leave its part out with that line. Nothing here works out a figure; the
+one figure worked out on open is the per-shift rate of a result saved before the shift length existed (calc.with_face),
+which the screens and exports say assumes an 8 h shift.
 """
 
 from __future__ import annotations

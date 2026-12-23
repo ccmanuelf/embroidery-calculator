@@ -96,6 +96,9 @@ describe('the size the person types', () => {
     expect(sharePercent(0.48, 'en')).toBe('48')
     expect(sharePercent(0.145, 'en')).toBe('14.5')
     expect(sharePercent(0.0525, 'es')).toBe('5.25')
+    // One rounding rule: 0.145% is 0.14499... in binary; read to 15 digits it rounds half up, as the exports write it
+    expect(sharePercent(0.00145, 'en')).toBe('0.15')
+    expect(sharePercent(0.0017499999999999998, 'es')).toBe('0.18')
   })
 })
 

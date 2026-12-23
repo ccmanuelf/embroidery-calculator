@@ -2,9 +2,10 @@
 
 Each fixture under tests/fixtures/old_stores holds the rows one commit's own backend wrote: its seed settings version,
 some saved results and the last inputs, made by running that commit and saving through its API (made-up orders, the
-seed file's placeholder values). The test writes them into a fresh database file in the shape every version shares (no
-column was added since the first build), starts today's app on it, and reads every screen and export: nothing
-crashes, a value the older result did not record says so, and no figure is made up.
+seed file's placeholder values). The test writes them into a fresh database file in the shape every version before
+Dec 23 shares (settings_versions without by_app, the one column added since the first build), starts today's app on
+it, and reads every screen and export: nothing crashes, a value the older result did not record says so, and no figure
+is made up.
 """
 
 import csv
@@ -15,7 +16,8 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
+from openpyxl import load_workbook
+from sqlalchemy import create_engine, inspect, text
 
 from app import db as store
 from app.main import create_app
@@ -43,6 +45,8 @@ def old_store(tmp_path: Path, era: str, rows: dict | None = None) -> TestClient:
         conn.execute(store.Result.__table__.insert(), [{**r, "run_at": _when(r["run_at"])} for r in rows["results"]])
         if rows["last_inputs"]:
             conn.execute(store.LastInputs.__table__.insert(), rows["last_inputs"])
+        # The shape before Dec 23: no by_app column, which today's app adds at start.
+        conn.execute(text("ALTER TABLE settings_versions DROP COLUMN by_app"))
     engine.dispose()
     site = tmp_path / "dist"
     site.mkdir(exist_ok=True)
@@ -154,3 +158,76 @@ def test_a_setting_description_key_an_older_store_lacks_is_read_from_the_seed_ne
     assert s["machine_hours_per_week"]["value"] is None
     # A note the store has stays as stored, and its value is never moved to today's default
     assert s["picture_satin_high"]["note"] == "published high" and s["picture_satin_high"]["value"] == 60
+
+
+@pytest.mark.parametrize("era", ["f12c198", "7f48436", "6e3216b"])
+def test_a_result_that_recorded_no_shift_length_says_its_per_shift_figures_assume_8_h(tmp_path, era):
+    # Saved before the shift length existed (Dec 20): its per-shift figures stand on the seed file's 8 h, and the page
+    # and every export say so instead of presenting them as recorded.
+    c = old_store(tmp_path, era)
+    en = "Per-shift figures assume an 8 h shift: this result did not record a shift length"
+    es = "Las cifras por turno suponen un turno de 8 h: este resultado no registró la duración del turno"
+    view = c.get("/api/results/1?lang=en&units=us").json()
+    assert view["shift_not_recorded"] is True and view["output"]["rate"]["shift_hours"] == 8
+    assert any(row[1] == en for row in view["shown"]["rows"])
+    for lang, words in (("en", en), ("es", es)):
+        got = c.get(f"/api/results/1/export/csv?lang={lang}").content.decode("utf-8-sig")
+        assert words in got
+        text = pdf_text(c.get(f"/api/results/1/export/pdf?lang={lang}").content).replace("\n", " ")
+        assert words in " ".join(text.split())
+        book = load_workbook(io.BytesIO(c.get(f"/api/results/1/export/xlsx?lang={lang}").content))
+        cells = [str(cell.value) for ws in book.worksheets for row in ws.iter_rows() for cell in row if cell.value]
+        assert any(words in v for v in cells)
+
+
+def test_a_result_that_recorded_its_shift_length_carries_no_assumed_shift_note(tmp_path):
+    c = old_store(tmp_path, "7c41f6a")
+    view = c.get("/api/results/1?lang=en&units=us").json()
+    assert view["shift_not_recorded"] is False
+    assert "this result did not record a shift length" not in c.get("/api/results/1/export/csv?lang=en").text
+
+
+def test_a_dec_16_waste_warning_names_no_one_thread(tmp_path):
+    # Before Dec 17 one thread waste served every item and the bobbin; its warning was stored on that shared setting.
+    rows = json.loads((FIXTURES / "f12c198.json").read_text(encoding="utf-8"))
+    rows["results"][0]["output"]["warnings"] = [
+        {"code": "waste_outside", "row": "thread_waste_percent", "params": {"value": 35}}]
+    c = old_store(tmp_path, "edited", rows)
+    en = c.get("/api/results/1?lang=en&units=us").json()["shown"]["warnings"]
+    es = c.get("/api/results/1?lang=es&units=us").json()["shown"]["warnings"]
+    assert en == [["Thread waste", "Thread waste of 35% is outside 5 to 30%."]]
+    assert es == [["Desperdicio de hilo", "El desperdicio de hilo de 35% está fuera de 5 a 30%."]]
+    assert "bobbin" not in c.get("/api/results/1/export/csv?lang=en").text.lower().split("warnings")[-1]
+
+
+def test_an_older_store_gets_the_by_app_column_with_no_stored_value_changed(tmp_path):
+    c = old_store(tmp_path, "6e3216b")
+    path = tmp_path / "6e3216b.sqlite"
+    cols = {col["name"] for col in inspect(create_engine(f"sqlite:///{path}")).get_columns("settings_versions")}
+    assert "by_app" in cols
+    # The upgrades today's app saved are marked; the seed version the older app saved keeps its English words
+    versions = c.get("/api/settings/versions").json()
+    assert versions[-1]["saved_by_code"] == "seed"
+    engine = create_engine(f"sqlite:///{path}")
+    with engine.connect() as conn:
+        seed = conn.execute(text("SELECT saved_by, note, by_app FROM settings_versions WHERE version = 1")).one()
+    assert tuple(seed) == ("seed file", "defaults from the seed file", 0)
+
+
+def test_a_person_named_like_the_app_or_a_note_typed_as_a_code_stays_as_written(tmp_path):
+    rows = json.loads((FIXTURES / "6e3216b.json").read_text(encoding="utf-8"))
+    seed = rows["settings_versions"][0]
+    # Older rows a person saved: a person named "upgrade" or "seed file" with their own note, and a typed "code:" note
+    rows["settings_versions"] += [
+        {**seed, "version": 2, "saved_by": "upgrade", "note": "raised the speed"},
+        {**seed, "version": 3, "saved_by": "seed file", "note": "code:seed"},
+        {**seed, "version": 4, "saved_by": "admin", "note": "code:upgrade_shift_hours"},
+    ]
+    c = old_store(tmp_path, "edited", rows)
+    by_version = {v["version"]: v for v in c.get("/api/settings/versions").json()}
+    assert by_version[1]["saved_by_code"] == "seed" and by_version[1]["note_code"] == "seed"
+    assert (by_version[2]["saved_by"], by_version[2]["saved_by_code"]) == ("upgrade", None)
+    assert (by_version[2]["note"], by_version[2]["note_code"]) == ("raised the speed", None)
+    assert (by_version[3]["saved_by"], by_version[3]["note"], by_version[3]["note_code"]) == \
+        ("seed file", "code:seed", None)
+    assert (by_version[4]["note"], by_version[4]["note_code"]) == ("code:upgrade_shift_hours", None)

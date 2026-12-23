@@ -178,6 +178,7 @@ function seeTheMath() {
           </tr>
         </tbody>
       </table>
+      <p v-if="a && view?.shift_not_recorded" class="pl" data-testid="answer-shift-assumed">{{ t('answer.shiftAssumed', { hours: shiftHours }) }}</p>
     </template>
     <p v-if="a" class="prod" data-testid="answer-product">{{ productLine }}</p>
     <section v-if="time && a" class="part" data-testid="answer-time" aria-labelledby="answer-time-title">

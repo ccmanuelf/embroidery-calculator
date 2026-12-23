@@ -6,7 +6,7 @@ lists and the run's time are read for the screen and the reports; nothing stored
 
 import csv
 import io
-from datetime import UTC, datetime
+from datetime import datetime
 
 from app import exports, labels, mathview
 from app.defaults import seed_lists, seed_settings
@@ -68,8 +68,24 @@ def test_times_carry_their_offset_and_the_reports_print_them_with_their_zone(app
     assert at == exports.local_time(again["run_at"]) and " UTC" in at
     # Solo mode's one user reads as this computer, not as "solo"
     assert ["Run by", "this computer"] in rows
-    assert exports.local_time("2026-12-22T16:05:00+00:00").startswith(
-        datetime(2026, 12, 22, 16, 5, tzinfo=UTC).astimezone().strftime("%Y-%m-%d %H:%M"))
+
+
+def test_the_reports_print_a_time_in_this_computers_zone_with_its_offset(monkeypatch):
+    # A fixed zone that is not UTC, so the test does not check the conversion against itself: 16:05 UTC on Dec 22 is
+    # 10:05 in Matamoros (UTC-06:00, no daylight time in December) and 01:05 the next day in Tokyo.
+    import time
+    try:
+        monkeypatch.setenv("TZ", "America/Matamoros")
+        time.tzset()
+        assert exports.local_time("2026-12-22T16:05:00+00:00") == "2026-12-22 10:05 UTC-06:00"
+        # A time stored by an older version without an offset was stored in UTC
+        assert exports.local_time("2026-12-22T16:05:00") == "2026-12-22 10:05 UTC-06:00"
+        monkeypatch.setenv("TZ", "Asia/Tokyo")
+        time.tzset()
+        assert exports.local_time("2026-12-22T16:05:00+00:00") == "2026-12-23 01:05 UTC+09:00"
+    finally:
+        monkeypatch.undo()
+        time.tzset()
 
 
 def test_the_apps_own_settings_versions_read_as_codes(app):

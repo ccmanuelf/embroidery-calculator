@@ -146,3 +146,32 @@ What reviews changed. One entry per change a review made, in the same commit as 
   - Decision: settled by the agent: the page keeps the saved result's name and the hint reads it in the page's
     language; a browser test saves unnamed, switches to Spanish and checks the hint, the saved results list and the
     saved result's heading.
+- **2026-12-23 — An older result's per-shift figures say they assume 8 h** (pull request #20)
+  - Produced: the PR, the SPEC (AC21) and the README said an older result never had a figure worked out again.
+  - Wrong: a result saved before the shift length existed gets its rate per shift and shifts for the order from its
+    own stored rates at the seed file's 8 h, as `main` already showed them, with nothing saying the 8 h was assumed.
+  - Caught by: the reviewer agent.
+  - Decision: settled by the agent: the figures stay as `main` shows them; the page, the CSV, the XLSX and the PDF say
+    in both languages that they assume an 8 h shift because the result did not record one, with tests on three
+    older databases; AC21 and the README name this one figure. Showing "not recorded" instead is left to the owner
+    (SPEC › Open questions, D6).
+- **2026-12-23 — Only a version the app saved reads as the app's** (pull request #20)
+  - Produced: a version's saved-by and note read as the app's codes by their words alone.
+  - Wrong: a person named "upgrade" or "seed file" read as the app, and a note typed as "code:..." read as an app note,
+    which a Reader then saw although a person's notes are kept to the roles that see costs.
+  - Caught by: the reviewer agent.
+  - Decision: settled by the agent: the app marks its own versions (`by_app`, a column a database made before Dec 23
+    gets at start, false on every row, no stored value changed); an older unmarked version reads as the app's only
+    when its saved-by and note are exactly a pair the app shipped, with tests for both.
+- **2026-12-23 — A Dec 16 waste warning names no one thread** (pull request #20)
+  - Produced: a warning raised on the Dec 16 shared thread waste read as the bobbin thread's.
+  - Wrong: before Dec 17 that one waste served every thread item and the bobbin.
+  - Caught by: the reviewer agent.
+  - Decision: settled by the agent: it reads "Thread waste of X% …", the wording that version shipped, with a test.
+- **2026-12-23 — Two display paths follow the one rounding rule** (pull request #20)
+  - Produced: the page's blend share rounded the binary value, and the XLSX's stored values nudged a number just under
+    a half up.
+  - Wrong: 0.145% showed 0.14 on the page and 0.15 in the exports; a stored value could differ from a recalculated
+    sheet.
+  - Caught by: the reviewer agent.
+  - Decision: settled by the agent: both read the value to 15 significant digits and round half up, with tests.

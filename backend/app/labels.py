@@ -214,6 +214,7 @@ WORDS = {
         "hours_spare": "Hours to spare (short when below 0)", "heads_due": "Heads to finish by the due date",
         "people_due": "People to finish by the due date", "person": "person",
         "not_recorded": "not recorded", "solo_by": "this computer",
+        "shift_assumed": "Per-shift figures assume an {hours} h shift: this result did not record a shift length",
     },
     "es": {
         "title": "Calculadora de bordado: resultado guardado",
@@ -244,7 +245,7 @@ WORDS = {
         "hours_per_week": "Horas de máquina por semana", "thread_cost": "Costo del hilo de aguja",
         "thread_cost_up": "Costo del hilo de aguja en conos a comprar",
         "settings": "Configuración usada", "setting": "Ajuste", "value": "Valor", "source": "Fuente",
-        "flags": "Marcas", "estimated": "estimado hasta verificarse", "differs": "distinto del valor inicial de hoy",
+        "flags": "Marcas", "estimated": "estimado hasta verificarse", "differs": "distinto del inicial de hoy",
         "one_run": "cambiado solo para este cálculo", "warnings": "Avisos", "row": "Fila", "message": "Mensaje",
         "none": "Ninguno", "inputs": "Datos", "bobbin_cross_check": "Verificación de la bobina",
         "legal_max": "máximo legal semanal del año del plan", "entered": "capturado",
@@ -275,12 +276,15 @@ WORDS = {
         "hours_spare": "Horas de sobra (faltan si es menor que 0)", "heads_due": "Cabezas para terminar a la fecha",
         "people_due": "Personas para terminar a la fecha", "person": "persona",
         "not_recorded": "no registrado", "solo_by": "esta computadora",
+        "shift_assumed": "Las cifras por turno suponen un turno de {hours} h: este resultado no registró la duración "
+                         "del turno",
     },
 }
 
 WARNINGS = {
     "en": {
         "waste_outside": "Bobbin thread waste of {value}% is outside 5 to 30%.",
+        "shared_waste_outside": "Thread waste of {value}% is outside 5 to 30%.",
         "item_waste_outside": "Waste of {value}% on {item} is outside 5 to 30%.",
         "color_rows_differ": "{rows} color {rows_word} for {colors} {colors_word}.",
         "color_stitches_differ": "Stitches per color add up to {total}, not {stitches}.",
@@ -290,6 +294,7 @@ WARNINGS = {
     },
     "es": {
         "waste_outside": "El desperdicio de hilo de bobina de {value}% está fuera de 5 a 30%.",
+        "shared_waste_outside": "El desperdicio de hilo de {value}% está fuera de 5 a 30%.",
         "item_waste_outside": "El desperdicio de {value}% en {item} está fuera de 5 a 30%.",
         "color_rows_differ": "{rows} {rows_word} de color para {colors} {colors_word}.",
         "color_stitches_differ": "Las puntadas por color suman {total}, no {stitches}.",
@@ -314,7 +319,11 @@ COUNT_WORDS = {
 
 
 def warning_text(lang: str, warning: dict) -> str:
-    template = WARNINGS[lang].get(warning["code"], warning["code"])
+    code = warning["code"]
+    # Before Dec 17 one thread waste served every thread item and the bobbin; its warning names no one thread.
+    if code == "waste_outside" and warning.get("row") == "thread_waste_percent":
+        code = "shared_waste_outside"
+    template = WARNINGS[lang].get(code, code)
     params = dict(warning.get("params", {}))
     for key, (one, many) in COUNT_WORDS[lang].items():
         if key in params:
@@ -480,7 +489,7 @@ SECTIONS = {
         "c_layers": "Backing layers", "c_topping": "Topping", "c_events": "Events counted",
         "c_bobbin_life": "Stitches one bobbin lasts", "c_cones": "Cones to buy", "c_supply": "Stabilizer supply",
         "spm": "{v} stitches a minute", "pieces": "{v} pieces", "legal": "legal max {year}", "entered": "entered",
-        "default": "default", "estimate": "estimate", "changed": "not today's default", "one_run": "this run only",
+        "default": "default", "estimate": "estimate", "changed": "differs from today's default", "one_run": "this run only",
         "from_file": "from file", "typed_over_file": "typed over the file's {n}", "c_design_file": "Design file",
         "c_design_size": "Design size", "from_picture": "from the picture",
         "typed_over_picture": "typed over the estimate's {n}", "c_picture": "Logo picture",
@@ -621,7 +630,7 @@ SECTIONS = {
         "c_bobbin_life": "Puntadas que dura una bobina", "c_cones": "Conos a comprar",
         "c_supply": "Presentación de la entretela",
         "spm": "{v} puntadas por minuto", "pieces": "{v} piezas", "legal": "máximo legal {year}",
-        "entered": "capturado", "default": "predeterminado", "estimate": "estimado", "changed": "no es el inicial de hoy",
+        "entered": "capturado", "default": "predeterminado", "estimate": "estimado", "changed": "distinto del inicial de hoy",
         "from_file": "del archivo", "typed_over_file": "escrito sobre el {n} del archivo",
         "c_design_file": "Archivo del diseño", "c_design_size": "Tamaño del diseño",
         "from_picture": "de la imagen", "typed_over_picture": "escrito sobre el {n} del estimado",

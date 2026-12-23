@@ -459,6 +459,7 @@
     "wait": "Each head waits {wait} min a piece for its operator, after it sews",
     "waitNone": "Heads don't wait: the machine sets the pace, so the operator has time to spare",
     "waitNotRecorded": "How long a head waits for its operator: not recorded (saved before the wait was worked out)",
+    "shiftAssumed": "Per-shift figures assume an {hours} h shift: this result did not record a shift length",
     "hoopingMachine": "Hooped on the machine: the head stands still while each piece is handled",
     "hoopingFrames": "Hooped on spare frames while the heads sew: the machine stops only for the frame change",
     "limitOperator": "the operator",

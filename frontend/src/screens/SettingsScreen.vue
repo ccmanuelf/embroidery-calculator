@@ -12,6 +12,7 @@ import StatusChip from '@/components/shared/StatusChip.vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { editableColumn, numberColumn } from '@/design-system/grid-theme.js'
+import { localStamp, versionBy, versionNote } from '@/lib/words'
 import { errorText, loadSettings, store } from '@/store'
 
 const { t, locale } = useI18n()
@@ -65,12 +66,10 @@ const grouped = computed(() => GROUPS.map(group => ({
 // Who saved a version and its note: a person's name and words as written; the app's own codes in the page's language;
 // solo mode's one user as this computer.
 function savedBy(v: { saved_by: string, saved_by_code: string | null }) {
-  if (v.saved_by_code)
-    return t(`settings.by.${v.saved_by_code}`)
-  return v.saved_by === 'solo' ? t('settings.by.solo') : v.saved_by
+  return versionBy(v, t)
 }
 function noteText(v: { note: string, note_code: string | null }) {
-  return v.note_code ? t(`settings.notes.${v.note_code}`) : v.note
+  return versionNote(v, t)
 }
 
 function defaultText(name: string) {
@@ -152,7 +151,7 @@ async function save() {
         {{ t('settings.title') }}
       </h2>
       <p class="text-body-compact text-muted-foreground">
-        {{ t('settings.version', { version: s.version, by: savedBy(s), at: new Date(s.saved_at).toLocaleString(locale) }) }}
+        {{ t('settings.version', { version: s.version, by: savedBy(s), at: localStamp(s.saved_at, locale) }) }}
       </p>
       <p v-if="readOnly" class="text-body-compact" data-testid="settings-read-only">
         {{ t('settings.readOnly') }}
@@ -239,7 +238,7 @@ async function save() {
     </h3>
     <ul class="text-body-compact" data-testid="versions">
       <li v-for="v in versions" :key="v.version">
-        {{ t('settings.versionRow', { version: v.version, by: savedBy(v), at: new Date(v.saved_at).toLocaleString(locale) }) }}<span v-if="noteText(v)">: {{ noteText(v) }}</span>
+        {{ t('settings.versionRow', { version: v.version, by: savedBy(v), at: localStamp(v.saved_at, locale) }) }}<span v-if="noteText(v)">: {{ noteText(v) }}</span>
       </li>
     </ul>
   </section>

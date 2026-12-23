@@ -176,6 +176,8 @@ export interface ResultView {
   output: Record<string, any>
   one_run_changes: Record<string, unknown>
   shows_costs: boolean
+  // A result saved before the shift length existed: its per-shift figures assume the seed file's 8 h shift.
+  shift_not_recorded?: boolean
   // The settings this result used, each marked when it differs from the default or was changed for this run only.
   settings?: { name: string, differs_from_default: boolean, one_run: boolean, estimated: boolean }[]
   shown?: Shown
