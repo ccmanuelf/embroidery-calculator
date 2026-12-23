@@ -148,13 +148,18 @@ def test_a_setting_description_key_an_older_store_lacks_is_read_from_the_seed_ne
     rows = json.loads((FIXTURES / "7c41f6a.json").read_text(encoding="utf-8"))
     meta = rows["settings_versions"][0]["settings"]["machine_hours_per_week"]
     meta.pop("note")
-    rows["settings_versions"][0]["settings"]["picture_satin_high"].update(value=75, note="published high")
+    # The Dec 21 seed's satin of 60, kept, with a note a person wrote in place of the seed's
+    rows["settings_versions"][0]["settings"]["picture_satin_high"].update(value=60, note=PERSONS_NOTE)
     c = old_store(tmp_path, "edited", rows)
     s = c.get("/api/settings").json()["settings"]
     assert s["machine_hours_per_week"]["note"] == "blank: the legal weekly maximum for the plan year"
     assert s["machine_hours_per_week"]["value"] is None
-    # A note the store has stays as stored, and its value is never moved to today's default
-    assert s["picture_satin_high"]["note"] == "published high" and s["picture_satin_high"]["value"] == 75
+    # A note the store has stays as stored, and its value is never moved to today's default: a 60 with a person's
+    # note is the person's setting, which the one-time picture upgrade leaves (owner, D5, Dec 23)
+    assert s["picture_satin_high"]["note"] == PERSONS_NOTE and s["picture_satin_high"]["value"] == 60
+
+
+PERSONS_NOTE = "our own sample: 60 holds on twill"
 
 
 # The per-shift figures and the shift length, as the result table names them, and the sentence the assume line used to
@@ -427,3 +432,88 @@ def test_a_store_with_todays_values_gets_no_version_and_a_60_typed_later_stays(t
     typed = type_setting(old, "picture_satin_high", 60)
     assert start(old)[-1] == (typed, "")
     assert latest(old)["picture_satin_high"]["value"] == 60
+
+
+def person_saves(rows: dict, **entries: dict) -> None:
+    """Add to the fixture's rows one settings version a person saved before today's app first starts on the store,
+    with each named setting's entry updated as given."""
+    versions = rows["settings_versions"]
+    last = versions[-1]
+    settings = json.loads(json.dumps(last["settings"]))
+    for name, change in entries.items():
+        settings[name] = {**settings[name], **change}
+    versions.append({**last, "version": last["version"] + 1, "settings": settings, "saved_by": "solo", "note": "",
+                     "saved_at": last["saved_at"]})
+
+
+def dec_21_rows(blend: dict | None = None) -> dict:
+    rows = json.loads((FIXTURES / "7c41f6a.json").read_text(encoding="utf-8"))
+    settings = rows["settings_versions"][0]["settings"]
+    settings["picture_satin_high"] = dict(DEC_21_SATIN)
+    settings["picture_blend_percent"] = blend or dict(DEC_21_BLEND)
+    return rows
+
+
+@pytest.mark.parametrize("kept", [{"source": "measured", "estimated": False}, {"note": PERSONS_NOTE},
+                                  {"source": "measured", "estimated": False, "note": PERSONS_NOTE}],
+                         ids=["marked-measured", "noted", "marked-and-noted"])
+def test_a_60_a_person_kept_but_marked_or_noted_stays(tmp_path, kept):
+    # Case (a) of the review: the value is still 60, but a person saved it as their own
+    rows = dec_21_rows()
+    person_saves(rows, picture_satin_high=kept)
+    c = old_store(tmp_path, "edited", rows)
+    satin = c.get("/api/settings").json()["settings"]["picture_satin_high"]
+    assert {k: v for k, v in satin.items() if k != "default"} == {**DEC_21_SATIN, **kept}
+    # The blend's ceiling still moves, in the one version the app saves
+    assert c.get("/api/settings").json()["settings"]["picture_blend_percent"]["max"] == 80
+    assert [n for _, n in start(tmp_path / "edited.sqlite")].count(UPGRADE) == 1
+
+
+def test_a_60_a_person_changed_and_changed_back_before_the_upgrade_stays(tmp_path):
+    # Case (b): 60, then 70, then 60 again, all before today's app first started; the last entry is the seed's exactly
+    rows = dec_21_rows()
+    person_saves(rows, picture_satin_high={"value": 70, "source": "entered", "estimated": False})
+    person_saves(rows, picture_satin_high={k: DEC_21_SATIN[k] for k in ("value", "source", "estimated", "note")})
+    assert rows["settings_versions"][-1]["settings"]["picture_satin_high"] == DEC_21_SATIN
+    c = old_store(tmp_path, "edited", rows)
+    assert c.get("/api/settings").json()["settings"]["picture_satin_high"] == {**DEC_21_SATIN, "default": 90}
+    path = tmp_path / "edited.sqlite"
+    assert latest(path)["picture_satin_high"] == DEC_21_SATIN
+    assert latest(path)["picture_blend_percent"]["max"] == 80
+
+
+def test_a_60_typed_later_on_a_store_where_nothing_matched_stays_at_the_next_start(tmp_path):
+    # Case (c): a store from the first Dec 21 seed (no blend yet: it takes today's, ceiling 80) whose satin a person set
+    # to 75, so nothing matched at the first start and no version was written; the person then types the published 60
+    # back, marked estimated with the seed's note, through the Settings screen
+    rows = json.loads((FIXTURES / "7c41f6a.json").read_text(encoding="utf-8"))
+    assert "picture_blend_percent" not in rows["settings_versions"][0]["settings"]
+    person_saves(rows, picture_satin_high={"value": 75, "source": "entered", "estimated": False})
+    c = old_store(tmp_path, "edited", rows)
+    path = tmp_path / "edited.sqlite"
+    assert UPGRADE not in [n for _, n in start(path)]
+    saved = c.put("/api/settings", json={"settings": {"picture_satin_high": 60},
+                                         "sources": {"picture_satin_high": "estimated"},
+                                         "notes": {"picture_satin_high": "published high"}})
+    assert saved.status_code == 200 and saved.json()["changed"] is True, saved.text
+    assert latest(path)["picture_satin_high"] == DEC_21_SATIN
+    assert UPGRADE not in [n for _, n in start(path)]
+    assert latest(path)["picture_satin_high"] == DEC_21_SATIN
+
+
+def test_a_blend_a_person_types_later_is_never_moved(tmp_path):
+    # The blend's side of case (c): nothing matched at the first start (the person's satin of 75, a blend of 85 under
+    # the old ceiling of 90). A value the person types later is never moved; the ceiling, which no one can type,
+    # takes today's 80 at the first start that finds the value at 80 or less, in the one version the app saves.
+    rows = dec_21_rows(blend={**DEC_21_BLEND, "value": 85})
+    person_saves(rows, picture_satin_high={"value": 75, "source": "entered", "estimated": False})
+    c = old_store(tmp_path, "edited", rows)
+    path = tmp_path / "edited.sqlite"
+    assert UPGRADE not in [n for _, n in start(path)]
+    saved = c.put("/api/settings", json={"settings": {"picture_blend_percent": 70}})
+    assert saved.status_code == 200 and saved.json()["changed"] is True, saved.text
+    assert [n for _, n in start(path)].count(UPGRADE) == 1
+    blend = latest(path)["picture_blend_percent"]
+    assert (blend["value"], blend["max"], blend["source"]) == (70, 80, "entered")
+    assert latest(path)["picture_satin_high"]["value"] == 75
+    assert [n for _, n in start(path)].count(UPGRADE) == 1

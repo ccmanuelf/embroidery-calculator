@@ -238,9 +238,11 @@ def test_no_response_or_export_tags_a_setting_as_differing_from_the_default(solo
         assert not any(tag.search(str(cell.value)) for ws in book.worksheets for row in ws.iter_rows() for cell in row
                        if cell.value)
         assert not tag.search(pdf_text(solo.get(f"/api/results/{n}/export/pdf?lang={lang}").content))
-        # The settings it used still carry their other flags: changed for this run only
+        # The settings it used still carry their other flags: the one-run change reads exactly as changed for this run
+        # only, in the page's language, and nothing else
         flags = {row[0]: row[-1] for row in shown.json()["shown"]["settings"]}
-        assert any(flag for flag in flags.values())
+        waste = {"en": "Bobbin thread waste", "es": "Desperdicio de hilo de bobina"}[lang]
+        assert flags[waste] == {"en": "changed for this run only", "es": "cambiado solo para este cálculo"}[lang]
     for purpose in ("bom", "crp"):
         assert not tag.search(solo.get(f"/api/results/{n}/export/json?purpose={purpose}").text)
 

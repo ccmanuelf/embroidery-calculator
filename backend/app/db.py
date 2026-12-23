@@ -278,18 +278,24 @@ def upgrade_picture_estimate(db: Session) -> None:
 
 
 # The picture settings the Dec 21 seed shipped before dfb6d80, which raised the satin's high density to 90 and lowered
-# the blend's ceiling to 80 (owner, D5, Dec 23).
-OLD_SATIN_HIGH, OLD_BLEND_MAX = 60, 90
+# the blend's ceiling to 80 (owner, D5, Dec 23). OLD_SATIN is the satin entry's value, source and note as that seed
+# wrote them (git show 185894c:backend/app/seed/settings.json).
+OLD_SATIN = {"value": 60, "source": "estimated", "note": "published high"}
+OLD_BLEND_MAX = 90
 
 
 def upgrade_picture_seed(db: Session) -> None:
     """A store made from the Dec 21 seed before dfb6d80 gets today's satin high density and blend ceiling, once.
 
-    The one change to stored values the owner approved (D5, Dec 23), for exactly these two settings: a satin high
-    density still at the 60 the app put there becomes today's seed entry (90 and its note), and a blend ceiling of 90
-    becomes 80 unless the blend's value is above 80 (it would no longer fit; the entry stays as it is). Any other
-    value stays. It runs once: a store where nothing matches gets no version, and a store that had this upgrade never
-    gets it again, so a 60 a person types later stays.
+    The one change to stored values the owner approved (D5, Dec 23), for exactly these two settings. The satin's high
+    density becomes today's seed entry (90 and its note) only while it is untouched: every settings version that holds
+    it, from the first, has the Dec 21 seed's entry (value 60, source "estimated", note "published high"), so no person
+    ever changed its value, source or note, not even to change it back. A 60 a person typed, marked or noted, at any
+    time, before or after this upgrade, stays. The blend's ceiling of 90 becomes 80 unless the blend's value is above 80
+    (it would no longer fit; the entry stays as it is), so on a store where its value was above 80 it moves at the
+    first start that finds the value at 80 or less; a person cannot change a ceiling, and the blend's value is never
+    changed. The change is one settings version the app saves; once it is saved the upgrade never runs again, and a
+    store where nothing matches gets no version.
     """
     code = VERSION_CODES["picture_seed"]
     done = select(SettingsVersion).where(SettingsVersion.note == code, SettingsVersion.by_app.is_(True)).limit(1)
@@ -299,10 +305,7 @@ def upgrade_picture_seed(db: Session) -> None:
     settings = copy.deepcopy(current.settings)
     seed = seed_settings()
     changed = False
-    satin = settings.get("picture_satin_high")
-    if satin and satin.get("value") == OLD_SATIN_HIGH and _first_value(db, "picture_satin_high") == OLD_SATIN_HIGH:
-        # Only a 60 the app itself put in the store (its first version holding the setting has 60): a store that
-        # began with today's 90 and holds a 60 a person typed keeps it.
+    if _untouched_since_seed(db, "picture_satin_high", OLD_SATIN):
         settings["picture_satin_high"] = copy.deepcopy(seed["picture_satin_high"])
         changed = True
     blend = settings.get("picture_blend_percent")
@@ -317,12 +320,18 @@ def upgrade_picture_seed(db: Session) -> None:
     db.commit()
 
 
-def _first_value(db: Session, name: str):
-    """The value of `name` in the first settings version that holds it."""
+def _untouched_since_seed(db: Session, name: str, entry: dict) -> bool:
+    """True when `name` is in the latest settings version and every version that holds it has `entry`'s keys exactly
+    as `entry` gives them: the app put it there and no saved version, a person's or the app's, ever changed it."""
+    held = False
     for version in db.scalars(select(SettingsVersion).order_by(SettingsVersion.version)):
-        if name in version.settings:
-            return version.settings[name].get("value")
-    return None
+        meta = version.settings.get(name)
+        if meta is None:
+            continue
+        if any(meta.get(key) != want for key, want in entry.items()):
+            return False
+        held = True
+    return held and name in latest_settings(db).settings
 
 
 def latest_settings(db: Session) -> SettingsVersion:

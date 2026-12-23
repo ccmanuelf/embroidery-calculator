@@ -123,9 +123,11 @@ by one rule, half up, at the answer's decimals wherever it appears; times print 
 offset. A database an older version made opens as it is: a value an older result did not record reads "not recorded";
 a result saved before the shift length existed (Dec 20) shows "not recorded" for the shift length and every per-shift
 figure on the page, in the math and in the CSV, the XLSX and the PDF (the hand-off file carries no per-shift figure).
-One change to stored values is made, once, at start: a store made from the Dec 21 seed before the satin's high
-density was raised takes today's satin entry (60 becomes 90) and the blend's maximum (90 becomes 80), only where it
-still holds those earlier values, and as a settings version of its own; no other stored value is changed. The XLSX has the same sections, one sheet each, then a *Math* sheet, with live formulas on named cells that start from an *Inputs* sheet, so changing an input there recalculates every
+One change to stored values is made at start, in one settings version the app saves, never again once saved: on a
+store made from the Dec 21 seed before the satin's high density was raised, the satin takes today's entry (60 becomes
+90) only if it is untouched, meaning every settings version holds the seed's own entry (60, estimated, "published
+high") and no one ever changed its value, source or note, even to change it back; and the blend's maximum moves
+(90 becomes 80) unless the blend's value is above 80. A value a person set stays, and no other stored value changes. The XLSX has the same sections, one sheet each, then a *Math* sheet, with live formulas on named cells that start from an *Inputs* sheet, so changing an input there recalculates every
 section: the numbers, the conditions, the answer sentences and the chart data. The PDF's layout lives in
 `backend/app/report_kit.py`, which knows nothing about embroidery, so another calculator can reuse it.
 
