@@ -339,9 +339,11 @@ For the size typed, with every step rounded as the math view shows it:
 - **XLSX:** every formula also stores its calculated value, so a previewer that does not calculate shows the numbers
   and sentences; a spreadsheet program recalculates on open.
 - **The math:** every result is a named formula in plain words, every group in parentheses, followed by the same
-  formula with this run's numbers. Each formula uses the shown numbers of the one before it, so it can be redone by
-  hand. The backend builds it once (`backend/app/mathview.py`) for the screen, the PDF and the XLSX;
-  `backend/tests/test_mathview.py` checks that every formula evaluates to the number shown.
+  formula with this run's numbers. Each result is the calculation's own figure, shown at the decimals the answer and the
+  tables use (D-sweep, below), so the math ends on the answer's number; a numbers line writes its values with as many
+  more decimals as redoing it by hand needs. The backend builds it once (`backend/app/mathview.py`) for the screen, the
+  PDF and the XLSX; `backend/tests/test_mathview.py` checks that every formula evaluates to the calculation's figure
+  and that its numbers line, worked by hand, lands on the number shown.
 
 - **BOM usage:** per thread item yards (meters), pounds, grams and cones (exact and rounded up); bobbins as yards,
   pounds and each; backing and topping as pre-cut sheets, or roll length and area in the roll form.
@@ -400,6 +402,7 @@ For the size typed, with every step rounded as the math view shows it:
 | AC18 | The math, the heads compared, the results table and the settings used start folded on the job screen and on a saved result; each opens and closes with its own button, by mouse or keyboard, which says what it does, reports its state (`aria-expanded`) and names its section; the defaults taken and every warning stay in view, and Settings used opens by itself when a setting was changed for this run only and its heading counts the settings estimated until verified, in view while folded; See the math opens the math; no number and no export changes | `frontend/tests/unit/folds.test.ts`, e2e `calculator.spec.ts` |
 | AC19 | 【M】 (Dec 22) The app shows its own mark, an embroidery hoop seen at an angle with two cross-stitches and a needle on a violet tile (`frontend/public/logo.svg`, with PNG copies for browsers and home screens that take no SVG icon): beside the app's name in the app bar, above the sign-in fields and as the browser tab's icon, served by the backend; no number and no export changes | e2e `shell.spec.ts` |
 | AC20 | 【M】 (Dec 22) The answer, the PDF's cover, the CSV and the XLSX summary name the product the numbers are for (the optional product or style and description, trimmed, or a line saying the order names none), the cover's line and the result's name each at most two lines, and the fullest cover (six answers, every default, a due date, the name and the product at their limits) on one page, in English and Spanish; a named product also follows the result's name in each PDF section's footer, cut to its half of the line, and atop each XLSX section sheet; a line break in either stops the run with its name; a result saved unnamed reads "Order N", or "Orden N" in Spanish, on the screen, the saved results list and every export but the hand-off file; a product past its length stops the run with its name; the sample carries a made-up product; no number and no hand-off field changes | `backend/tests/test_report.py`, `frontend/tests/unit/embroidery.test.ts`, e2e `calculator.spec.ts` |
+| AC21 | 【M】 (Dec 23, the sweep of Dec 22) A database an older version made (Dec 16, 17, 20 and 21 shapes) opens: its settings, every saved result on screen and every export, in both languages and units, with no crash; a value an older result did not record reads "not recorded" ("no registrado") or its part is left out with that line, never a figure worked out again; a value it recorded under an older name (the Dec 16 shared thread waste and cone length) reads in today's place; a setting description key the store lacks is read from the seed file, never a value; lists a person edits are never added to; the app's own settings versions and an unnamed result store codes the page and reports read in their language; a warning names its field in words; the shipped list names read in Spanish on the Spanish page and reports, a typed name as typed, the hand-off file as stored; every time carries its UTC offset and the reports print it with its zone; every shown number rounds half up on the value read to 15 significant digits, and shows at the answer's decimals wherever it appears (a column named exact excepted), the math ending on the answer's number; the full tables follow one order (the result's rows by the report's sections, the heads compared, the settings used, the warnings); no calculated figure changes | `backend/tests/test_old_store.py`, `backend/tests/test_words.py`, `backend/tests/test_mathview.py`, `frontend/tests/unit/embroidery.test.ts`, `frontend/tests/unit/formula.test.ts` |
 | AC11 | Solo mode binds to 127.0.0.1 only, and answers only this computer | README, `frontend/scripts/backend.js`, `backend/app/auth.py`, `test_solo_mode_answers_only_this_computer` |
 
 ## Known-answer checks
@@ -514,6 +517,11 @@ written from that calculator's spec, run against the same known-answer tests. It
   is the note word for word, except that the private check's place reads "a private place outside every repository"
   and the review the word list came from is not named; its byline matches the README's author line.
 
+- [ ] D5 — An older store keeps the seed values it was made with (a Dec 21 store: satin high density 60, today's
+  seed 90; blend's ceiling 90, today's 80). Its settings now say "differs from today's default"; nothing changes the
+  stored value. Whether to offer a "reset to today's default" button per setting is the owner's call. Nothing waits on
+  it.
+
 ## Approval
 
 Waits on the owner's recorded approval. Changes after approval: 【M】 Dec 20, the operator model (handling time per
@@ -525,4 +533,6 @@ default and the due-date heads spanning machines are 【C】, proposals. 【M】
 blend are 【C】, proposals. 【M】 Dec 21, after the first check on the owner's logos: trim the margin, no doubling from a
 small size change, no colors from blended edges (S11). 【M】 Dec 22, the app's own mark, shown "Everywhere", its drawing and
 color approved by the owner (S8, AC19). 【M】 Dec 22, page 1 names the product the numbers are for (AC20), as the
-thread calculator's reports do; its field limits and the sample's made-up product are 【C】, proposals.
+thread calculator's reports do; its field limits and the sample's made-up product are 【C】, proposals. 【M】 Dec 23,
+"Fix all, then sweep": the older-database and Spanish fixes (AC21), with the choices the harness calculator made in its
+own fix (one rounding rule, one table order, codes for stored words, older databases read without a made-up figure).

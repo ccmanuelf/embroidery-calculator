@@ -82,7 +82,7 @@ def test_a_missing_required_input_stops_with_its_name(solo):
 
 
 def test_the_last_inputs_are_kept_for_the_next_run(solo):
-    assert solo.get("/api/last-inputs").json() == {"inputs": None}
+    assert solo.get("/api/last-inputs").json() == {"inputs": None, "picture_outdated": False}
     solo.post("/api/calculate", json={"inputs": JOB})
     assert solo.get("/api/last-inputs").json()["inputs"] == JOB
 
@@ -259,7 +259,7 @@ def test_every_export_is_a_copy_of_the_saved_result(solo):
     assert "Heads compared" in pdf_text(pdf.content).splitlines()
     # each thread item used carries its own waste and cone length into the settings used
     assert ["Thread item 1 (Color 1): Thread waste", "20", "%", "default", ""] in rows
-    assert ["Thread item 1 (Color 1): Cone length", "5000", "m", "default", ""] in rows
+    assert ["Thread item 1 (Color 1): Cone length", "5,000", "m", "default", ""] in rows
     shown = solo.get(f"/api/results/{view['id']}").json()["shown"]
     assert shown["head_columns"][0] == "Heads" and len(shown["heads"]) == 6
 
@@ -285,7 +285,7 @@ def test_settings_saved_before_the_per_item_thread_catalog_are_moved_onto_each_i
     factory = store.make_sessionmaker(f"sqlite:///{tmp_path / 'old.sqlite'}")
     with factory() as s:
         latest = store.latest_settings(s)
-        assert latest.version == 3 and latest.saved_by == "upgrade"
+        assert latest.version == 3 and latest.saved_by == "code:upgrade"
         assert "thread_waste_percent" not in latest.settings and "cone_length_m" not in latest.settings
         assert latest.settings["bobbin_waste_percent"]["value"] == 25
         assert latest.settings["bobbin_waste_percent"]["source"] == "entered"
@@ -310,7 +310,7 @@ def test_a_saved_bobbin_change_interval_is_dropped_because_changes_follow_the_bo
     factory = store.make_sessionmaker(f"sqlite:///{tmp_path / 'old.sqlite'}")
     with factory() as s:
         latest = store.latest_settings(s)
-        assert latest.version == 3 and latest.saved_by == "upgrade"
+        assert latest.version == 3 and latest.saved_by == "code:upgrade"
         assert "bobbin_change_every_st" not in latest.settings
         assert latest.settings["bobbin_change_s"]["value"] == 60
 
@@ -330,7 +330,7 @@ def test_settings_saved_before_the_operator_model_get_its_settings_in_one_new_ve
     factory = store.make_sessionmaker(f"sqlite:///{tmp_path / 'old.sqlite'}")
     with factory() as s:
         latest = store.latest_settings(s)
-        assert latest.version == 3 and latest.saved_by == "upgrade"
+        assert latest.version == 3 and latest.saved_by == "code:upgrade"
         assert {name: latest.settings[name]["value"] for name in store.OPERATOR_SETTINGS} == {
             "operator_model_on": True, "handling_min_per_piece": 2.5, "heads_per_operator": 4,
             "single_head_hooping": "machine"}
@@ -419,7 +419,7 @@ def test_settings_saved_before_the_shift_length_get_it_in_one_new_version(tmp_pa
     factory = store.make_sessionmaker(f"sqlite:///{tmp_path / 'old.sqlite'}")
     with factory() as s:
         latest = store.latest_settings(s)
-        assert latest.version == 3 and latest.saved_by == "upgrade"
+        assert latest.version == 3 and latest.saved_by == "code:upgrade"
         assert latest.settings["shift_hours"]["value"] == 8
         assert latest.settings["hoop_change_s"]["value"] == 20
     factory = store.make_sessionmaker(f"sqlite:///{tmp_path / 'old.sqlite'}")
@@ -432,11 +432,11 @@ def test_the_metric_switch_shows_meters(solo):
     rows = list(csv.reader(io.StringIO(
         solo.get(f"/api/results/{view['id']}/export/csv?units=metric").content.decode("utf-8-sig"))))
     needle = next(r for r in rows if len(r) > 4 and r[1].endswith("length") and r[1].startswith("Needle"))
-    assert needle[2:] == ["72.00", "108,000.00", "", "m"]
+    assert needle[2:] == ["72.00", "108,000.0", "", "m"]
     rows = list(csv.reader(io.StringIO(
         solo.get(f"/api/results/{view['id']}/export/csv").content.decode("utf-8-sig"))))
     needle = next(r for r in rows if len(r) > 4 and r[1].endswith("length") and r[1].startswith("Needle"))
-    assert needle[2:] == ["78.74", "118,110.24", "", "yd"]
+    assert needle[2:] == ["78.74", "118,110.2", "", "yd"]
 
 
 def test_the_hand_off_file_carries_quantities_and_minutes_never_a_rate_or_cost(solo):
@@ -608,7 +608,7 @@ def test_the_page_shows_the_same_rows_the_exports_write(solo):
             for row in shown["rows"] + shown["settings"]:
                 assert row in rows
     es = solo.get(f"/api/results/{view['id']}?lang=es").json()["shown"]
-    assert ["Planeación de capacidad", "Ciclo (Machine 2, 6 cabezas)", "", "", "13.667", "min"] in es["rows"]
+    assert ["Planeación de capacidad", "Ciclo (Máquina 2, 6 cabezas)", "", "", "13.67", "min"] in es["rows"]
     assert any(r[5] == "conos" for r in es["rows"])
 
 

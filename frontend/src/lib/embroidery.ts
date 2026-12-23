@@ -54,6 +54,17 @@ export function sampleInputs(lists: Lists, about: { product: string, description
   }
 }
 
+/**
+ * The machine the sample runs on when the machine list has no 21-head machine: the first one, which a run takes by
+ * default; null when the list has one (or is empty). The sample note then says so: a machine is never added to the
+ * person's list.
+ */
+export function sampleStandIn(lists: Lists) {
+  if (lists.machines.some(row => Number(row.heads) === SAMPLE.heads))
+    return null
+  return lists.machines[0] ?? null
+}
+
 /** What goes to the backend: an empty optional field is left out, so the backend fills its default and names it. */
 export function payload(inputs: Inputs): Partial<Inputs> {
   const out: Record<string, unknown> = {}
@@ -76,19 +87,28 @@ export function hasRequired(inputs: Inputs) {
 }
 
 /**
- * A result's name as it reads in the page's language: the name a result takes when saved unnamed ("Order 10", in
- * either language) reads in this one; a name someone typed stays as typed. The backend's exports read it the same way.
+ * A result's name as it reads in the page's language: a result saved unnamed comes with no name (an older one with
+ * "Order <its own number>") and reads "Order 10" or "Orden 10"; a name someone typed stays as typed, also one that reads
+ * like another result's default name. The backend's
+ * exports read it the same way.
  */
-export function shownName(name: string, defaultName: (n: string) => string): string {
-  const match = /^(?:Order|Orden) ([0-9]+)$/.exec(name)
-  return match ? defaultName(match[1]!) : name
+export function shownName(name: string, id: number | null | undefined, defaultName: (n: string) => string): string {
+  if (id == null)
+    return name
+  // The answer comes back with the name already read in its language, so either language's default reads again.
+  return name === '' || name === `Order ${id}` || name === `Orden ${id}` ? defaultName(String(id)) : name
 }
 
-/** Numbers as written in the United States and in Mexico: a decimal point, a comma between thousands. */
+/**
+ * Numbers as written in the United States and in Mexico: a decimal point, a comma between thousands. Rounded by the
+ * one rule every shown number follows (the backend's mathview.rounded): the value read to 15 significant digits, as a
+ * spreadsheet reads it, then half up, so 55 ÷ 8 computed as 6.874999999999999 shows 6.88, as the reports show it.
+ */
 export function numberFormat(locale: string) {
   const intl = locale === 'es' ? 'es-MX' : 'en-US'
   return (value: number, decimals: number) =>
-    new Intl.NumberFormat(intl, { minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(value)
+    new Intl.NumberFormat(intl, { minimumFractionDigits: decimals, maximumFractionDigits: decimals })
+      .format(Number.isFinite(value) ? Number(value.toPrecision(15)) : value)
 }
 
 /** A blend's share of the wider type as a percent, as the exports write it: up to two decimals, no trailing zeros. */
@@ -183,7 +203,7 @@ export function answerOf(view: ResultView | null) {
       limited_by: 'operator' | 'machine'
       hooping: 'machine' | 'frames'
       pieces_per_operator_week: number
-      head_wait_min: number
+      head_wait_min: number | null | undefined
     },
     due: (o.due ?? null) as null | {
       due_date: string

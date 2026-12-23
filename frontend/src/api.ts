@@ -35,11 +35,14 @@ export interface Labels {
   units: Record<string, string>
   notes: Record<string, string>
   choices: Record<string, string>
+  /** The seed file's shipped list names in this language; a name a person typed is not here and stays as written. */
+  lists: Record<string, string>
 }
 
 export interface Settings {
   version: number
   saved_by: string
+  saved_by_code: string | null
   saved_at: string
   settings: Record<string, SettingMeta>
   lists: Lists
@@ -159,6 +162,8 @@ export interface Shown {
   head_title: string
   head_columns: string[]
   heads: string[][]
+  /** "not recorded" for a result saved before heads were compared; empty otherwise. */
+  heads_note: string
 }
 
 export interface ResultView {
@@ -195,7 +200,8 @@ export interface ResultRow {
   one_run: boolean
 }
 
-export interface Version { version: number, saved_by: string, saved_at: string, note: string }
+/** A settings version: a person's name and note as written, or the app's own as codes the page reads in its language. */
+export interface Version { version: number, saved_by: string, saved_by_code: string | null, saved_at: string, note: string, note_code: string | null }
 export interface Account { id: number, username: string, role: Role, active: boolean }
 
 /** A refusal from the backend: its status and the detail it sent, such as {error: 'required', field: 'quantity'}. */
@@ -251,7 +257,7 @@ export const api = {
     call<Picture>('POST', `/api/picture?${new URLSearchParams({ name: file.name })}`, file),
   estimatePicture: (body: { picture: Picture, one_run: Record<string, unknown> }) =>
     call<PictureEstimate>('POST', '/api/picture/estimate', body),
-  lastInputs: () => call<{ inputs: Partial<Inputs> | null }>('GET', '/api/last-inputs'),
+  lastInputs: () => call<{ inputs: Partial<Inputs> | null, picture_outdated: boolean }>('GET', '/api/last-inputs'),
   results: () => call<ResultRow[]>('GET', '/api/results'),
   result: (id: number, lang: Lang, units: Units) =>
     call<ResultView>('GET', `/api/results/${id}?${new URLSearchParams({ lang, units })}`),

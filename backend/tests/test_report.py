@@ -8,6 +8,8 @@ from datetime import date, timedelta
 
 import pytest
 from openpyxl import load_workbook
+
+from app import mathview
 from pdftext import pdf_text
 from test_api import JOB, local
 
@@ -88,7 +90,8 @@ def test_every_section_stands_alone_with_its_question_conditions_answer_and_char
     cost = lines[bounds[5][0]:bounds[5][1]]
     assert "What the cones to buy pay for" in cost and "230.00" in cost
     math_part = "\n".join(lines[math:end]).replace("\n", "")
-    assert "= ((((7340) × (1) × (6)) ÷ (1000)) × ((1) + ((20) ÷ (100)))) = 52.848 m" in math_part
+    # Each result ends on the figure the answer and tables show, at their decimals (Dec 23)
+    assert "= ((((7340) × (1) × (6)) ÷ (1000)) × ((1) + ((20) ÷ (100)))) = 52.85 m" in math_part
     assert "Pieces per shift, per head = ((Pieces per hour, per head) × (Shift length (h)))" in math_part
     appendix = lines[end:]
     assert "Every result row" in appendix and "Settings used" in appendix and "Heads compared" in appendix
@@ -127,11 +130,12 @@ def test_the_xlsx_has_a_sheet_per_section_with_live_formulas_on_named_cells(save
             if len(row) > 5 and row[2].value and row[1].value:
                 formulas[row[2].value] = row[3].value
                 sources[row[2].value] = row[5].value
-    assert formulas["pieces_week"] == "=ROUND(((pieces_hour)*(hours_week)),1)"
-    assert formulas["head_pieces_hour"] == "=ROUND(((60)/(head_min)),4)"
-    assert formulas["head_pieces_shift"] == "=ROUND(((head_pieces_hour)*(shift_h)),1)"
-    assert formulas["needle_m_piece"] == "=ROUND(((((stitches)*(logos)*(needle_mm))/(1000))*((1)+((waste)/(100)))),6)"
-    assert formulas["cones_up"] == "=ROUND(ROUNDUP(ROUND((cones_exact),9),0),0)"
+    # Full precision, shown at the page's decimals by the cell's format, so a recalculated sheet ends on the answer
+    assert formulas["pieces_week"] == "=((pieces_hour)*(hours_week))"
+    assert formulas["head_pieces_hour"] == "=((60)/(head_min))"
+    assert formulas["head_pieces_shift"] == "=((head_pieces_hour)*(shift_h))"
+    assert formulas["needle_m_piece"] == "=((((stitches)*(logos)*(needle_mm))/(1000))*((1)+((waste)/(100))))"
+    assert formulas["cones_up"] == "=ROUNDUP(ROUND((cones_exact),9),0)"
     assert sources["quantity"] == "typed" and sources["logos"] == "default (left empty)"
     assert sources["shift_h"] == "default"
     assert all(book[t]._charts for t in ("Rate", "People and heads", "Logo and order", "Cost"))
@@ -211,8 +215,9 @@ def test_a_spreadsheet_program_lands_on_the_same_numbers_as_the_page(app, tmp_pa
     for ws in book.worksheets:
         for row in ws.iter_rows(min_row=1, values_only=True):
             if len(row) > 6 and row[2] and isinstance(row[6], str) and row[6].startswith("= "):
-                shown = float(row[6].rsplit("= ", 1)[-1].split()[0])
-                assert row[3] == pytest.approx(shown, abs=1e-9), (ws.title, row[1])
+                written = row[6].rsplit("= ", 1)[-1].split()[0]
+                places = len(written.partition(".")[2])
+                assert mathview.rounded(row[3], places) == float(written), (ws.title, row[1])
                 checked += 1
     assert checked > 30
     assert book["Summary"]["B7"].value == pytest.approx(view["output"]["rate"]["per_head_hour"], abs=0.05)
@@ -229,7 +234,7 @@ def test_the_xlsx_tables_hold_numbers_as_numbers_with_the_pages_decimals(saved):
         assert texts == [], title
     rows = {r[1].value: r for r in book["Result"].iter_rows(min_row=2)}
     length = rows["Needle thread: Thread item 1 (Color 1, tex 27), length"][3]
-    assert isinstance(length.value, float) and length.number_format == "#,##0.00"
+    assert isinstance(length.value, float) and length.number_format == "#,##0.0"
 
 
 def test_the_xlsx_words_and_chart_data_are_formulas_on_the_named_cells(saved):
@@ -240,12 +245,14 @@ def test_the_xlsx_words_and_chart_data_are_formulas_on_the_named_cells(saved):
     assert all(str(summary.cell(r, 4).value).startswith("=") for r in range(7, 13))
     assert all(str(rate.cell(r, 3).value).startswith("=") for r in range(7, 11))
     sentences = [cycle.cell(r, 2).value for r in range(1, cycle.max_row + 1)]
-    assert '="Sewing "&FIXED(sew_min,2)&" min · stops "&FIXED(cycle_min-sew_min,2)&" min"' in sentences
+    # Sewing and stops add up to the cycle as shown, in the workbook too (largest remainder, Dec 23)
+    split = next(s for s in sentences if str(s).startswith('="Sewing "&FIXED(ROUND(sew_min,2)+IF('))
+    assert '&" min · stops "&FIXED(ROUND(cycle_min-sew_min,2)+IF(' in split
     rate_lines = [rate.cell(r, 2).value for r in range(1, rate.max_row + 1)]
     assert ('="Per head: "&FIXED(head_pieces_hour,1)&" an hour · "&FIXED(head_pieces_shift,1)&" a shift of "'
             '&(shift_h)&" h"') in rate_lines
     chart = [people.cell(r, 4).value for r in range(1, people.max_row + 1)
-             if str(people.cell(r, 4).value).startswith("=ROUND(ROUND(60/")]
+             if str(people.cell(r, 4).value).startswith("=60/(")]
     assert len(chart) == len(view["output"]["head_comparison"])
     assert [rate.cell(r, 4).value for r in range(1, rate.max_row + 1)
             if str(rate.cell(r, 4).value).endswith("_shift")] == ["=head_pieces_shift", "=op_pieces_shift",
@@ -328,7 +335,7 @@ def test_changing_heads_in_the_xlsx_follows_the_hooping_rule_as_the_app_does(app
         assert _named(a, code) == pytest.approx(_named(b, code), abs=1e-9), code
     # 6 heads, 1 per operator: the machine's 2.933 min a head limits; 60 / (2.9333 / 6) x 46 h = 5,645.5 a week
     assert _named(a, "on_machine") == 0
-    assert _named(a, "pieces_week") == pytest.approx(round(fresh_view["output"]["capacity"]["pieces_per_week"], 1))
+    assert _named(a, "pieces_week") == pytest.approx(fresh_view["output"]["capacity"]["pieces_per_week"], abs=1e-6)
 
 
 def test_a_person_and_an_operator_read_in_the_singular(saved, app):
@@ -525,8 +532,8 @@ def test_an_unnamed_result_reads_as_an_order_in_the_reports_language(app):
     c = local(app)
     view = c.post("/api/calculate?lang=es", json={"inputs": SAMPLE}).json()
     n = view["id"]
-    stored = c.get("/api/results").json()[0]["name"]
-    assert stored == f"Order {n}"
+    # Stored with no name (a code), so no stored English word stands for it
+    assert c.get("/api/results").json()[0]["name"] == ""
     # The screen and every export read it in their own language, whichever language saved it
     assert view["name"] == f"Orden {n}"
     assert c.get(f"/api/results/{n}?lang=en").json()["name"] == f"Order {n}"
@@ -543,3 +550,7 @@ def test_an_unnamed_result_reads_as_an_order_in_the_reports_language(app):
     # A typed name stays as typed in either language
     typed = c.post("/api/calculate?lang=es", json={"name": "Order for the spring run", "inputs": SAMPLE}).json()
     assert typed["name"] == "Order for the spring run"
+    # A typed name that looks like another result's default name stays as typed (E16)
+    other = c.post("/api/calculate?lang=es", json={"name": "Order 1", "inputs": SAMPLE}).json()
+    assert other["id"] != 1 and other["name"] == "Order 1"
+    assert c.get(f"/api/results/{other['id']}?lang=es").json()["name"] == "Order 1"

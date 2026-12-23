@@ -453,7 +453,8 @@ test.describe('at phone width in Spanish', () => {
     // The picked machine's name shows whole in its dropdown
     const machine = page.locator('#job-machine')
     const picked = await machine.evaluate((el: HTMLSelectElement) => el.options[el.selectedIndex]!.text)
-    expect(picked).toContain('Machine 4')
+    // A shipped machine name reads in Spanish on the Spanish page
+    expect(picked).toContain('Máquina 4')
     const fit = await textRoom(machine, picked)
     expect(fit.need).toBeLessThanOrEqual(fit.room)
 

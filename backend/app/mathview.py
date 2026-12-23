@@ -5,12 +5,14 @@ redundant ones too, every name and number in its own), so a reader never has to 
 is shown three ways from the same tree:
 
 - on screen and in the PDF: plain-word names, then a line with this run's numbers in it and the result;
-- in the XLSX: a live formula on code-style names, rounded the way the screen shows it;
+- in the XLSX: a live formula on code-style names, shown at the screen's decimals;
 - as plain text, for tests.
 
-A result is worked out from the numbers as they are shown (rounded to their decimals), and the next formula uses that
-shown result, so anyone can redo the chain by hand, line by line, and land on the same numbers. Each formula carries
-the exact value the calculation produced, and the tests check that the two agree at the decimals shown.
+Each result is the figure the calculation produced, shown at the decimals the answer and the tables show it with
+(Dec 23: one rounding rule, half up on the number as written, and one set of decimals per figure), so the math ends on
+the number the answer shows. The next formula uses that figure; its numbers line writes each value with as many more
+decimals as working the line by hand needs to land on the result it writes, so anyone can redo the chain by hand. The
+tests hold every formula, worked at full precision, to the calculation's own figure.
 """
 
 from __future__ import annotations
@@ -76,11 +78,21 @@ def shown(value: float, decimals: int | None) -> float:
     return float(exact)
 
 
+def rounded(value: float, decimals: int | None) -> float:
+    """How every shown number rounds (Dec 23): the value read to 15 significant digits, as a spreadsheet reads it, then
+    half up. So 22.985 shows 22.99, and 55 h ÷ 8 computed as 6.874999999999999 shows 6.88, as worked by hand; the page,
+    the math, the PDF, the CSV and a recalculated XLSX agree to the last digit shown. Display only: the picture's
+    estimate keeps its own rounding (shown, above), which is part of its calculation."""
+    if decimals is None or not math.isfinite(value):
+        return value
+    return float(Decimal(f"{value:.15g}").quantize(Decimal(1).scaleb(-decimals), rounding=ROUND_HALF_UP))
+
+
 def show_number(value: float, decimals: int | None = None) -> str:
     """As the page's showNumber: rounded to its decimals, no thousands separator, no trailing zeros."""
     if not math.isfinite(value):
         return "—"
-    v = shown(value, decimals)
+    v = rounded(value, decimals)
     if float(v).is_integer():
         return str(int(v))
     text = f"{v:.{decimals if decimals is not None else 10}f}".rstrip("0").rstrip(".")
@@ -88,8 +100,9 @@ def show_number(value: float, decimals: int | None = None) -> str:
 
 
 def evaluate(term: Term) -> float:
+    """The term at full precision, from each quantity's own value."""
     if term.kind == "q":
-        return shown(term.q.value, term.q.decimals)
+        return term.q.value
     values = [evaluate(t) for t in term.terms]
     if term.kind == "fn":
         if term.op == "roundUp":
@@ -116,13 +129,27 @@ FN_WORDS = {
 }
 
 
-def _render(term: Term, lang: str, numbers: bool) -> list[dict]:
+def _written(q: Q, extra: int) -> int | None:
+    """The decimals a value is written with in a numbers line: its own, plus `extra` when it is rounded at all."""
+    return None if q.decimals is None else q.decimals + extra
+
+
+def _as_written(term: Term, extra: int) -> Term:
+    """The same tree with every value replaced by the number the numbers line writes for it."""
+    if term.kind == "q":
+        d = _written(term.q, extra)
+        return Term("q", q=Q(term.q.code, term.q.label, rounded(term.q.value, d), d, term.q.src))
+    return Term(term.kind, op=term.op, terms=[_as_written(t, extra) for t in term.terms])
+
+
+def _render(term: Term, lang: str, numbers: bool, extra: int = 0) -> list[dict]:
     if term.kind == "q":
         q = term.q
         return [{"type": "text", "text": "("},
-                {"type": "number", "text": show_number(q.value, q.decimals)} if numbers else {"type": "name", "text": q.label},
+                {"type": "number", "text": show_number(q.value, _written(q, extra))} if numbers
+                else {"type": "name", "text": q.label},
                 {"type": "text", "text": ")"}]
-    inner = [_render(t, lang, numbers) for t in term.terms]
+    inner = [_render(t, lang, numbers, extra) for t in term.terms]
     joiner = {"type": "text", "text": f" {term.op} " if term.kind == "group" else ", "}
     parts: list[dict] = [{"type": "text", "text": f"{FN_WORDS[lang][term.op]} (" if term.kind == "fn" else "("}]
     for i, p in enumerate(inner):
@@ -169,11 +196,29 @@ class Formula:
     unit: str
     exact: float  # what the calculation itself produced, before any rounding
     value: float = 0.0
+    computed: float = 0.0  # the formula worked out at full precision; the tests hold it equal to `exact`
 
     def __post_init__(self):
-        self.value = shown(evaluate(self.term), self.decimals)
+        # The result is the calculation's own figure, so the math ends on the number the answer and the tables show
+        # (Dec 23); the numbers line writes its values with as many more decimals as working it by hand needs.
+        self.computed = evaluate(self.term)
+        self.value = self.exact if self.exact is not None and math.isfinite(self.exact) else self.computed
         if show_number(self.value, self.decimals) == "1":  # "1 cut piece", "1 corte", not "1 cortes"
             self.unit = ONE.get(self.unit, self.unit)
+
+    @property
+    def extra(self) -> int:
+        """How many more decimals the numbers line gives its values, so that working the line by hand from the numbers
+        it writes lands on the result it writes, to the last digit (at most 6 more)."""
+        target = show_number(self.value, self.decimals)
+        for extra in range(0, 7):
+            try:
+                by_hand = evaluate(_as_written(self.term, extra))
+            except ZeroDivisionError:
+                continue
+            if show_number(by_hand, self.decimals) == target:
+                return extra
+        return 6
 
     @property
     def result(self) -> Q:
@@ -184,7 +229,7 @@ class Formula:
             "code": self.code,
             "formula": _merge([{"type": "name", "text": self.label}, {"type": "text", "text": " = "},
                                *_render(self.term, lang, False)]),
-            "values": _merge([{"type": "text", "text": "= "}, *_render(self.term, lang, True),
+            "values": _merge([{"type": "text", "text": "= "}, *_render(self.term, lang, True, self.extra),
                               {"type": "text", "text": " = "},
                               {"type": "number", "text": show_number(self.value, self.decimals)}]),
             "unit": self.unit,
@@ -486,16 +531,16 @@ def build(view: dict, lang: str, units: str) -> Builder:
         sfx, cs = (item["name"], f"_{k}") if many else ("", "")
         st = b.q("item_stitches", item["stitches"], 0, sfx, cs, src="input:stitches_per_color") if many else stitches
         waste = b.q("waste", item["waste_percent"], None, sfx, cs, src="list")
-        piece = b.f("needle_m_piece", mul(div(mul(st, logos, needle_mm), MM), add(ONE, div(waste, PCT))), 6, "m",
+        piece = b.f("needle_m_piece", mul(div(mul(st, logos, needle_mm), MM), add(ONE, div(waste, PCT))), 2, "m",
                     item["per_piece_m"], sfx, cs)
-        order = b.f("needle_m_order", mul(piece.result, qty), 6, "m", item["per_order_m"], sfx, cs)
+        order = b.f("needle_m_order", mul(piece.result, qty), 1, "m", item["per_order_m"], sfx, cs)
         fs += [piece, order]
         if us:
-            fs.append(b.f("needle_yd_order", div(order.result, C("m_per_yd", tm.METERS_PER_YARD)), 2, "yd",
+            fs.append(b.f("needle_yd_order", div(order.result, C("m_per_yd", tm.METERS_PER_YARD)), 1, "yd",
                           tm.yards_from_meters(item["per_order_m"]), sfx, cs))
-        grams = b.f("needle_g_order", div(mul(order.result, b.q("tex", item["tex"], None, sfx, cs, src="list")), MM), 3, "g",
+        grams = b.f("needle_g_order", div(mul(order.result, b.q("tex", item["tex"], None, sfx, cs, src="list")), MM), 1, "g",
                     item["per_order_g"], sfx, cs)
-        pounds = b.f("needle_lb_order", div(grams.result, C("g_per_lb", tm.GRAMS_PER_POUND)), 4, "lb",
+        pounds = b.f("needle_lb_order", div(grams.result, C("g_per_lb", tm.GRAMS_PER_POUND)), 2, "lb",
                      item["per_order_lb"], sfx, cs)
         cone = b.q("cone_m", item["cone_length_m"], None, sfx, cs, src="list")
         exact = b.f("cones_exact", div(order.result, cone), 6, "cones", item["cones_exact"], sfx, cs)
@@ -529,19 +574,19 @@ def build(view: dict, lang: str, units: str) -> Builder:
     bobbin_mm = b.q("bobbin_mm", values["bobbin_mm_per_stitch"], src="setting:bobbin_mm_per_stitch")
     bobbin_waste = b.q("bobbin_waste", values["bobbin_waste_percent"], src="setting:bobbin_waste_percent")
     bpiece = b.f("bobbin_m_piece", mul(div(mul(stitches, logos, bobbin_mm), MM), add(ONE, div(bobbin_waste, PCT))),
-                 6, "m", bo["per_piece_m"])
-    border = b.f("bobbin_m_order", mul(bpiece.result, qty), 6, "m", bo["per_order_m"])
+                 2, "m", bo["per_piece_m"])
+    border = b.f("bobbin_m_order", mul(bpiece.result, qty), 2, "m", bo["per_order_m"])
     fs = [bpiece, border]
     if us:
         fs.append(b.f("bobbin_yd_order", div(border.result, C("m_per_yd", tm.METERS_PER_YARD)), 2, "yd",
                       tm.yards_from_meters(bo["per_order_m"])))
-    bgrams = b.f("bobbin_g_order", div(mul(border.result, b.q("bobbin_tex", bo["tex"], src="setting:bobbin_tex")), MM), 3, "g", bo["per_order_g"])
+    bgrams = b.f("bobbin_g_order", div(mul(border.result, b.q("bobbin_tex", bo["tex"], src="setting:bobbin_tex")), MM), 1, "g", bo["per_order_g"])
     blen = b.q("bobbin_len", bo["length_m"], src="list")
     bexact = b.f("bobbins_exact", div(border.result, blen), 6, "bobbins", bo["per_order_each_exact"])
     bup = b.f("bobbins_up", round_up(bexact.result), 0, "bobbins", bo["per_order_each_up"])
-    lasts = b.f("bobbin_lasts", div(blen, mul(div(bobbin_mm, MM), add(ONE, div(bobbin_waste, PCT)))), 1, "stitches",
+    lasts = b.f("bobbin_lasts", div(blen, mul(div(bobbin_mm, MM), add(ONE, div(bobbin_waste, PCT)))), 0, "stitches",
                 out["cross_check"]["bobbin_lasts_stitches"])
-    fs += [bgrams, b.f("bobbin_lb_order", div(bgrams.result, C("g_per_lb", tm.GRAMS_PER_POUND)), 4, "lb",
+    fs += [bgrams, b.f("bobbin_lb_order", div(bgrams.result, C("g_per_lb", tm.GRAMS_PER_POUND)), 2, "lb",
                        bo["per_order_lb"]), bexact, bup, lasts]
     b.step("bobbin", fs, bup)
 
@@ -555,9 +600,9 @@ def build(view: dict, lang: str, units: str) -> Builder:
             continue
         prefix = "stabilizer" if key == "backing" else "topping"
         cs = "_t" if key == "topping" else ""
-        cut_len = b.f("cut_len", add(b.q("hoop_len", hoop["length_in"], src="list"), mul(C("two", 2), margin)), 4, "in",
+        cut_len = b.f("cut_len", add(b.q("hoop_len", hoop["length_in"], src="list"), mul(C("two", 2), margin)), 2, "in",
                       s["cut_length_m"] / tm.METERS_PER_YARD * 36, code_suffix=cs)
-        cut_wid = b.f("cut_wid", add(b.q("hoop_wid", hoop["width_in"], src="list"), mul(C("two", 2), margin)), 4, "in",
+        cut_wid = b.f("cut_wid", add(b.q("hoop_wid", hoop["width_in"], src="list"), mul(C("two", 2), margin)), 2, "in",
                       s["cut_width_m"] / tm.METERS_PER_YARD * 36, code_suffix=cs)
         if key == "backing":
             garment = b.f("pieces_garment", div(mul(b.q("layers", s["layers"], 0, src="input:layers"), logos), per_hoop), 9, "cuts",
@@ -577,7 +622,7 @@ def build(view: dict, lang: str, units: str) -> Builder:
                                                         b.q("sheet_wid", values[f"{prefix}_sheet_width_in"], code_suffix=cs, src=f"setting:{prefix}_sheet_width_in")),
                                                     C("sqm_per_sqin", SQ_M_PER_SQ_IN)), 8, "m2", s["sheet_area_m2"],
                                  code_suffix=cs)
-                used = b.f("area_used", mul(exact.result, area_sheet.result), 6, "m2", s["area_used_per_order_m2"],
+                used = b.f("area_used", mul(exact.result, area_sheet.result), 4, "m2", s["area_used_per_order_m2"],
                            code_suffix=cs)
                 grams = b.f("mat_grams", mul(used.result, mul(b.q("basis", values[f"{prefix}_basis_weight"], code_suffix=cs, src=f"setting:{prefix}_basis_weight"),
                                                                C("g_per_oz", OZ_PER_SQ_YD_IN_G_PER_SQ_M))), 1, "g",
@@ -586,10 +631,10 @@ def build(view: dict, lang: str, units: str) -> Builder:
         else:
             across = b.q("across", s["across"], 0, code_suffix=cs, src=f"setting:{prefix}_roll_width_in")
             along_in = s["roll_length_per_piece_m"] / tm.METERS_PER_YARD * 36 * s["across"]
-            per_piece = b.f("roll_in_piece", div(b.q("along", along_in, 4, code_suffix=cs, src="list"), across), 4, "in",
+            per_piece = b.f("roll_in_piece", div(b.q("along", along_in, 4, code_suffix=cs, src="list"), across), 2, "in",
                             s["roll_length_per_piece_m"] / tm.METERS_PER_YARD * 36, code_suffix=cs)
             order_m = b.f("roll_m_order", mul(mul(mul(per_piece.result, C("m_per_in", 0.0254)), garment.result, qty),
-                                              add(ONE, div(waste, PCT))), 3, "m", s["roll_length_per_order_m"],
+                                              add(ONE, div(waste, PCT))), 1, "m", s["roll_length_per_order_m"],
                           code_suffix=cs)
             exact = b.f("rolls_exact", div(order_m.result, mul(b.q("roll_yd", values[f"{prefix}_roll_length_yd"],
                                                                     code_suffix=cs, src=f"setting:{prefix}_roll_length_yd"), C("m_per_yd", tm.METERS_PER_YARD))),
@@ -645,8 +690,8 @@ def build(view: dict, lang: str, units: str) -> Builder:
         all_events = add(events.result, opt.result)
     else:
         all_events = events.result
-    sew = b.f("sew_min", div(stitches, b.q("speed", m["speed_spm"], 0, src="list")), 8, "min", m["sew_min"])
-    cycle = b.f("cycle_min", add(sew.result, div(all_events, C("s_per_min", 60))), 8, "min", m["cycle_min"])
+    sew = b.f("sew_min", div(stitches, b.q("speed", m["speed_spm"], 0, src="list")), 2, "min", m["sew_min"])
+    cycle = b.f("cycle_min", add(sew.result, div(all_events, C("s_per_min", 60))), 2, "min", m["cycle_min"])
     fs += [sew, cycle]
     if op:
         # The operator model: each head's pace is the slower of the machine and the operator who serves it.
@@ -654,43 +699,45 @@ def build(view: dict, lang: str, units: str) -> Builder:
         per_operator = b.q("per_operator", op["heads_per_operator"], 0, src="input:heads_per_operator")
         # The head stands still while it is handled only when it is hooped on the machine (1), not on frames (0).
         head_machine = b.f("head_min_machine", add(div(mul(cycle.result, logos), per_hoop), mul(handling, on_machine.result)),
-                           8, "min", op["head_min_machine"])
-        head_operator = b.f("head_min_operator", mul(handling, per_operator), 8, "min", op["head_min_operator"])
-        head_pace = b.f("head_min", larger(head_machine.result, head_operator.result), 8, "min",
+                           3, "min", op["head_min_machine"])
+        head_operator = b.f("head_min_operator", mul(handling, per_operator), 3, "min", op["head_min_operator"])
+        head_pace = b.f("head_min", larger(head_machine.result, head_operator.result), 3, "min",
                         op["head_min_per_piece"])
-        per_piece = b.f("min_piece", div(head_pace.result, heads), 8, "min", m["min_per_piece"])
+        per_piece = b.f("min_piece", div(head_pace.result, heads), 3, "min", m["min_per_piece"])
         fs += [head_machine, head_operator, head_pace]
     else:
-        per_piece = b.f("min_piece", div(mul(cycle.result, logos), mul(heads, per_hoop)), 8, "min", m["min_per_piece"])
-    order_min = b.f("min_order", mul(per_piece.result, qty), 4, "min", m["min_per_order"])
-    order_h = b.f("hours_order", div(order_min.result, C("min_per_hour", 60)), 4, "h", m["hours_per_order"])
+        per_piece = b.f("min_piece", div(mul(cycle.result, logos), mul(heads, per_hoop)), 3, "min", m["min_per_piece"])
+    order_min = b.f("min_order", mul(per_piece.result, qty), 1, "min", m["min_per_order"])
+    order_h = b.f("hours_order", div(order_min.result, C("min_per_hour", 60)), 2, "h", m["hours_per_order"])
     fs += [per_piece, order_min, order_h]
     b.step("machine", fs, order_h)
 
     # 5. Capacity, in pieces; hours stay as the working detail
     c = out["capacity"]
     hours_week = b.q("hours_week", c["machine_hours_per_week"], src="setting:machine_hours_per_week")
-    per_hour = b.f("pieces_hour", div(C("min_per_hour", 60), per_piece.result), 4, "pieces_h", c["pieces_per_machine_hour"])
+    per_hour = b.f("pieces_hour", div(C("min_per_hour", 60), per_piece.result), 1, "pieces_h", c["pieces_per_machine_hour"])
     per_week = b.f("pieces_week", mul(per_hour.result, hours_week), 1, "pieces_wk", c["pieces_per_week"])
-    weeks = b.f("weeks_order", div(order_h.result, hours_week), 4, "weeks", c["weeks_for_order"])
+    weeks = b.f("weeks_order", div(order_h.result, hours_week), 2, "weeks", c["weeks_for_order"])
     b.step("capacity", [per_hour, per_week, weeks], per_week)
 
     # 5b. People: how many operators the machine needs, and what one operator makes
     if op:
-        operators = b.f("operators", div(heads, per_operator), 4,
+        operators = b.f("operators", div(heads, per_operator), 2,
                         "operator" if op["operators_exact"] == 1 else "operators", op["operators_exact"])
         people = b.f("people_needed", round_up(operators.result), 0,
                      "person" if op["people_needed"] == 1 else "people", op["people_needed"])
-        op_hour = b.f("op_pieces_hour", mul(div(C("min_per_hour", 60), head_pace.result), per_operator), 4, "pieces_h",
+        op_hour = b.f("op_pieces_hour", mul(div(C("min_per_hour", 60), head_pace.result), per_operator), 1, "pieces_h",
                       op["pieces_per_operator_hour"])
         op_week = b.f("op_pieces_week", mul(op_hour.result, hours_week), 1, "pieces_wk", op["pieces_per_operator_week"])
         # Heads over heads per operator as a group, not the operators shown above: their four decimals would carry
         # into the product (1 head at 6 heads per operator shows as 0.1667 operators).
-        op_order = b.f("op_hours_order", mul(order_h.result, div(heads, per_operator)), 4, "h",
+        op_order = b.f("op_hours_order", mul(order_h.result, div(heads, per_operator)), 2, "h",
                        op["operator_hours_per_order"])
-        wait = b.f("head_wait", sub(head_pace.result, head_machine.result), 8, "min",
-                   op.get("head_wait_min", op["head_min_per_piece"] - op["head_min_machine"]))
-        b.step("operators", [operators, people, op_hour, op_week, op_order, wait], people)
+        people_fs = [operators, people, op_hour, op_week, op_order]
+        # A result saved before the wait was worked out (Dec 20) did not record it, so its math leaves it out.
+        if op.get("head_wait_min") is not None:
+            people_fs.append(b.f("head_wait", sub(head_pace.result, head_machine.result), 2, "min", op["head_wait_min"]))
+        b.step("operators", people_fs, people)
 
     # 6. Heads compared: every row is the same formula with its own number of heads; the last row is written out
     rows = out.get("head_comparison", [])
@@ -698,15 +745,15 @@ def build(view: dict, lang: str, units: str) -> Builder:
         last = rows[-1]
         row_heads = b.q("row_heads", last["heads"], 0, src="input:compare_heads")
         if op:
-            row_min = b.f("row_min_piece", div(head_pace.result, row_heads), 8, "min", last["min_per_piece"])
+            row_min = b.f("row_min_piece", div(head_pace.result, row_heads), 3, "min", last["min_per_piece"])
         else:
-            row_min = b.f("row_min_piece", div(mul(cycle.result, logos), mul(row_heads, per_hoop)), 8, "min",
+            row_min = b.f("row_min_piece", div(mul(cycle.result, logos), mul(row_heads, per_hoop)), 3, "min",
                           last["min_per_piece"])
         row_week = b.f("row_pieces_week", mul(div(C("min_per_hour", 60), row_min.result), hours_week), 1, "pieces_wk",
                        last["pieces_per_week"])
         row_fs = [row_min, row_week]
         if op:
-            row_fs.append(b.f("row_operators", div(row_heads, per_operator), 4,
+            row_fs.append(b.f("row_operators", div(row_heads, per_operator), 2,
                               "operator" if last["operators"] == 1 else "operators", last["operators"]))
         b.step("heads", row_fs, row_week)
 
@@ -716,9 +763,9 @@ def build(view: dict, lang: str, units: str) -> Builder:
     shift = b.q("shift_h", values.get("shift_hours", rt["shift_hours"]), src="setting:shift_hours")
     head_min_r = head_pace.result if op else None
     if op:
-        head_hour = b.f("head_pieces_hour", div(C("min_per_hour", 60), head_min_r), 4, "pieces_h", rt["per_head_hour"])
+        head_hour = b.f("head_pieces_hour", div(C("min_per_hour", 60), head_min_r), 1, "pieces_h", rt["per_head_hour"])
     else:
-        head_hour = b.f("head_pieces_hour", div(C("min_per_hour", 60), div(mul(cycle.result, logos), per_hoop)), 4,
+        head_hour = b.f("head_pieces_hour", div(C("min_per_hour", 60), div(mul(cycle.result, logos), per_hoop)), 1,
                         "pieces_h", rt["per_head_hour"])
     rate_fs = [head_hour, b.f("head_pieces_shift", mul(head_hour.result, shift), 1, "pieces_sh", rt["per_head_shift"])]
     if op:
@@ -733,7 +780,7 @@ def build(view: dict, lang: str, units: str) -> Builder:
     if due:
         days = b.q("days_left", due["days_left"], 0, src="input:due_date")
         # The hours to the due date in one formula, so no rounded week count carries into them.
-        available = b.f("hours_available", div(mul(days, hours_week), C("days_week", 7)), 4, "h",
+        available = b.f("hours_available", div(mul(days, hours_week), C("days_week", 7)), 2, "h",
                         due["hours_available"])
         spare = b.f("hours_spare", sub(available.result, order_h.result), 2, "h", due["hours_spare"])
         head_min_due = head_pace.result if op else div(mul(cycle.result, logos), per_hoop)
@@ -757,7 +804,7 @@ def build(view: dict, lang: str, units: str) -> Builder:
         k = out["cost"]
         price = b.q("cone_price", values["cone_price"], src="setting:cone_price")
         per_cone = [div(p, cone) for p, cone in piece_m_r]
-        cpp = b.f("cones_piece", add(*per_cone) if len(per_cone) > 1 else per_cone[0], 8, "cones", n["cones_per_piece"])
+        cpp = b.f("cones_piece", add(*per_cone) if len(per_cone) > 1 else per_cone[0], 4, "cones", n["cones_per_piece"])
         fs = [cpp,
               b.f("cost_piece", mul(cpp.result, price), 4, "", k["thread_per_piece"]),
               b.f("cost_order", mul(total_exact.result, price), 2, "", k["thread_per_order_exact"]),

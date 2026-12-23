@@ -33,7 +33,7 @@ watch([() => props.id, locale, () => store.units], async () => {
   <section v-else-if="view" data-testid="result">
     <div class="shell-wrap head">
       <h2 class="text-heading-4" data-testid="result-name">{{ view.name }}</h2>
-      <p class="meta">{{ t('result.meta', { by: view.run_by, at: new Date(view.run_at).toLocaleString(locale), version: view.settings_version }) }}</p>
+      <p class="meta">{{ view.run_by === 'solo' ? t('result.metaSolo', { at: new Date(view.run_at).toLocaleString(locale), version: view.settings_version }) : t('result.meta', { by: view.run_by, at: new Date(view.run_at).toLocaleString(locale), version: view.settings_version }) }}</p>
       <p v-if="Object.keys(view.one_run_changes).length" class="meta">
         {{ t('result.oneRunNote', { names: Object.keys(view.one_run_changes).map(fieldName).join(', ') }) }}
       </p>

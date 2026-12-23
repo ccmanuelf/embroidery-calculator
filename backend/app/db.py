@@ -23,6 +23,43 @@ def now() -> datetime:
     return datetime.now(UTC)
 
 
+def stamp(when: datetime) -> str:
+    """ISO 8601 with its UTC offset. SQLite hands back times without one; they were stored in UTC."""
+    return (when if when.tzinfo else when.replace(tzinfo=UTC)).isoformat()
+
+
+# Who saved a settings version the app made itself, and why, stored as a code and read in the page's language. A
+# version saved before the codes holds the English words; each such word reads as its code (VERSION_WORDS).
+SEED_BY, UPGRADE_BY = "code:seed", "code:upgrade"
+VERSION_CODES = {
+    "seed": "code:seed",
+    "thread_items": "code:upgrade_thread_items",
+    "bobbin_change": "code:upgrade_bobbin_change",
+    "operator_model": "code:upgrade_operator_model",
+    "shift_hours": "code:upgrade_shift_hours",
+    "picture_estimate": "code:upgrade_picture_estimate",
+}
+# The English words earlier versions stored, by the code they mean.
+VERSION_WORDS = {
+    "seed file": SEED_BY, "upgrade": UPGRADE_BY,
+    "defaults from the seed file": VERSION_CODES["seed"],
+    "thread waste and cone length moved onto each thread item": VERSION_CODES["thread_items"],
+    "bobbin changes now counted when a bobbin runs out": VERSION_CODES["bobbin_change"],
+    "operator model added: handling time and heads per operator": VERSION_CODES["operator_model"],
+    "shift length added: rate per shift and shifts for the order": VERSION_CODES["shift_hours"],
+    "picture estimate added: stitch densities, stroke widths and blend": VERSION_CODES["picture_estimate"],
+}
+
+
+def version_code(text: str, system: bool) -> str | None:
+    """The code a stored "saved by" or note means, or None for words a person wrote. An English word counts only on a
+    version the app saved itself (`system`), so a note a person typed in the same words stays as typed."""
+    if text.startswith("code:"):
+        return text[5:]
+    code = VERSION_WORDS.get(text) if system else None
+    return code[5:] if code else None
+
+
 class Base(DeclarativeBase):
     pass
 
@@ -116,7 +153,7 @@ def first_run(db: Session) -> None:
         db.add(AppState(id=1, mode="solo"))
     if db.scalar(select(SettingsVersion).limit(1)) is None:
         db.add(SettingsVersion(version=1, settings=seed_settings(), lists=seed_lists(),
-                               saved_by="seed file", note="defaults from the seed file"))
+                               saved_by=SEED_BY, note=VERSION_CODES["seed"]))
     db.commit()
     upgrade_thread_items(db)
     upgrade_bobbin_change(db)
@@ -145,8 +182,8 @@ def upgrade_thread_items(db: Session) -> None:
     for item in lists.get("thread_items", []):
         item.setdefault("waste_percent", old_waste["value"])
         item.setdefault("cone_length_m", old_cone["value"])
-    db.add(SettingsVersion(version=current.version + 1, settings=settings, lists=lists, saved_by="upgrade",
-                           note="thread waste and cone length moved onto each thread item"))
+    db.add(SettingsVersion(version=current.version + 1, settings=settings, lists=lists, saved_by=UPGRADE_BY,
+                           note=VERSION_CODES["thread_items"]))
     db.commit()
 
 
@@ -161,7 +198,7 @@ def upgrade_bobbin_change(db: Session) -> None:
     settings = copy.deepcopy(current.settings)
     settings.pop("bobbin_change_every_st")
     db.add(SettingsVersion(version=current.version + 1, settings=settings, lists=copy.deepcopy(current.lists),
-                           saved_by="upgrade", note="bobbin changes now counted when a bobbin runs out"))
+                           saved_by=UPGRADE_BY, note=VERSION_CODES["bobbin_change"]))
     db.commit()
 
 
@@ -182,7 +219,7 @@ def upgrade_operator_model(db: Session) -> None:
     for name in missing:
         settings[name] = seed[name]
     db.add(SettingsVersion(version=current.version + 1, settings=settings, lists=copy.deepcopy(current.lists),
-                           saved_by="upgrade", note="operator model added: handling time and heads per operator"))
+                           saved_by=UPGRADE_BY, note=VERSION_CODES["operator_model"]))
     db.commit()
 
 
@@ -195,7 +232,7 @@ def upgrade_shift_hours(db: Session) -> None:
     settings = copy.deepcopy(current.settings)
     settings["shift_hours"] = seed_settings()["shift_hours"]
     db.add(SettingsVersion(version=current.version + 1, settings=settings, lists=copy.deepcopy(current.lists),
-                           saved_by="upgrade", note="shift length added: rate per shift and shifts for the order"))
+                           saved_by=UPGRADE_BY, note=VERSION_CODES["shift_hours"]))
     db.commit()
 
 
@@ -216,7 +253,7 @@ def upgrade_picture_estimate(db: Session) -> None:
     for name in missing:
         settings[name] = seed[name]
     db.add(SettingsVersion(version=current.version + 1, settings=settings, lists=copy.deepcopy(current.lists),
-                           saved_by="upgrade", note="picture estimate added: stitch densities, stroke widths and blend"))
+                           saved_by=UPGRADE_BY, note=VERSION_CODES["picture_estimate"]))
     db.commit()
 
 

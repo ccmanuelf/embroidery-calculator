@@ -1,5 +1,6 @@
-"""The math behind every number: each formula, worked from the numbers as they are shown, lands on the number the
-calculation produced, at the decimals it is shown with (visual standard rule 16)."""
+"""The math behind every number: each formula, worked at full precision, is the number the calculation produced; it
+shows at the decimals the answer and the tables use, and its numbers line, worked by hand, lands on the number it shows
+(visual standard rule 16; one rounding rule and one set of decimals per figure, Dec 23)."""
 
 from datetime import date, timedelta
 
@@ -34,6 +35,9 @@ CASES = {
     "odd numbers": ({"stitches": 7341, "colors": 3, "trims": 11, "quantity": 2099, "machine_id": "machine-3"},
                     {"needle_mm_per_stitch": 5.5, "bobbin_waste_percent": 17, "machine_hours_per_week": 40}),
     "big order": ({"stitches": 41103, "quantity": 250000}, {}),
+    # The sweep's case (Dec 22): the math once showed 181.1 pieces a week against the answer's 181.0
+    "math against the answer": ({"stitches": 16095, "colors": 10, "trims": 17, "quantity": 4274,
+                                 "machine_id": "machine-3", "pieces_per_hoop": 3}, {}),
     "small order": ({"stitches": 1, "colors": 1, "quantity": 1}, {}),
     "heads compared to 24": ({"compare_heads": 24}, {}),
     "due date that fits": ({"due_date": SOON(60)}, {}),
@@ -61,26 +65,40 @@ def test_every_formula_lands_on_the_calculated_number(case, units):
     checked = 0
     for step in b.steps:
         for f in step["formulas"]:
-            # The chain uses shown numbers, so the last shown digit may differ from the exact figure by one.
-            unit = 10.0 ** -(f.decimals if f.decimals is not None else 9)
-            assert abs(f.value - f.exact) <= unit + 1e-9 * abs(f.exact), f"{case}: {f.label} = {f.value}, calculated {f.exact}"
+            # The result is the calculation's own figure, and the formula worked at full precision gives it too
+            assert f.value == f.exact, f"{case}: {f.label}"
+            assert abs(f.computed - f.exact) <= 1e-9 * max(1, abs(f.exact)), f"{case}: {f.label} = {f.computed}, calculated {f.exact}"
+            # Worked by hand from the numbers its line writes, it lands on the number it shows
+            written = mathview.as_text(f.parts("en")["values"]).rsplit(" = ", 1)
+            by_hand = mathview.evaluate(mathview._as_written(f.term, f.extra))
+            assert mathview.show_number(by_hand, f.decimals) == written[1], f"{case}: {f.label}"
             checked += 1
     assert checked >= 25
 
 
 @pytest.mark.parametrize("case", list(CASES))
 def test_the_shown_results_match_the_tables_at_their_decimals(case):
-    """The page's tables round the exact numbers; the math view rounds its chain. Both show the same figures."""
+    """The page's tables and the math show the same figures, at the same decimals, rounded by one rule (half up on the
+    number as written): the math ends on the number the answer shows."""
+    from app import exports
     v = view_for(*CASES[case])
     out = v["output"]
-    by_code = {f.code: f.value for s in mathview.build(v, "en", "metric").steps for f in s["formulas"]}
-    assert round(by_code["pieces_week"], 1) == round(out["capacity"]["pieces_per_week"], 1)
-    assert round(by_code["min_piece"], 3) == round(out["machine"]["min_per_piece"], 3)
-    assert round(by_code["min_order"], 1) == round(out["machine"]["min_per_order"], 1)
-    assert round(by_code["hours_order"], 2) == round(out["machine"]["hours_per_order"], 2)
-    assert round(by_code["cycle_min"], 3) == round(out["machine"]["cycle_min"], 3)
-    assert by_code["cones_up"] == out["needle"]["cones_up"]
-    assert by_code["bobbins_up"] == out["bobbin"]["per_order_each_up"]
+    by_code = {f.code: f for s in mathview.build(v, "en", "metric").steps for f in s["formulas"]}
+
+    def math(code):
+        f = by_code[code]
+        return mathview.show_number(f.value, f.decimals)
+
+    def table(value, places):
+        return exports._num(value, places).replace(",", "")
+
+    assert math("pieces_week") == table(out["capacity"]["pieces_per_week"], 1).removesuffix(".0")
+    assert by_code["pieces_week"].decimals == 1 and by_code["pieces_hour"].decimals == 1
+    assert by_code["min_piece"].decimals == 3 and by_code["min_order"].decimals == 1
+    assert by_code["hours_order"].decimals == 2 and by_code["cycle_min"].decimals == 2
+    assert by_code["head_pieces_hour"].decimals == 1 and by_code["weeks_order"].decimals == 2
+    assert by_code["cones_up"].value == out["needle"]["cones_up"]
+    assert by_code["bobbins_up"].value == out["bobbin"]["per_order_each_up"]
 
 
 def test_every_group_and_name_sits_in_parentheses():

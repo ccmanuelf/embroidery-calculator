@@ -52,14 +52,17 @@ def test_every_worked_example_matches_the_calculator(app, lang):
                         headers={"Origin": "http://127.0.0.1:8712"})
     job_words = json.loads((LOCALES / f"{lang}.json").read_text(encoding="utf-8"))["job"]
     by_label = {job_words[key]: field for key, field in INPUT_LABELS.items()}
-    lists = client.get("/api/settings").json()["lists"]
+    settings = client.get("/api/settings").json()
+    lists = settings["lists"]
+    # A shipped name reads in the page's language (the Spanish page names Machine 2 "Máquina 2")
+    shipped = settings["labels"][lang]["lists"]
     for example in examples(lang):
         inputs = {}
         for label, value in example["inputs"]:
             assert label in by_label, f"{lang}: '{label}' is not a label on the Calculate tab"
             field = by_label[label]
             if field in LIST_FOR:
-                rows = [r for r in lists[LIST_FOR[field]] if r["name"] == value]
+                rows = [r for r in lists[LIST_FOR[field]] if shipped.get(r["name"], r["name"]) == value]
                 assert rows, f"{lang}: no {LIST_FOR[field]} row named '{value}'"
                 inputs[field] = rows[0]["id"]
             elif field == "due_date":

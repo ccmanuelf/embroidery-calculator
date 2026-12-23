@@ -30,7 +30,7 @@ import ResultDetails from '@/components/embroidery/ResultDetails.vue'
 import { api, ApiError } from '@/api'
 import { useGuide } from '@/composables/useGuide'
 import { useUndoNote } from '@/composables/useUndoNote'
-import { blankInputs, DESIGN_FILE_MAX_BYTES, designSize, estimateMoves, hasRequired, numberFormat, otherSideMm, payload, PICTURE_MAX_BYTES, requiredFields, sampleInputs, sharePercent, shownArea, shownLength, shownName, typedSizeMm } from '@/lib/embroidery'
+import { blankInputs, DESIGN_FILE_MAX_BYTES, designSize, estimateMoves, hasRequired, numberFormat, otherSideMm, payload, PICTURE_MAX_BYTES, requiredFields, sampleInputs, sampleStandIn, sharePercent, shownArea, shownLength, shownName, typedSizeMm } from '@/lib/embroidery'
 import { kept, resetKept } from '@/lib/calcState'
 import type { KeptRow } from '@/lib/calcState'
 import { isRowPaste, readRows } from '@/lib/paste'
@@ -80,7 +80,10 @@ onMounted(async () => {
       refresh()
     return
   }
-  const { inputs } = await api.lastInputs()
+  const { inputs, picture_outdated: pictureOutdated } = await api.lastInputs()
+  // A picture an earlier version read cannot be estimated again; the page says so instead of failing on it.
+  if (pictureOutdated)
+    toast.warning(t('job.pictureOutdated'), { duration: 20000 })
   if (inputs) {
     for (const key of Object.keys(job) as (keyof Inputs)[]) {
       const value = inputs[key]
@@ -185,7 +188,7 @@ const hint = computed(() => {
   if (problem.value)
     return t('guideHint.fix')
   return savedId.value !== null
-    ? t('guideHint.saved', { name: shownName(savedName.value, n => t('results.defaultName', { n })) })
+    ? t('guideHint.saved', { name: shownName(savedName.value, savedId.value, n => t('results.defaultName', { n })) })
     : t('guideHint.done')
 })
 const isNext = (key: string) => guide.isOn.value && !sample.value && nextField.value === key
@@ -611,8 +614,16 @@ function onColorEnter(event: KeyboardEvent, index: number) {
   event.preventDefault()
   addColor()
 }
-const threadLabel = (row: { name: string, color?: unknown }) => `${row.name} (${row.color})`
-const threadNames = (row: { id: string, name: string, color?: unknown }) => [row.id, row.name, String(row.color), threadLabel(row)]
+// A shipped list name ("Machine 2") reads in the page's language; a name a person typed stays as typed.
+const listWord = (name: unknown) => String(store.settings?.labels[locale.value as Lang]?.lists?.[String(name)] ?? name)
+const threadLabel = (row: { name: string, color?: unknown }) => `${listWord(row.name)} (${listWord(row.color)})`
+const threadNames = (row: { id: string, name: string, color?: unknown }) => [row.id, row.name, listWord(row.name), String(row.color), threadLabel(row)]
+// The sample runs on a 21-head machine; on a machine list without one it runs on the first machine and says so
+// (a machine is never added to the person's list).
+const sampleSource = computed(() => {
+  const standIn = sampleStandIn(lists.value)
+  return standIn ? t('job.sampleSourceNoMachine', { machine: listWord(standIn.name) }) : t('job.sampleSource')
+})
 const pasteFields = computed<PasteField[]>(() => [
   { key: 'stitches', kind: 'number', names: ['stitches', 'stitch count', 'puntadas', t('job.colorStitches').toLowerCase()] },
   {
@@ -668,14 +679,14 @@ function pasteMessage(row: Row, key: string) {
 
 // ----------------------------------------------------------------- choices and the one-run settings
 const withDefault = (rows: { value: string, label: string }[]) => [{ value: '', label: t('job.useDefault', { name: rows[0]?.label ?? '' }) }, ...rows]
-const hoopOptions = computed(() => withDefault(lists.value.hoops.map(row => ({ value: row.id, label: `${row.name}: ${row.length_in} x ${row.width_in} in` }))))
+const hoopOptions = computed(() => withDefault(lists.value.hoops.map(row => ({ value: row.id, label: `${listWord(row.name)}: ${row.length_in} x ${row.width_in} in` }))))
 const threadOptions = computed(() => withDefault(lists.value.thread_items.map(row => ({ value: row.id, label: threadLabel(row) }))))
 const colorItemOptions = computed(() => lists.value.thread_items.map(row => ({ value: row.id, label: threadLabel(row) })))
 const machineOptions = computed(() => withDefault(lists.value.machines.map(row => ({
   value: row.id,
-  label: `${row.name}: ${t('job.machineLine', { heads: row.heads }, Number(row.heads))}`,
+  label: `${listWord(row.name)}: ${t('job.machineLine', { heads: row.heads }, Number(row.heads))}`,
 }))))
-const bobbinOptions = computed(() => withDefault(lists.value.bobbins.map(row => ({ value: row.id, label: row.name }))))
+const bobbinOptions = computed(() => withDefault(lists.value.bobbins.map(row => ({ value: row.id, label: listWord(row.name) }))))
 const machineHeads = computed(() => (lists.value.machines.find(row => row.id === job.machine_id) ?? lists.value.machines[0])?.heads)
 
 // A one-run change of these settings counts, so the field follows what this run will use.
@@ -777,10 +788,10 @@ const oneRunNames = computed(() => Object.keys(view.value?.one_run_changes ?? {}
           <!-- While the sample is untouched its source leads the card; once the order is the person's own, the line that
                the system adapts to their shop closes the card, after the people it may not match yet. -->
           <template v-if="sample" #note>
-            <SampleNote :sample="sample" :source="t('job.sampleSource')" />
+            <SampleNote :sample="sample" :source="sampleSource" />
           </template>
           <template v-else #footnote>
-            <SampleNote :sample="sample" :source="t('job.sampleSource')" />
+            <SampleNote :sample="sample" :source="sampleSource" />
           </template>
           <p v-if="oneRunNames" class="chip info">{{ t('result.oneRunNote', { names: oneRunNames }) }}</p>
           <template #actions>

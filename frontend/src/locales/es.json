@@ -153,6 +153,8 @@
     "undoPaste": "Deshacer lo pegado",
     "readerNote": "Un Reader abre y revisa los resultados guardados en Resultados guardados. Para correr una orden se necesita una cuenta Creator o superior.",
     "sampleSource": "Basada en un estudio publicado en una revista textil, hecho en una máquina de 21 cabezas, y comparada con otros ejemplos publicados. La cantidad de la orden y el producto son inventados.",
+    "sampleSourceNoMachine": "Basada en un estudio publicado en una revista textil, hecho en una máquina de 21 cabezas, y comparada con otros ejemplos publicados. Su lista de máquinas no tiene una de 21 cabezas, así que la muestra corre en {machine}, la primera de la lista. La cantidad de la orden y el producto son inventados.",
+    "pictureOutdated": "La imagen del logo de su último trabajo la leyó una versión anterior de la aplicación, así que se dejó fuera. Lea la imagen de nuevo para estimar sus puntadas; los números que llenó quedan como escritos.",
     "logoTitle": "El logo",
     "logoLead": "Del archivo del diseño.",
     "orderTitle": "La orden",
@@ -264,7 +266,9 @@
     "fromPicture": "Estimado desde la imagen",
     "fromPictureNone": "Ningún dato del logo tiene ahora los números del estimado.",
     "typedOverPicture": "Escrito sobre el estimado",
-    "typedOverEstimate": "{value} (estimado {estimate})"
+    "typedOverEstimate": "{value} (estimado {estimate})",
+    "metaSolo": "Calculado en esta computadora el {at}, versión de la configuración {version}",
+    "notRecorded": "no registrado"
   },
   "results": {
     "title": "Resultados guardados",
@@ -297,7 +301,7 @@
     "source": "Fuente",
     "default": "Inicial {value}",
     "estimated": "Estimado hasta verificar",
-    "differs": "Distinto del inicial",
+    "differs": "Distinto del inicial de hoy",
     "on": "Sí",
     "off": "No",
     "empty": "Sin valor",
@@ -331,7 +335,20 @@
       "length_m": "Largo (m)"
     },
     "versions": "Versiones de la configuración",
-    "versionRow": "Versión {version}: {by}, {at}"
+    "versionRow": "Versión {version}: {by}, {at}",
+    "by": {
+      "seed": "el archivo inicial",
+      "upgrade": "una actualización de la aplicación",
+      "solo": "esta computadora"
+    },
+    "notes": {
+      "seed": "valores iniciales del archivo inicial",
+      "upgrade_thread_items": "el desperdicio de hilo y el largo del cono pasan a cada hilo",
+      "upgrade_bobbin_change": "los cambios de bobina se cuentan cuando una bobina se acaba",
+      "upgrade_operator_model": "se agrega el modelo de operador: tiempo de manejo y cabezas por operador",
+      "upgrade_shift_hours": "se agrega la duración del turno: ritmo por turno y turnos para la orden",
+      "upgrade_picture_estimate": "se agrega el estimado desde la imagen: densidades de puntada, anchos de trazo y mezcla"
+    }
   },
   "accounts": {
     "title": "Cuentas",
@@ -425,7 +442,7 @@
     "rateTitle": "Ritmo: piezas por hora y por turno",
     "level": "Nivel",
     "anHour": "Por hora",
-    "aShift": "Por turno ({hours}\u00a0h)",
+    "aShift": "Por turno ({hours} h)",
     "levelHead": "Por cabeza",
     "levelOperator": "Por operador, {n} {headWord}",
     "levelJob": "Todo el trabajo, {heads} {headWord}",
@@ -441,6 +458,7 @@
     "limit": "Limitado por {limit} · piezas por operador a la semana: {perOperator}",
     "wait": "Cada cabeza espera {wait} min por pieza a su operador, después de bordar",
     "waitNone": "Las cabezas no esperan: la máquina marca el ritmo, así que al operador le sobra tiempo",
+    "waitNotRecorded": "Cuánto espera una cabeza a su operador: no registrado (guardado antes de calcular la espera)",
     "hoopingMachine": "Embastado en la máquina: la cabeza se detiene mientras se maneja cada pieza",
     "hoopingFrames": "Embastado en bastidores de repuesto mientras las cabezas bordan: la máquina solo se detiene para el cambio de bastidor",
     "limitOperator": "el operador",
