@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 
 from app.calc import MAX_HEADS, legal_weekly_hours
-from app.defaults import default_values, seed_settings
+from app.defaults import seed_settings
 
 SOURCE_TAGS = ("default", "entered", "table", "measured", "mapped", "derived", "estimated")
 
@@ -149,11 +149,6 @@ def check_lists(lists: dict) -> dict:
             out.append(row)
         cleaned[name] = out
     return cleaned
-
-
-def differs_from_default(values: dict) -> list[str]:
-    defaults = default_values()
-    return sorted(n for n, v in values.items() if n in defaults and defaults[n] != v)
 
 
 def default_metas() -> dict:

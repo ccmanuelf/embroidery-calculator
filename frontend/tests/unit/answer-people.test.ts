@@ -123,15 +123,36 @@ describe('the answer, in the floor\'s order', () => {
 })
 
 describe('a result that recorded no shift length', () => {
-  it('says its per-shift figures assume an 8 h shift, in both languages, and a recorded one says nothing', async () => {
-    const old = { ...view(ONE, 1), shift_not_recorded: true } as ResultView
-    expect((await render('en', old)).text('answer-shift-assumed'))
-      .toBe('Per-shift figures assume an 8 h shift: this result did not record a shift length')
+  // Saved before the shift length existed (Dec 20): the shift length and every per-shift figure read "not recorded",
+  // never a figure at the seed file's 8 h (owner, D6, Dec 23).
+  function old(): ResultView {
+    const v = view(ONE, 1)
+    Object.assign(v.output.rate, { shift_hours: null, per_head_shift: null, per_operator_shift: null, per_job_shift: null, shifts_for_order: null })
+    return v
+  }
+  const cells = (host: HTMLElement) => [...host.querySelectorAll('[data-testid="answer-rate"] th, [data-testid="answer-rate"] td')]
+    .map(cell => cell.textContent!.replace(/\s+/g, ' ').trim())
+
+  it('says "not recorded" for the shift and every per-shift figure, in both languages', async () => {
+    const en = await render('en', old())
+    expect(cells(en.host)).toEqual(['Level', 'An hour', 'A shift (not recorded)', 'Per head', '6.0', 'not recorded',
+      'Per operator, 4 heads', '24.0', 'not recorded', 'Whole job, 1 head', '6.0', 'not recorded'])
+    expect(en.text('answer-time')).toContain('166.67 machine hours · shifts: not recorded · 3.62 weeks')
+    expect(en.host.textContent).toContain('A shift: not recorded')
+    expect(en.host.textContent).not.toMatch(/assume|8 h/)
     document.body.innerHTML = ''
-    expect((await render('es', old)).text('answer-shift-assumed'))
-      .toBe('Las cifras por turno suponen un turno de 8 h: este resultado no registró la duración del turno')
-    document.body.innerHTML = ''
-    const { host } = await render('en', view(ONE, 1))
-    expect(host.querySelector('[data-testid="answer-shift-assumed"]')).toBeNull()
+    const es = await render('es', old())
+    expect(cells(es.host)).toEqual(['Nivel', 'Por hora', 'Por turno (no registrado)', 'Por cabeza', '6.0', 'no registrado',
+      'Por operador, 4 cabezas', '24.0', 'no registrado', 'Todo el trabajo, 1 cabeza', '6.0', 'no registrado'])
+    expect(es.text('answer-time')).toContain('166.67 horas de máquina · turnos: no registrado · 3.62 semanas')
+    expect(es.host.textContent).toContain('Por turno: no registrado')
+    expect(es.host.textContent).not.toMatch(/suponen|8 h/)
+  })
+
+  it('a result that recorded its shift keeps its per-shift figures', async () => {
+    const { host, text } = await render('en', view(ONE, 1))
+    expect(cells(host)).toEqual(['Level', 'An hour', 'A shift (8 h)', 'Per head', '6.0', '48.0',
+      'Per operator, 4 heads', '24.0', '192.0', 'Whole job, 1 head', '6.0', '48.0'])
+    expect(text('answer-time')).toContain('20.83 shifts of 8 h')
   })
 })

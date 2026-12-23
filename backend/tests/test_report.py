@@ -51,7 +51,7 @@ def test_every_section_stands_alone_with_its_question_conditions_answer_and_char
     # each section's pages carry its name in the footer, so a printed section still says where it came from
     ends = [max(i for i, line in enumerate(lines) if line == f"Section {n} of 6 · {t} · Sample order")
             for n, t in enumerate(titles, start=1)]
-    starts = [lines.index("Embroidery calculator · By Manuel Campos · Page 1") + 1] + [e + 2 for e in ends[:-1]]
+    starts = [lines.index("Made by Manuel Campos for the manufacturing industry · Page 1") + 1] + [e + 2 for e in ends[:-1]]
     math = lines.index("The math behind every number")
     end = lines.index("Appendix: full tables")
     assert ends == sorted(ends) and ends[-1] < math < end
@@ -432,6 +432,26 @@ def test_a_product_starting_like_a_formula_stays_text_in_the_spreadsheets(app):
     assert heads and all(head.endswith("Sample order · =1+1") for head in heads)
     assert ["Product", "'=1+1"] in list(csv.reader(io.StringIO(
         c.get(f"{url}/csv?lang=en&units=us").content.decode("utf-8-sig"))))
+
+
+@pytest.mark.parametrize(("lang", "line"), [("en", "Made by Manuel Campos for the manufacturing industry · Page {n}"),
+                                           ("es", "Hecho por Manuel Campos para la industria manufacturera · Página {n}")])
+def test_every_page_footer_carries_the_short_author_line_and_its_page_in_its_half(saved, lang, line):
+    # The owner's footer (Dec 23): one short author line, no font or icon list, on every page of the report
+    c, view = saved
+    data = c.get(f"/api/results/{view['id']}/export/pdf?lang={lang}&units=us").content
+    lines = pdf_text(data).splitlines()
+    pages = len(re.findall(rb"/Type\s*/Page\b", data))
+    assert pages > 1 and [line.format(n=n) in lines for n in range(1, pages + 1)] == [True] * pages
+    text = "\n".join(lines)
+    for gone in ("By Manuel", "Por Manuel", "Open Font", "Tabler", "Phosphor", "Embroidery calculator · Made",
+                 "Calculadora de bordado · Hecho"):
+        assert gone not in text
+    # The line fits the footer's right half with a three-digit page, so it never runs into the section's name
+    from app.report_kit import _Pdf
+    pdf = _Pdf(line)
+    pdf.set_font("Sans", "", 8)
+    assert pdf.get_string_width(line.format(n=999)) <= pdf.epw / 2
 
 
 def test_a_long_section_label_is_cut_to_its_half_of_the_footer():

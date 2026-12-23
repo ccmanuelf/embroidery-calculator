@@ -24,10 +24,16 @@ const productLine = computed(() => {
   const named = [inputs?.product?.trim(), inputs?.description?.trim()].filter(Boolean).join(' · ')
   return named ? t('answer.product', { product: named }) : t('answer.noProduct')
 })
-const shiftHours = computed(() => (a.value ? num.value(a.value.rate.shift_hours, 0) : ''))
+// A result saved before the shift length existed (Dec 20) recorded none: the shift length and every per-shift figure
+// read "not recorded" (owner, D6, Dec 23).
+const noShift = computed(() => a.value?.rate.shift_hours == null)
+const shiftHours = computed(() => (a.value && !noShift.value ? num.value(a.value.rate.shift_hours as number, 0) : ''))
 const second = computed(() => (a.value
-  ? t('answer.second', { shift: num.value(a.value.rate.per_head_shift, 1), hours: shiftHours.value })
+  ? noShift.value
+    ? t('answer.secondNoShift')
+    : t('answer.second', { shift: num.value(a.value.rate.per_head_shift as number, 1), hours: shiftHours.value })
   : ''))
+const shiftCell = (value: number | null) => (value == null ? t('result.notRecorded') : num.value(value, 1))
 
 const headWord = (n: number) => t('answer.headWord', n)
 // A date never breaks at its hyphens across two lines: a line is drawn in pieces, the date in a piece that does not
@@ -44,7 +50,7 @@ const rateRows = computed(() => {
   if (!x)
     return []
   const rows = [{ key: 'head', label: t('answer.levelHead'), hour: x.rate.per_head_hour, shift: x.rate.per_head_shift }]
-  if (x.operator && x.rate.per_operator_hour != null && x.rate.per_operator_shift != null) {
+  if (x.operator && x.rate.per_operator_hour != null) {
     const per = x.operator.heads_per_operator
     rows.push({ key: 'operator', label: t('answer.levelOperator', { n: per, headWord: headWord(per) }), hour: x.rate.per_operator_hour, shift: x.rate.per_operator_shift })
   }
@@ -56,12 +62,14 @@ const time = computed(() => {
   const x = a.value
   if (!x)
     return null
-  const line = t('answer.time', {
-    hours: num.value(x.hours, 2),
-    shifts: num.value(x.rate.shifts_for_order, 2),
-    shift: shiftHours.value,
-    weeks: num.value(x.weeks, 2),
-  })
+  const line = x.rate.shifts_for_order == null
+    ? t('answer.timeNoShift', { hours: num.value(x.hours, 2), weeks: num.value(x.weeks, 2) })
+    : t('answer.time', {
+        hours: num.value(x.hours, 2),
+        shifts: num.value(x.rate.shifts_for_order, 2),
+        shift: shiftHours.value,
+        weeks: num.value(x.weeks, 2),
+      })
   let due: { text: string, fits: boolean, finish: string } | null = null
   if (x.due) {
     const d = x.due
@@ -167,18 +175,17 @@ function seeTheMath() {
           <tr>
             <th scope="col"><span class="sr-only">{{ t('answer.level') }}</span></th>
             <th scope="col">{{ t('answer.anHour') }}</th>
-            <th scope="col">{{ t('answer.aShift', { hours: shiftHours }) }}</th>
+            <th scope="col">{{ noShift ? t('answer.aShiftNoShift') : t('answer.aShift', { hours: shiftHours }) }}</th>
           </tr>
         </thead>
         <tbody>
           <tr v-for="row in rateRows" :key="row.key" :data-testid="`rate-${row.key}`">
             <th scope="row">{{ row.label }}</th>
             <td>{{ num(row.hour, 1) }}</td>
-            <td>{{ num(row.shift, 1) }}</td>
+            <td>{{ shiftCell(row.shift) }}</td>
           </tr>
         </tbody>
       </table>
-      <p v-if="a && view?.shift_not_recorded" class="pl" data-testid="answer-shift-assumed">{{ t('answer.shiftAssumed', { hours: shiftHours }) }}</p>
     </template>
     <p v-if="a" class="prod" data-testid="answer-product">{{ productLine }}</p>
     <section v-if="time && a" class="part" data-testid="answer-time" aria-labelledby="answer-time-title">

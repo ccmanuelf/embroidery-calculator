@@ -64,8 +64,6 @@ MAX_PRODUCT = 120
 MAX_DESCRIPTION = 240
 # How far ahead a due date can be, in days (ten years): past it a date is more likely a typing slip than a plan.
 MAX_DUE_DAYS = 3660
-# The shift length a result falls back to when it was saved before the setting existed (the seed file's value).
-DEFAULT_SHIFT_HOURS = 8
 # The logo inputs a design file can fill (SPEC, *Reading a DST file*), and the size it carries besides.
 DESIGN_FILE_NUMBERS = ("stitches", "colors", "trims")
 DESIGN_FILE_SIZES = ("width_mm", "height_mm")
@@ -262,38 +260,41 @@ def _due_date(inputs: dict, today: date) -> date | None:
     return due
 
 
-def rate_block(machine: dict, capacity: dict, operator: dict | None, shift_hours: float) -> dict:
+def rate_block(machine: dict, capacity: dict, operator: dict | None, shift_hours: float | None) -> dict:
     """Pieces per hour, then per shift, per head, per operator and for the whole job (owner, Dec 20).
 
     One head makes a piece every head minutes per piece: the machine's minutes per piece times its heads, in both
     modes (with the operator model on, minutes per piece is the head pace divided by the heads). The whole job is the
-    machine with all its heads; an operator's rate exists only with the operator model on.
+    machine with all its heads; an operator's rate exists only with the operator model on. With no shift length
+    (a result saved before the setting existed) the shift length and every per-shift figure are None: not recorded.
     """
     head_min = machine["min_per_piece"] * machine["heads"]
     head_hour = 60 / head_min
     op_hour = operator["pieces_per_operator_hour"] if operator else None
     job_hour = capacity["pieces_per_machine_hour"]
+    shift = shift_hours or None
     return {
-        "shift_hours": shift_hours,
+        "shift_hours": shift,
         "head_min_per_piece": head_min,
         "per_head_hour": head_hour,
-        "per_head_shift": head_hour * shift_hours,
+        "per_head_shift": head_hour * shift if shift else None,
         "per_operator_hour": op_hour,
-        "per_operator_shift": op_hour * shift_hours if operator else None,
+        "per_operator_shift": op_hour * shift if operator and shift else None,
         "per_job_hour": job_hour,
-        "per_job_shift": job_hour * shift_hours,
-        "shifts_for_order": machine["hours_per_order"] / shift_hours,
+        "per_job_shift": job_hour * shift if shift else None,
+        "shifts_for_order": machine["hours_per_order"] / shift if shift else None,
     }
 
 
 def with_face(output: dict, settings: dict) -> dict:
     """A result saved before the rate block existed gets it from its own stored numbers, at the shift length its
-    settings carry or, saved before that setting existed, the seed file's 8 h; the page and every export then say
-    the per-shift figures assume that 8 h (app.api.result_view's shift_not_recorded). Nothing stored changes."""
+    settings carry. One saved before the shift length existed (Dec 20) recorded none: its shift length and per-shift
+    figures are None, and the page and every export say "not recorded" in their place (owner, D6, Dec 23). Nothing
+    stored changes."""
     if "rate" in output:
         return output
-    shift = settings.get("shift_hours") or DEFAULT_SHIFT_HOURS
-    return {**output, "rate": rate_block(output["machine"], output["capacity"], output.get("operator"), shift),
+    return {**output, "rate": rate_block(output["machine"], output["capacity"], output.get("operator"),
+                                         settings.get("shift_hours")),
             "due": output.get("due")}
 
 

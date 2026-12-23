@@ -2,7 +2,7 @@
   "app": {
     "title": "Embroidery calculator",
     "subtitle": "BOM and capacity for machine embroidery",
-    "footer": "By Manuel Campos · fonts: Archivo and Source Sans 3, SIL Open Font License · icons: Tabler Icons, MIT License"
+    "footer": "Made by Manuel Campos for the manufacturing industry"
   },
   "shell": {
     "language": "Interface language",
@@ -301,7 +301,6 @@
     "source": "Source",
     "default": "Default {value}",
     "estimated": "Estimated until verified",
-    "differs": "Differs from today's default",
     "on": "On",
     "off": "Off",
     "empty": "Not set",
@@ -346,7 +345,8 @@
       "upgrade_bobbin_change": "bobbin changes now counted when a bobbin runs out",
       "upgrade_operator_model": "operator model added: handling time and heads per operator",
       "upgrade_shift_hours": "shift length added: rate per shift and shifts for the order",
-      "upgrade_picture_estimate": "picture estimate added: stitch densities, stroke widths and blend"
+      "upgrade_picture_estimate": "picture estimate added: stitch densities, stroke widths and blend",
+      "upgrade_picture_seed": "picture estimate: satin density, high, and the blend's maximum take today's seed values (90 and 80) where they still had the earlier seed's (60 and 90)"
     }
   },
   "accounts": {
@@ -440,16 +440,19 @@
     "unit": "pieces an hour",
     "empty": "Enter stitches, colors and quantity to see the rate, the time and the people",
     "second": "{shift} a shift of {hours} h",
+    "secondNoShift": "A shift: not recorded",
     "rateTitle": "Rate: pieces an hour and a shift",
     "level": "Level",
     "anHour": "An hour",
     "aShift": "A shift ({hours} h)",
+    "aShiftNoShift": "A shift (not recorded)",
     "levelHead": "Per head",
     "levelOperator": "Per operator, {n} {headWord}",
     "levelJob": "Whole job, {heads} {headWord}",
     "headWord": "head | heads",
     "timeTitle": "Time to finish",
     "time": "{hours} machine hours · {shifts} shifts of {shift} h · {weeks} weeks",
+    "timeNoShift": "{hours} machine hours · shifts: not recorded · {weeks} weeks",
     "dueFits": "Due {due}: {days} days left, {available} machine hours. The order fits, with {spare} h to spare.",
     "dueShort": "Due {due}: {days} days left, {available} machine hours. The order is {short} h short.",
     "peopleTitle": "People and heads",
@@ -460,7 +463,6 @@
     "wait": "Each head waits {wait} min a piece for its operator, after it sews",
     "waitNone": "Heads don't wait: the machine sets the pace, so the operator has time to spare",
     "waitNotRecorded": "How long a head waits for its operator: not recorded (saved before the wait was worked out)",
-    "shiftAssumed": "Per-shift figures assume an {hours} h shift: this result did not record a shift length",
     "hoopingMachine": "Hooped on the machine: the head stands still while each piece is handled",
     "hoopingFrames": "Hooped on spare frames while the heads sew: the machine stops only for the frame change",
     "limitOperator": "the operator",

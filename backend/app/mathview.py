@@ -427,6 +427,13 @@ STEPS = {
     "cost": ("Thread cost", "Costo de hilo"),
 }
 
+# A line a step shows when part of it was not recorded (owner, D6, Dec 23).
+NOTES = {
+    "no_shift": ("Shift length: not recorded, so the pieces per shift and the shifts for the order are not recorded",
+                 "Duración del turno: no registrado, así que las piezas por turno y los turnos para la orden no "
+                 "están registrados"),
+}
+
 UNITS = {
     "m": ("m", "m"), "yd": ("yd", "yd"), "g": ("g", "g"), "lb": ("lb", "lb"), "in": ("in", "in"),
     "m2": ("m²", "m²"), "cones": ("cones", "conos"), "bobbins": ("bobbins", "bobinas"), "sheets": ("sheets", "hojas"),
@@ -498,8 +505,9 @@ class Builder:
           code_suffix: str = "") -> Formula:
         return Formula(key + code_suffix, self.name(key, suffix), term, decimals, UNITS[unit][self.i], exact)
 
-    def step(self, key: str, formulas: list[Formula], result: Formula):
-        self.steps.append({"key": key, "title": STEPS[key][self.i], "formulas": formulas, "result": result})
+    def step(self, key: str, formulas: list[Formula], result: Formula, note: str = ""):
+        self.steps.append({"key": key, "title": STEPS[key][self.i], "formulas": formulas, "result": result,
+                           "note": NOTES[note][self.i] if note else ""})
 
 
 def build(view: dict, lang: str, units: str) -> Builder:
@@ -760,20 +768,25 @@ def build(view: dict, lang: str, units: str) -> Builder:
     # 6b. Rate per hour and per shift: per head, per operator, then the whole job (owner, Dec 20). One head makes a
     # piece every head minutes; the whole job is the machine's pieces per hour above.
     rt = out["rate"]
-    shift = b.q("shift_h", values.get("shift_hours", rt["shift_hours"]), src="setting:shift_hours")
     head_min_r = head_pace.result if op else None
     if op:
         head_hour = b.f("head_pieces_hour", div(C("min_per_hour", 60), head_min_r), 1, "pieces_h", rt["per_head_hour"])
     else:
         head_hour = b.f("head_pieces_hour", div(C("min_per_hour", 60), div(mul(cycle.result, logos), per_hoop)), 1,
                         "pieces_h", rt["per_head_hour"])
-    rate_fs = [head_hour, b.f("head_pieces_shift", mul(head_hour.result, shift), 1, "pieces_sh", rt["per_head_shift"])]
-    if op:
-        rate_fs.append(b.f("op_pieces_shift", mul(op_hour.result, shift), 1, "pieces_sh", rt["per_operator_shift"]))
-    job_shift = b.f("job_pieces_shift", mul(per_hour.result, shift), 1, "pieces_sh", rt["per_job_shift"])
-    shifts = b.f("shifts_order", div(order_h.result, shift), 2, "shifts", rt["shifts_for_order"])
-    rate_fs += [job_shift, shifts]
-    b.step("rate", rate_fs, head_hour)
+    rate_fs = [head_hour]
+    # A result saved before the shift length existed (Dec 20) recorded none: its per-shift figures read "not
+    # recorded" elsewhere and have no formula here (owner, D6, Dec 23).
+    if rt["shift_hours"] is not None:
+        shift = b.q("shift_h", values.get("shift_hours", rt["shift_hours"]), src="setting:shift_hours")
+        rate_fs.append(b.f("head_pieces_shift", mul(head_hour.result, shift), 1, "pieces_sh", rt["per_head_shift"]))
+        if op:
+            rate_fs.append(b.f("op_pieces_shift", mul(op_hour.result, shift), 1, "pieces_sh",
+                               rt["per_operator_shift"]))
+        job_shift = b.f("job_pieces_shift", mul(per_hour.result, shift), 1, "pieces_sh", rt["per_job_shift"])
+        shifts = b.f("shifts_order", div(order_h.result, shift), 2, "shifts", rt["shifts_for_order"])
+        rate_fs += [job_shift, shifts]
+    b.step("rate", rate_fs, head_hour, note="no_shift" if rt["shift_hours"] is None else "")
 
     # 6c. The due date: whether the order fits the machine hours left, and the heads (and people) that would make it
     due = out.get("due")
@@ -899,4 +912,5 @@ def steps(view: dict, lang: str, units: str) -> list[dict]:
         "key": s["key"], "title": s["title"],
         "result": f'{show_number(s["result"].value, s["result"].decimals)} {s["result"].unit}'.strip(),
         "formulas": [f.parts(lang) for f in s["formulas"]],
+        "note": s["note"],
     } for s in b.steps]

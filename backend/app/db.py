@@ -40,6 +40,7 @@ VERSION_CODES = {
     "operator_model": "code:upgrade_operator_model",
     "shift_hours": "code:upgrade_shift_hours",
     "picture_estimate": "code:upgrade_picture_estimate",
+    "picture_seed": "code:upgrade_picture_seed",
 }
 APP_BY = {SEED_BY: "seed", UPGRADE_BY: "upgrade"}
 APP_NOTES = {code: code[5:] for code in VERSION_CODES.values()}
@@ -178,6 +179,7 @@ def first_run(db: Session) -> None:
     upgrade_operator_model(db)
     upgrade_shift_hours(db)
     upgrade_picture_estimate(db)
+    upgrade_picture_seed(db)
 
 
 def upgrade_thread_items(db: Session) -> None:
@@ -273,6 +275,63 @@ def upgrade_picture_estimate(db: Session) -> None:
     db.add(SettingsVersion(version=current.version + 1, settings=settings, lists=copy.deepcopy(current.lists),
                            saved_by=UPGRADE_BY, note=VERSION_CODES["picture_estimate"], by_app=True))
     db.commit()
+
+
+# The picture settings the Dec 21 seed shipped before dfb6d80, which raised the satin's high density to 90 and lowered
+# the blend's ceiling to 80 (owner, D5, Dec 23). OLD_SATIN is the satin entry's value, source and note as that seed
+# wrote them (git show 185894c:backend/app/seed/settings.json).
+OLD_SATIN = {"value": 60, "source": "estimated", "note": "published high"}
+OLD_BLEND_MAX = 90
+
+
+def upgrade_picture_seed(db: Session) -> None:
+    """A store made from the Dec 21 seed before dfb6d80 gets today's satin high density and blend ceiling, once.
+
+    The one change to stored values the owner approved (D5, Dec 23), for exactly these two settings. The satin's high
+    density becomes today's seed entry (90 and its note) only while it is untouched: every settings version that holds
+    it, from the first, has the Dec 21 seed's entry (value 60, source "estimated", note "published high"), so no person
+    ever changed its value, source or note, not even to change it back. A 60 a person typed, marked or noted, at any
+    time, before or after this upgrade, stays. The blend's ceiling of 90 becomes 80 unless the blend's value is above 80
+    (it would no longer fit; the entry stays as it is), so on a store where its value was above 80 it moves at the
+    first start that finds the value at 80 or less; a person cannot change a ceiling, and the blend's value is never
+    changed. The change is one settings version the app saves; once it is saved the upgrade never runs again, and a
+    store where nothing matches gets no version.
+    """
+    code = VERSION_CODES["picture_seed"]
+    done = select(SettingsVersion).where(SettingsVersion.note == code, SettingsVersion.by_app.is_(True)).limit(1)
+    if db.scalar(done) is not None:
+        return
+    current = latest_settings(db)
+    settings = copy.deepcopy(current.settings)
+    seed = seed_settings()
+    changed = False
+    if _untouched_since_seed(db, "picture_satin_high", OLD_SATIN):
+        settings["picture_satin_high"] = copy.deepcopy(seed["picture_satin_high"])
+        changed = True
+    blend = settings.get("picture_blend_percent")
+    if (blend and blend.get("max") == OLD_BLEND_MAX and isinstance(blend.get("value"), (int, float))
+            and blend["value"] <= seed["picture_blend_percent"]["max"]):
+        settings["picture_blend_percent"] = {**blend, "max": seed["picture_blend_percent"]["max"]}
+        changed = True
+    if not changed:
+        return
+    db.add(SettingsVersion(version=current.version + 1, settings=settings, lists=copy.deepcopy(current.lists),
+                           saved_by=UPGRADE_BY, note=code, by_app=True))
+    db.commit()
+
+
+def _untouched_since_seed(db: Session, name: str, entry: dict) -> bool:
+    """True when `name` is in the latest settings version and every version that holds it has `entry`'s keys exactly
+    as `entry` gives them: the app put it there and no saved version, a person's or the app's, ever changed it."""
+    held = False
+    for version in db.scalars(select(SettingsVersion).order_by(SettingsVersion.version)):
+        meta = version.settings.get(name)
+        if meta is None:
+            continue
+        if any(meta.get(key) != want for key, want in entry.items()):
+            return False
+        held = True
+    return held and name in latest_settings(db).settings
 
 
 def latest_settings(db: Session) -> SettingsVersion:

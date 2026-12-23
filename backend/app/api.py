@@ -16,7 +16,7 @@ from app.auth import Caller, current_caller, get_db, require
 from app.db import (AppState, LastInputs, Result, SettingsVersion, User, latest_settings, now, stamp,
                     version_codes)
 from app.defaults import cost_settings, default_values, seed_settings
-from app.rules import SOURCE_TAGS, RuleError, check_lists, check_settings, check_value, differs_from_default
+from app.rules import SOURCE_TAGS, RuleError, check_lists, check_settings, check_value
 
 router = APIRouter(prefix="/api")
 
@@ -71,7 +71,6 @@ def _redact_output(output: dict, caller: Caller) -> dict:
 def result_view(r: Result, caller: Caller) -> dict:
     hidden = set() if caller.sees_costs else cost_settings()
     output, values = record.with_record(r.output, r.settings_used["values"])
-    differs = set(differs_from_default(values))
     settings_rows = []
     # The picture's densities and widths are settings this result used only when its logo came from a picture.
     used_picture = bool(r.output.get("picture"))
@@ -81,22 +80,18 @@ def result_view(r: Result, caller: Caller) -> dict:
         settings_rows.append({
             "name": name, "value": values.get(name), "unit": meta["unit"],
             "group": meta["group"], "source": meta["source"], "estimated": meta.get("estimated", False),
-            "note": meta.get("note", ""), "differs_from_default": name in differs,
+            "note": meta.get("note", ""),
             "one_run": name in r.one_run_changes,
         })
     return {
         "id": r.id, "name": exports.stored_name(r.id, r.name), "run_by": r.run_by, "run_at": stamp(r.run_at),
         "settings_version": r.settings_version, "inputs": r.inputs,
+        # A result saved before the shift length existed (Dec 20) recorded none: its shift length and per-shift
+        # figures come back None, and the page and every export read "not recorded" (calc.with_face).
         "output": _redact_output(calc.with_face(output, values), caller),
-        # A result saved before the rate block and the shift length existed (Dec 20) gets its per-shift figures at the
-        # seed file's 8 h; the page and every export say so, since the result did not record a shift length.
-        "shift_not_recorded": "rate" not in output and not values.get("shift_hours"),
         "settings": settings_rows,
         "lists": r.settings_used["lists"],
-        # A result saved before the shift length existed shows its per-shift rates at the seed file's 8 h (said on
-        # screen and in every export through shift_not_recorded, above).
-        "settings_values": {"shift_hours": calc.DEFAULT_SHIFT_HOURS,
-                            **{k: v for k, v in values.items() if k not in hidden}},
+        "settings_values": {k: v for k, v in values.items() if k not in hidden},
         "one_run_changes": {k: v for k, v in r.one_run_changes.items() if k not in hidden},
         "shows_costs": caller.sees_costs,
     }
@@ -207,7 +202,6 @@ def get_settings(db: Session = Depends(get_db), caller: Caller = Depends(current
     defaults = default_values()
     for name, meta in metas.items():
         meta["default"] = defaults.get(name)
-        meta["differs_from_default"] = defaults.get(name) != meta["value"]
     return {
         "version": current.version, **{k: v for k, v in _saved(current).items() if k.startswith("saved_by")},
         "saved_at": stamp(current.saved_at),

@@ -67,7 +67,6 @@ def test_a_run_reproduces_the_worked_example_and_is_saved_with_its_settings(solo
     assert view["settings_version"] == 1
     names = {s["name"] for s in view["settings"]}
     assert {"needle_mm_per_stitch", "cone_price", "machine_hours_per_week"} <= names
-    assert not any(s["differs_from_default"] for s in view["settings"])
     saved = solo.get(f"/api/results/{view['id']}").json()
     assert saved["output"] == view["output"]
 
@@ -94,7 +93,6 @@ def test_a_saved_change_makes_a_new_settings_version_with_who_and_when(solo):
     assert s["version"] == 2
     assert s["settings"]["needle_mm_per_stitch"]["value"] == 5
     assert s["settings"]["needle_mm_per_stitch"]["source"] == "entered"
-    assert s["settings"]["needle_mm_per_stitch"]["differs_from_default"] is True
     versions = solo.get("/api/settings/versions").json()
     assert [v["version"] for v in versions] == [2, 1]
     assert versions[0]["saved_by"] == "solo" and versions[0]["note"] == "try 5 mm"
@@ -102,7 +100,6 @@ def test_a_saved_change_makes_a_new_settings_version_with_who_and_when(solo):
     assert view["settings_version"] == 2
     # 10,000 x 0.005 x 1.2 = 60 m
     assert view["output"]["needle"]["per_piece_m"] == pytest.approx(60)
-    assert [s["name"] for s in view["settings"] if s["differs_from_default"]] == ["needle_mm_per_stitch"]
 
 
 def test_saving_nothing_new_makes_no_version(solo):
@@ -220,8 +217,34 @@ def test_a_one_run_change_is_marked_and_leaves_the_saved_settings_alone(solo):
     assert view["output"]["bobbin"]["per_piece_m"] == pytest.approx(33)
     assert view["one_run_changes"] == {"bobbin_waste_percent": 10}
     waste = next(s for s in view["settings"] if s["name"] == "bobbin_waste_percent")
-    assert waste["one_run"] and waste["differs_from_default"]
+    assert waste["one_run"]
     assert solo.get("/api/settings").json()["settings"]["bobbin_waste_percent"]["value"] == 20
+
+
+def test_no_response_or_export_tags_a_setting_as_differing_from_the_default(solo):
+    # A changed setting is the user's setting: nothing marks it against the default (owner, D5, Dec 23).
+    tag = re.compile(r"differs?_from_default|today's default|differs from|inicial de hoy|distinto del", re.I)
+    assert solo.put("/api/settings", json={"settings": {"needle_mm_per_stitch": 5}}).json()["changed"] is True
+    settings = solo.get("/api/settings")
+    assert not tag.search(settings.text)
+    view = solo.post("/api/calculate", json={"inputs": JOB, "one_run": {"bobbin_waste_percent": 10}}).json()
+    assert not tag.search(json.dumps(view))
+    n = view["id"]
+    for lang in ("en", "es"):
+        shown = solo.get(f"/api/results/{n}?lang={lang}&units=us")
+        assert not tag.search(shown.text)
+        assert not tag.search(solo.get(f"/api/results/{n}/export/csv?lang={lang}").content.decode("utf-8-sig"))
+        book = load_workbook(io.BytesIO(solo.get(f"/api/results/{n}/export/xlsx?lang={lang}").content))
+        assert not any(tag.search(str(cell.value)) for ws in book.worksheets for row in ws.iter_rows() for cell in row
+                       if cell.value)
+        assert not tag.search(pdf_text(solo.get(f"/api/results/{n}/export/pdf?lang={lang}").content))
+        # The settings it used still carry their other flags: the one-run change reads exactly as changed for this run
+        # only, in the page's language, and nothing else
+        flags = {row[0]: row[-1] for row in shown.json()["shown"]["settings"]}
+        waste = {"en": "Bobbin thread waste", "es": "Desperdicio de hilo de bobina"}[lang]
+        assert flags[waste] == {"en": "changed for this run only", "es": "cambiado solo para este cálculo"}[lang]
+    for purpose in ("bom", "crp"):
+        assert not tag.search(solo.get(f"/api/results/{n}/export/json?purpose={purpose}").text)
 
 
 def test_a_saved_result_is_never_edited_or_deleted(app, solo):
@@ -414,8 +437,10 @@ def test_a_result_saved_before_the_rate_existed_still_opens_and_exports(solo, ap
             output=old, settings_used={**row.settings_used, **used}))
         s.commit()
     again = solo.get(f"/api/results/{view['id']}?lang=en&units=us").json()
-    # its rate comes from its own stored numbers at the seed file's 8 h: 26.34 a machine hour, 210.7 a shift
-    assert again["output"]["rate"]["per_job_shift"] == pytest.approx(8 * view["output"]["capacity"]["pieces_per_machine_hour"])
+    # its rate per hour comes from its own stored numbers; it recorded no shift length, so nothing per shift is made up
+    rate = again["output"]["rate"]
+    assert rate["per_job_hour"] == pytest.approx(view["output"]["capacity"]["pieces_per_machine_hour"])
+    assert rate["shift_hours"] is None and rate["per_job_shift"] is None and rate["shifts_for_order"] is None
     for kind in ("csv", "xlsx", "pdf"):
         assert solo.get(f"/api/results/{view['id']}/export/{kind}").status_code == 200, kind
 

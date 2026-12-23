@@ -214,6 +214,33 @@ test('a saved result opens folded too, with every number behind its button', asy
   await expect(saved.getByTestId('result-settings').locator('.ag-row').first()).toBeVisible()
 })
 
+// The result's tables are built while their sections are folded; once a section opens, every column that sizes to its
+// content shows it whole (Mac check, Dec 23: the plan year read "202" at 1280 and 1500 px).
+for (const width of [1280, 1500]) {
+  test(`the result's tables show each sized column whole once opened, at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    await firstVisit(page)
+    for (const section of ['rows', 'heads', 'settings-used'])
+      await openFold(page, section)
+    const yearRow = page.getByTestId('result-settings').locator('.ag-row').filter({ has: page.locator('[col-id="c0"]', { hasText: /^Plan year$/ }) })
+    const year = yearRow.locator('[col-id="c1"]')
+    await expect(year).toHaveText('2027')
+    // Clipped text is wider (scrollWidth) than the box that shows it (clientWidth); the grid measures again as it
+    // comes into view, so each check waits for that
+    await expect.poll(() => year.evaluate(el => el.scrollWidth > el.clientWidth)).toBe(false)
+    // Every column but the one flexible text column, which takes the room left (rows: the item; settings: the name),
+    // its cells and its heading's words
+    const sized = { 'result-rows': 'c1', 'result-heads': '', 'result-settings': 'c0' }
+    for (const [grid, flexible] of Object.entries(sized)) {
+      const cells = page.getByTestId(grid).locator(`.ag-cell:not([col-id="${flexible}"]), .ag-header-cell:not([col-id="${flexible}"]) .ag-header-cell-text`)
+      expect(await cells.count(), grid).toBeGreaterThan(0)
+      await expect.poll(() => cells.evaluateAll(all => all
+        .filter(el => el.scrollWidth > el.clientWidth)
+        .map(el => `${el.closest('[col-id]')?.getAttribute('col-id')}: ${el.textContent}`)), { message: grid }).toEqual([])
+    }
+  })
+}
+
 test('the form asks in the order a job arrives, and the answer reads rate, time, people', async ({ page }) => {
   await firstVisit(page)
   const sections = await page.getByTestId('job-form').locator('section.step').evaluateAll(all => all.map(el => el.getAttribute('data-testid')))

@@ -50,7 +50,7 @@ Región 3: 180 píxeles, 184 bordes
 
 La respuesta se lee como un supervisor planea una orden: el ritmo, luego el tiempo, luego las personas.
 
-El ritmo va primero: piezas por hora de una cabeza, el número grande, y luego por turno. La tabla debajo da los mismos dos para las cabezas de un operador juntas y para todo el trabajo, todas las cabezas de la máquina. Un turno es de 8 horas salvo que un Usuario avanzado cambie Duración del turno.
+El ritmo va primero: piezas por hora de una cabeza, el número grande, y luego por turno. La tabla debajo da los mismos dos para las cabezas de un operador juntas y para todo el trabajo, todas las cabezas de la máquina. Un turno es de 8 horas salvo que un Usuario avanzado cambie Duración del turno. Un resultado guardado antes de que existiera Duración del turno dice "no registrado" en su turno y en cada cifra por turno.
 
 Tiempo para terminar da las horas de máquina de la orden, sus turnos y sus semanas. Con fecha de entrega, una línea dice si la orden alcanza, con las horas de sobra o las que faltan, y la siguiente da las cabezas y personas que la terminarían a tiempo (Fecha de entrega, abajo). La barra mide la orden contra las horas de máquina hasta la fecha de entrega, y se pone ámbar solo por las horas que faltan; sin fecha de entrega la mide contra una semana, solo como referencia. El texto bajo la barra dice cuál.
 

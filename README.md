@@ -120,11 +120,14 @@ section stands alone with its question, conditions, answer and a chart; the math
 sections, and the full tables come last, in one order on the page and in every export: the result's rows by the
 report's sections, the heads compared, the settings used, then the warnings (`docs/SETTLED.md`). Every number shows
 by one rule, half up, at the answer's decimals wherever it appears; times print in this computer's zone with its UTC
-offset. A database an older version made opens as it is: a value an older result did not record reads "not recorded",
-and no stored value is changed. One figure is worked out on open: a result saved before the shift length existed
-(Dec 20) gets its per-shift figures from its own stored rates at the seed file's 8 h shift, and the page, the CSV,
-the XLSX and the PDF say that they assume an 8 h shift because the result did not record one (the hand-off file
-carries no per-shift figure). The XLSX has the same sections, one sheet each, then a *Math* sheet, with live formulas on named cells that start from an *Inputs* sheet, so changing an input there recalculates every
+offset. A database an older version made opens as it is: a value an older result did not record reads "not recorded";
+a result saved before the shift length existed (Dec 20) shows "not recorded" for the shift length and every per-shift
+figure on the page, in the math and in the CSV, the XLSX and the PDF (the hand-off file carries no per-shift figure).
+One change to stored values is made at start, in one settings version the app saves, never again once saved: on a
+store made from the Dec 21 seed before the satin's high density was raised, the satin takes today's entry (60 becomes
+90) only if it is untouched, meaning every settings version holds the seed's own entry (60, estimated, "published
+high") and no one ever changed its value, source or note, even to change it back; and the blend's maximum moves
+(90 becomes 80) unless the blend's value is above 80. A value a person set stays, and no other stored value changes. The XLSX has the same sections, one sheet each, then a *Math* sheet, with live formulas on named cells that start from an *Inputs* sheet, so changing an input there recalculates every
 section: the numbers, the conditions, the answer sentences and the chart data. The PDF's layout lives in
 `backend/app/report_kit.py`, which knows nothing about embroidery, so another calculator can reuse it.
 
@@ -134,3 +137,13 @@ section: the numbers, the conditions, the answer sentences and the chart data. T
 once, the cone count rule) that the thread consumption calculator owns. It names the version it came from and runs
 against the same known-answer tests (`backend/tests/test_threadmath.py`). Change it only when the owner's version
 changes. Embroidery thread has its own list here, separate from sewing thread.
+
+## Credits
+
+- Fonts: Archivo and Source Sans 3, SIL Open Font License 1.1 (the licence texts are beside the fonts, in
+  `backend/app/fonts/`).
+- Icons: Tabler Icons, MIT License. Phosphor Icons, MIT License, is installed as the fallback set for an icon Tabler
+  lacks.
+
+The page's footer reads "Made by Manuel Campos for the manufacturing industry" ("Hecho por Manuel Campos para la
+industria manufacturera" in Spanish), and each PDF page's footer gives the same line beside its page number.
