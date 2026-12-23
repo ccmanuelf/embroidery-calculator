@@ -1676,7 +1676,9 @@ def pdf_report(view: dict, lang: str, units: str) -> report_kit.Report:
         conditions=x["conditions"], answer=x["answer"], math=x["math"], math_lead=x["math_short"],
         appendix=x["appendix"], appendix_lead=x["appendix_lead"], defaults=r["defaults"],
         defaults_lead=r["defaults_lead"], no_defaults=r["no_defaults"], standalone=x["standalone"],
-        footer=f'{r["app"]} · {r["by"]} · {r["page"]}',
+        # The author line and the page number take the footer's right half; the app's name, which no longer fits
+        # beside the longer author line, stays on the cover's title.
+        footer=f'{r["by"]} · {r["page"]}',
     )
     # The full tables in one order, as the page and the CSV and XLSX give them: the result's rows (in the sections'
     # order), the heads compared, the settings this run used, then the warnings.

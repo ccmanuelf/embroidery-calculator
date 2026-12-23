@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { AutoSizeStrategy, CellValueChangedEvent, ColDef, GridApi, GridOptions, GridReadyEvent, SelectionChangedEvent } from 'ag-grid-community'
+import type { AutoSizeStrategy, CellValueChangedEvent, ColDef, GridApi, GridOptions, GridReadyEvent, GridSizeChangedEvent, SelectionChangedEvent } from 'ag-grid-community'
 import { AllCommunityModule, ModuleRegistry } from 'ag-grid-community'
 import { AgGridVue } from 'ag-grid-vue3'
 import { watch } from 'vue'
@@ -51,8 +51,20 @@ function fitColumns() {
   api?.autoSizeColumns(autoSizeFor(props.columns).colIds)
 }
 
+// A grid built inside a folded section is measured while it is hidden, where every cell reads as zero wide, so its
+// columns came out too narrow once the section opened (the plan year read "202" at 1280 px, Mac check, Dec 23). So
+// measure again each time the grid comes into view: AG Grid reports its size from zero to a width then.
+let width = 0
+function onGridSizeChanged(event: GridSizeChangedEvent) {
+  const appeared = width === 0 && event.clientWidth > 0
+  width = event.clientWidth
+  if (appeared)
+    fitColumns()
+}
+
 function onGridReady(event: GridReadyEvent) {
   api = event.api
+  width = 0 // a language change builds a new grid, which is measured afresh
   syncSelection()
   document.fonts?.ready.then(fitColumns)
 }
@@ -97,5 +109,6 @@ watch(() => props.columns, fitColumns, { flush: 'post' })
     @selection-changed="onSelectionChanged"
     @cell-value-changed="onCellValueChanged"
     @row-data-updated="onRowDataUpdated"
+    @grid-size-changed="onGridSizeChanged"
   />
 </template>

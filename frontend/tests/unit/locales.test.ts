@@ -16,6 +16,12 @@ describe('the language files', () => {
     expect(Object.keys(flatten(es)).sort()).toEqual(Object.keys(flatten(en)).sort())
   })
 
+  // The owner's footer (Dec 23): one short author line, with no font or icon list (those credits are in the README)
+  it('say who made the app in one short footer line', () => {
+    expect(en.app.footer).toBe('Made by Manuel Campos for the manufacturing industry')
+    expect(es.app.footer).toBe('Hecho por Manuel Campos para la industria manufacturera')
+  })
+
   it('leave no text empty', () => {
     for (const messages of [en, es])
       expect(Object.values(flatten(messages)).filter(text => !text.trim())).toEqual([])

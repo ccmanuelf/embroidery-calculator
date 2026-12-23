@@ -2,7 +2,7 @@
   "app": {
     "title": "Embroidery calculator",
     "subtitle": "BOM and capacity for machine embroidery",
-    "footer": "By Manuel Campos · fonts: Archivo and Source Sans 3, SIL Open Font License · icons: Tabler Icons, MIT License"
+    "footer": "Made by Manuel Campos for the manufacturing industry"
   },
   "shell": {
     "language": "Interface language",

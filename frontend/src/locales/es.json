@@ -2,7 +2,7 @@
   "app": {
     "title": "Calculadora de bordado",
     "subtitle": "Materiales y capacidad para bordado a máquina",
-    "footer": "Por Manuel Campos · tipografías: Archivo y Source Sans 3, SIL Open Font License · iconos: Tabler Icons, licencia MIT"
+    "footer": "Hecho por Manuel Campos para la industria manufacturera"
   },
   "shell": {
     "language": "Idioma de la interfaz",

@@ -135,3 +135,13 @@ section: the numbers, the conditions, the answer sentences and the chart data. T
 once, the cone count rule) that the thread consumption calculator owns. It names the version it came from and runs
 against the same known-answer tests (`backend/tests/test_threadmath.py`). Change it only when the owner's version
 changes. Embroidery thread has its own list here, separate from sewing thread.
+
+## Credits
+
+- Fonts: Archivo and Source Sans 3, SIL Open Font License 1.1 (the licence texts are beside the fonts, in
+  `backend/app/fonts/`).
+- Icons: Tabler Icons, MIT License. Phosphor Icons, MIT License, is installed as the fallback set for an icon Tabler
+  lacks.
+
+The page's footer reads "Made by Manuel Campos for the manufacturing industry" ("Hecho por Manuel Campos para la
+industria manufacturera" in Spanish), and each PDF page's footer gives the same line beside its page number.

@@ -127,6 +127,7 @@ test('the language switch changes the text and survives a reload', async ({ page
   await expect(page.locator(html)).toHaveAttribute('lang', 'en')
   await expect(page.getByRole('tab', { name: 'Calculate' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Save result' })).toBeVisible()
+  await expect(page.getByRole('contentinfo')).toHaveText('Made by Manuel Campos for the manufacturing industry')
 
   await page.getByRole('button', { name: 'Spanish' }).click()
   await expect(page.locator(html)).toHaveAttribute('lang', 'es')
@@ -137,6 +138,7 @@ test('the language switch changes the text and survives a reload', async ({ page
   // What a screen reader is told follows the language too
   await expect(page.getByTestId('answer-card').locator('[aria-live="polite"]')).toContainText('piezas por hora')
   await expect(page).toHaveTitle('Calculadora de bordado')
+  await expect(page.getByRole('contentinfo')).toHaveText('Hecho por Manuel Campos para la industria manufacturera')
 
   await page.reload()
   await expect(page.locator(html)).toHaveAttribute('lang', 'es')

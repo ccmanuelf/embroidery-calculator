@@ -393,7 +393,7 @@ REPORT = {
         "src_file": "from the design file", "src_typed_over": "typed over the design file's {n}",
         "src_picture": "from the picture's estimate", "src_typed_over_picture": "typed over the picture's estimate {n}",
         "src_picture_measured": "measured on the picture",
-        "details": "Every result row", "page": "Page {n}", "by": "By Manuel Campos",
+        "details": "Every result row", "page": "Page {n}", "by": "Made by Manuel Campos for the manufacturing industry",
         "yes": "yes", "no": "no",
     },
     "es": {
@@ -421,7 +421,7 @@ REPORT = {
         "src_file": "del archivo del diseño", "src_typed_over": "escrito sobre el {n} del archivo del diseño",
         "src_picture": "del estimado de la imagen", "src_typed_over_picture": "escrito sobre el estimado {n} de la imagen",
         "src_picture_measured": "medido en la imagen",
-        "details": "Todas las filas del resultado", "page": "Página {n}", "by": "Por Manuel Campos",
+        "details": "Todas las filas del resultado", "page": "Página {n}", "by": "Hecho por Manuel Campos para la industria manufacturera",
         "yes": "sí", "no": "no",
     },
 }
