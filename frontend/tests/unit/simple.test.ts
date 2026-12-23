@@ -172,7 +172,7 @@ const VIEW = {
   },
   settings: [{ name: 'needle_mm_per_stitch' }, { name: 'operator_model_on' }, { name: 'heads_per_operator' }, { name: 'shift_hours' }],
   shown: { settings: [['Needle thread per stitch', '6', 'mm'], ['Operator model', 'yes', ''], ['Heads per operator', '4', 'heads'], ['Shift length', '8', 'h']] },
-  math: [{ key: 'needle' }, { key: 'due' }, { key: 'machine' }, { key: 'rate' }],
+  math: ['needle', 'due', 'machine', 'rate'].map(key => ({ key, title: key, result: '', formulas: [] })),
 } as unknown as ResultView
 
 describe('the quick answer\'s figures', () => {
