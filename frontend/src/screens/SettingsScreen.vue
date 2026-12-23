@@ -72,16 +72,6 @@ function noteText(v: { note: string, note_code: string | null }) {
   return versionNote(v, t)
 }
 
-function defaultText(name: string) {
-  const meta = s.value.settings[name]
-  if (meta.kind === 'bool')
-    return meta.default ? t('settings.on') : t('settings.off')
-  if (meta.default === null || meta.default === undefined)
-    return t('settings.empty')
-  // A choice reads as its dropdown does ("pre-cut sheets", not "sheet")
-  return meta.kind === 'choice' ? (words.value.choices[String(meta.default)] ?? String(meta.default)) : String(meta.default)
-}
-
 function listColumns(name: typeof LIST_NAMES[number]): ColDef[] {
   // A row's id ("hoop-1") is a code, not a word: the grid shows the row's name, and the id stays as stored (a new row
   // gets one by itself, below), so no code reads where a name belongs (sweep, Dec 23).
@@ -185,7 +175,6 @@ async function save() {
           />
         </Field>
         <div class="flex flex-wrap items-center gap-2 text-body-compact text-muted-foreground">
-          <span>{{ t('settings.default', { value: defaultText(name) }) }}</span>
           <StatusChip v-if="s.settings[name].estimated" tone="warning" :label="t('settings.estimated')" />
           <span v-if="name === 'machine_hours_per_week'">{{ t('settings.legalMax', { hours: s.legal_max_hours }) }}</span>
           <span v-if="s.settings[name].note">{{ words.notes[s.settings[name].note] ?? s.settings[name].note }}</span>
