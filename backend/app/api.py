@@ -15,7 +15,7 @@ from app.labels import screen_labels
 from app.auth import Caller, current_caller, get_db, require
 from app.db import (AppState, LastInputs, Result, SettingsVersion, User, latest_settings, now, stamp,
                     version_codes)
-from app.defaults import cost_settings, default_values, seed_settings
+from app.defaults import cost_settings, seed_settings
 from app.rules import SOURCE_TAGS, RuleError, check_lists, check_settings, check_value
 
 router = APIRouter(prefix="/api")
@@ -199,9 +199,6 @@ def change_mode(body: ModeChange, response: Response, request: Request, db: Sess
 def get_settings(db: Session = Depends(get_db), caller: Caller = Depends(current_caller)) -> dict:
     current = _latest(db)
     metas = _visible_settings(current.settings, caller)
-    defaults = default_values()
-    for name, meta in metas.items():
-        meta["default"] = defaults.get(name)
     return {
         "version": current.version, **{k: v for k, v in _saved(current).items() if k.startswith("saved_by")},
         "saved_at": stamp(current.saved_at),

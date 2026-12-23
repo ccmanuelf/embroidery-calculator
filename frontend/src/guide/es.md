@@ -174,7 +174,7 @@ El Usuario avanzado y el Administrador también pueden cambiar cualquier ajuste 
 
 Guardar ajustes o listas escribe una versión nueva con su nombre, la hora y una nota de cambio opcional. Nada se sobrescribe. La lista de versiones en Configuración y listas muestra quién cambió qué y cuándo, con cada nota de cambio; las notas quedan en ese historial y no se muestran en la pantalla de la orden.
 
-Un valor que rompe una regla, como horas de máquina por semana arriba del máximo legal del año del plan, se rechaza nombrando el campo. Cada ajuste muestra su valor predeterminado, su fuente y si todavía es una estimación.
+Un valor que rompe una regla, como horas de máquina por semana arriba del máximo legal del año del plan, se rechaza nombrando el campo. Cada ajuste muestra su fuente y si todavía es una estimación.
 
 ## Resultados guardados
 

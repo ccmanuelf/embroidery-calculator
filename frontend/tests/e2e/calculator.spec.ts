@@ -132,12 +132,14 @@ test('a saved job keeps its export links when the person opens another tab and c
   await expect(page.getByTestId('answer-card').locator('[aria-live="polite"]')).toContainText('piezas')
 })
 
-test('the settings show each default the way its dropdown names it', async ({ page }) => {
+test('the settings show no default line under a setting, in either language', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('tab', { name: 'Settings and lists' }).click()
-  await expect(page.getByText('Default pre-cut sheets').first()).toBeVisible()
-  await expect(page.getByText('Default on the machine')).toBeVisible()
-  await expect(page.getByText('Default sheet', { exact: true })).toHaveCount(0)
+  await expect(page.getByText('Estimated until verified').first()).toBeVisible()
+  await expect(page.getByText(/^Default /)).toHaveCount(0)
+  await page.getByRole('button', { name: 'Spanish' }).click()
+  await expect(page.getByText('Estimado hasta verificar').first()).toBeVisible()
+  await expect(page.getByText(/^Inicial /)).toHaveCount(0)
 })
 
 test('the lists name each row and show no row code, in both languages', async ({ page }) => {

@@ -174,7 +174,7 @@ PowerUser and Admin can also change any setting for one run, under Settings for 
 
 Saving settings or lists writes a new version with your name, the time and an optional change note. Nothing is overwritten. The list of versions in Settings and lists shows who changed what and when, with each change note; the notes stay in that history and are not shown on the job screen.
 
-A value that breaks a rule, such as machine hours per week above the legal maximum for the plan year, is refused with the field named. Each setting shows its default, its source and whether it is still an estimate.
+A value that breaks a rule, such as machine hours per week above the legal maximum for the plan year, is refused with the field named. Each setting shows its source and whether it is still an estimate.
 
 ## Saved results
 
