@@ -131,5 +131,12 @@ export function errorText(error: unknown): string {
   if (Array.isArray(params.choices))
     params.choices = params.choices.join(', ')
   params.field = fieldName(error.detail.field)
+  // A fault in a row's code names the row by its name, as the list shows it (a shipped name in the page's language),
+  // since the code itself is not on the page (sweep, Dec 23)
+  if (typeof params.row === 'string' && params.row) {
+    const lang = i18n.global.locale.value as 'en' | 'es'
+    const row = store.settings?.labels[lang].lists?.[params.row] ?? params.row
+    params.field = `${params.field} (${row})`
+  }
   return te(`errors.${code}`) ? t(`errors.${code}`, params) : t('errors.unknown', { status: error.status })
 }

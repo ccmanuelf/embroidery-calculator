@@ -154,6 +154,21 @@ def test_a_list_with_a_bad_row_is_refused_by_row(solo):
     assert r.json()["detail"]["params"] == {"maximum": 24}
 
 
+@pytest.mark.parametrize("change,code,params", [
+    (lambda rows: rows.append({**rows[0], "name": "Hoop copy"}), "duplicate_id", {"row": "Hoop copy"}),
+    (lambda rows: rows[0].update(id=" "), "missing_id", {"row": "Hoop 1"}),
+    (lambda rows: rows[0].update(id="h" * 81), "id_too_long", {"row": "Hoop 1", "maximum": 80}),
+])
+def test_a_fault_in_a_rows_code_names_the_row_by_its_name_not_the_code_column(solo, change, code, params):
+    # The lists show no id column (sweep, Dec 23), so a fault in the code points at the row and carries its name
+    lists = solo.get("/api/settings").json()["lists"]
+    change(lists["hoops"])
+    r = solo.put("/api/settings", json={"lists": lists})
+    assert r.status_code == 422
+    row = len(lists["hoops"]) if code == "duplicate_id" else 1
+    assert r.json()["detail"] == {"error": code, "field": f"hoops.{row}", "params": params}
+
+
 def test_a_machine_of_up_to_24_heads_is_accepted_and_divides_the_cycle(solo):
     # Owner, Dec 17: a machine may have up to 24 heads; a 21-head machine runs like any other
     lists = solo.get("/api/settings").json()["lists"]

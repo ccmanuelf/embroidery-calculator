@@ -320,7 +320,6 @@
       "bobbins": "Bobinas"
     },
     "fields": {
-      "id": "Id",
       "name": "Nombre",
       "type": "Tipo",
       "size": "Calibre",
@@ -384,7 +383,9 @@
     "hours_above_legal": "Las horas de máquina por semana pueden ser como máximo {legal} h en {year}, el máximo legal semanal.",
     "list_empty": "La lista de {field} está vacía. Pida a un Usuario avanzado o a un Administrador que agregue una fila.",
     "lists_incomplete": "Hay que enviar todas las listas.",
-    "duplicate_id": "{field}: el id se repite.",
+    "duplicate_id": "{field} tiene el mismo código que otra fila.",
+    "missing_id": "{field} no tiene código. Quite la fila y agréguela de nuevo.",
+    "id_too_long": "{field} tiene un código de más de {maximum} caracteres.",
     "too_long": "{field} puede tener como máximo {maximum} caracteres.",
     "too_many": "{field} tiene demasiadas filas.",
     "unknown_setting": "{field} no es un ajuste.",

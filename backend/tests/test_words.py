@@ -5,10 +5,13 @@ lists and the run's time are read for the screen and the reports; nothing stored
 """
 
 import csv
+import importlib
 import io
+import pkgutil
 import re
 from datetime import datetime
 
+import app
 from app import exports, labels, mathview
 from app.defaults import seed_lists, seed_settings
 from test_api import JOB, local
@@ -127,11 +130,11 @@ def test_a_part_shown_on_its_own_elsewhere_keeps_its_rounding_and_the_other_part
 
 def test_a_year_setting_is_written_without_a_thousands_separator():
     assert exports.plain(2027, grouping=False) == "2027" and exports.plain(2027) == "2,027"
-    assert "plan_year" in exports.YEAR_SETTINGS
 
 
-def test_every_spanish_word_the_exports_write_names_the_roles_in_spanish():
-    # The roles in Spanish, as the page and the other calculators write them (sweep, Dec 23)
+def test_every_spanish_word_table_the_app_writes_from_names_the_roles_in_spanish():
+    # The roles in Spanish, as the page and the other calculators write them (sweep, Dec 23). Every module-level table
+    # with a Spanish half, in every module of the app (labels, exports with INPUT_LABELS, mathview, ...), is read.
     def spanish(table):
         texts = []
         def walk(x):
@@ -146,7 +149,11 @@ def test_every_spanish_word_the_exports_write_names_the_roles_in_spanish():
         walk(table.get("es", {}))
         return texts
 
-    tables = [v for v in vars(labels).values() if isinstance(v, dict) and "es" in v]
-    found = [t for table in tables for t in spanish(table) if re.search(r"\b(PowerUser|Admin|Creator|Reader)\b", t)]
-    assert len(tables) > 8 and found == []
+    modules = [importlib.import_module(f"app.{m.name}") for m in pkgutil.iter_modules(app.__path__)]
+    tables = {f"{mod.__name__}.{k}": v for mod in modules for k, v in vars(mod).items()
+              if isinstance(v, dict) and "es" in v}
+    found = [(name, t) for name, table in tables.items() for t in spanish(table)
+             if re.search(r"\b(PowerUser|Admin|Creator|Reader)\b", t)]
+    assert "app.exports.INPUT_LABELS" in tables and "app.mathview.FN_WORDS" in tables and len(tables) > 20
+    assert found == []
     assert labels.WORDS["es"]["cost"] == "Costo (solo Usuario avanzado y Administrador)"

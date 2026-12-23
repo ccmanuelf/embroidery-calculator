@@ -133,11 +133,18 @@ def check_lists(lists: dict) -> dict:
         for i, item in enumerate(items, start=1):
             if not isinstance(item, dict):
                 raise RuleError("required", f"{name}.{i}")
+            # A row's id is a code the page does not show, so a fault in it names the row by its name (sweep, Dec 23)
+            called = item.get("name").strip() if isinstance(item.get("name"), str) else ""
+            row_id = item.get("id")
+            if not isinstance(row_id, str) or not row_id.strip():
+                raise RuleError("missing_id", f"{name}.{i}", row=called)
+            if len(row_id.strip()) > 80:
+                raise RuleError("id_too_long", f"{name}.{i}", row=called, maximum=80)
             row = {k: _text(item, k, f"{name}.{i}.{k}") for k in fields["text"]}
             for key, minimum, integer, maximum in fields["number"]:
                 row[key] = _number(item, key, f"{name}.{i}.{key}", minimum, integer, maximum)
             if row["id"] in seen:
-                raise RuleError("duplicate_id", f"{name}.{i}.id")
+                raise RuleError("duplicate_id", f"{name}.{i}", row=row["name"])
             seen.add(row["id"])
             out.append(row)
         cleaned[name] = out

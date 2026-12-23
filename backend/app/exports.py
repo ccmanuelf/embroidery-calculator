@@ -39,9 +39,9 @@ def shown_parts(total: float, total_expr: str | None, parts: list[tuple[float, s
     """Parts of a total, shown so they add up to the total as shown: each part is rounded, and the hundredths the
     rounded parts miss go one each to the parts whose rounding moved them furthest the other way (largest remainder).
     A part in `keep` is a figure shown elsewhere on its own (the math view's sewing time), so it keeps its own rounded
-    value and takes no hundredth: every copy of it reads the same (sweep, Dec 23). The figures are not changed, only
-    what is shown. With every expression given, each part also comes as a workbook expression that gives the same with
-    ROUND, so a recalculated sheet reads as the typed report."""
+    value and takes no hundredth: the math view, the PDF split and the XLSX line read it the same (sweep, Dec 23). The
+    figures are not changed, only what is shown. With every expression given, each part also comes as a workbook
+    expression that gives the same with ROUND, so a recalculated sheet reads as the typed report."""
     def rnd(x: float) -> float:
         return mathview.rounded(x, places)
     step = 10 ** -places
