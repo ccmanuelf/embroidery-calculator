@@ -6,20 +6,21 @@ The methods follow published embroidery practice and were checked against publis
 
 ## Will we make the date?
 
-The app opens on Quick answer. Type one logo's stitch count, its colors and the order quantity, then press when the order is due or pick a date. Every other value comes from Settings and lists, as on the Calculate tab: the first machine on the list, or the sample's 21-head machine while the order starts from the sample.
+The app opens on Quick answer. Type one logo's stitch count, its colors, the order quantity and the heads you can run, then press when the order is due or pick a date. Every other value comes from Settings and lists, as on the Calculate tab; one head's pace is the first listed machine's, or the sample's 21-head machine's.
 
-The big number is the heads of that machine's kind that would finish the order by the date, with the people they need; under it, the pieces a shift for one head and for the whole machine. The line under them says whether the machine makes the date, counted in days from today at the machine hours a week. See how it's figured shows the settings used and each step; Open the full planner opens the Calculate tab with this order filled in, and the same figures.
+The line under the big number says yes or no for your heads: the order's machine hours on them (the Calculate tab's Heads compared row) against the machine hours from today to the date. The big number is the heads, and the people, that would make the date; the tiles give pieces a shift per head and a week on your heads. See how it's figured shows the settings and each step; Open the full planner opens the Calculate tab with this order.
 
 ```simple-example
 Stitch count per logo: 7340
 Colors: 1
 Order quantity (pieces): 2100
+Heads you can run (1 to 24): 12
 Machine (the sample's): Machine 4
 When is it due?: In 1 week
 => Heads it takes to make the date: 8 heads of this kind and 2 people
 => Pieces a shift, per head: 48.0
-=> Pieces a shift, whole machine: 1,008.0
-=> The order takes: 16.67 machine hours
+=> Pieces a week, your heads: 3,312.0
+=> The order takes, with 12 heads: 29.17 machine hours
 => Machine hours to the due date: 46.00 h
 ```
 

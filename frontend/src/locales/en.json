@@ -512,7 +512,8 @@
   },
   "simple": {
     "question": "Will we make the date?",
-    "lead": "Three numbers from the logo and the order, and the day it is due. Every other value comes from Settings and lists, as in the full planner.",
+    "lead": "Three numbers from the logo and the order, the heads you can run, and the day it is due. Every other value comes from Settings and lists, as in the full planner.",
+    "heads": "Heads you can run (1 to 24)",
     "dueStep": "When is it due?",
     "dueHelp": "Counted in days from today, at the machine hours a week set under Settings and lists.",
     "dueIn": {
@@ -526,15 +527,15 @@
     "label": "Heads it takes to make the date",
     "unit": "head of this kind | heads of this kind",
     "people": "and {people} {peopleWord}",
-    "empty": "Enter stitches, colors and quantity to see whether the order makes the date",
-    "fits": "Yes: {machine}, with {machineHeads} {machineWord}, makes it with {spare} h to spare, if it starts this order today and runs {week} machine hours a week.",
-    "short": "{machine}, with {machineHeads} {machineWord}, is {short} h short. To make the date, plan {heads} {headWord} of this kind{andPeople}, starting this order today at {week} machine hours a week, or ask for a later date.",
+    "empty": "Enter stitches, colors, quantity and the heads you can run to see whether the order makes the date",
+    "fits": "Yes: with {yours} {yourWord}, the order is ready with {spare} h to spare, if it starts today and runs {week} machine hours a week.",
+    "short": "With {yours} {yourWord}, the order is {short} h short. To make the date, plan {heads} {headWord}{andPeople}, starting the order today at {week} machine hours a week, or ask for a later date.",
     "andPeople": " and {people} {peopleWord}",
     "tileHead": "Pieces a shift, per head",
     "tileHeadSmall": "A shift of {hours} h",
-    "tileJob": "Pieces a shift, whole machine",
-    "tileJobSmall": "{machine}, {heads} {headWord}",
-    "takes": "The order takes",
+    "tileWeek": "Pieces a week, your heads",
+    "tileWeekSmall": "{heads} {headWord}, {week} machine hours",
+    "takes": "The order takes, with {heads} {headWord}",
     "takesValue": "{hours} machine hours",
     "available": "Machine hours to the due date",
     "dueFact": "Due",
@@ -549,10 +550,11 @@
     "sampleMachine": "Machine (the sample's)",
     "usesNote": "These come from Settings and lists, as in the full planner; a PowerUser or an Admin can change each one there.",
     "steps": "Each step, with this order's numbers",
+    "headsNote": "With your {heads} {headWord}, the order takes {takes} machine hours, the full planner's Heads compared row for {heads}. To the due date: {available} h − {takes} h = {spare} h (below zero, the hours short).",
     "planner": "Open the full planner: every input, the materials, the math and the exports",
     "filled": "The Calculate tab now holds this order.",
     "undoFill": "Undo: put back the order the Calculate tab held",
-    "slimFits": "makes the date",
-    "slimShort": "{short} h short"
+    "slimFits": "with {heads} {headWord}, makes the date",
+    "slimShort": "with {heads} {headWord}, {short} h short"
   }
 }

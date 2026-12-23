@@ -204,3 +204,12 @@ What reviews changed. One entry per change a review made, in the same commit as 
   - Decision: settled by the agent: before the tab has opened, the person's last inputs (unless they are the sample)
     are read first and the same Undo puts them back, with tests; the Calculate tab loads them through the same
     function.
+- **2026-12-23 — The quick answer takes the heads the leader can run, and names no machine** (pull request #24)
+  - Produced: the quick answer answered for the listed machine the run took by default (the first on the list, or the
+    sample's), and named it and its heads in the answer and its tiles.
+  - Wrong: the quick screen is for a line leader, who knows the heads they can run, not which listed machine a default
+    picked; a machine on that screen is a pick the owner's open-and-generic rule leaves out.
+  - Caught by: the owner.
+  - Decision: "Yes", to the leader typing the heads they can run so the screen can say yes or no to the date. They go
+    as the Calculate tab's "Heads compared, up to", the answer reads that row of the heads table, and the machine is
+    listed only under "See how it's figured", with the other defaults.

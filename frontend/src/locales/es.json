@@ -512,7 +512,8 @@
   },
   "simple": {
     "question": "¿Llegamos a la fecha?",
-    "lead": "Tres números del logo y de la orden, y el día de entrega. Todo lo demás sale de Configuración y listas, como en el planeador completo.",
+    "lead": "Tres números del logo y de la orden, las cabezas que puede correr y el día de entrega. Todo lo demás sale de Configuración y listas, como en el planeador completo.",
+    "heads": "Cabezas que puede correr (1 a 24)",
     "dueStep": "¿Para cuándo es?",
     "dueHelp": "Se cuenta en días desde hoy, con las horas de máquina por semana de Configuración y listas.",
     "dueIn": {
@@ -526,15 +527,15 @@
     "label": "Cabezas para llegar a la fecha",
     "unit": "cabeza de este tipo | cabezas de este tipo",
     "people": "y {people} {peopleWord}",
-    "empty": "Escriba puntadas, colores y cantidad para ver si la orden llega a la fecha",
-    "fits": "Sí: {machine}, con {machineHeads} {machineWord}, la tiene lista con {spare} h de sobra, si empieza esta orden hoy y trabaja {week} horas de máquina a la semana.",
-    "short": "A {machine}, con {machineHeads} {machineWord}, le faltan {short} h. Para llegar a la fecha, programe {heads} {headWord} de este tipo{andPeople}, empezando esta orden hoy con {week} horas de máquina a la semana, o pida una fecha más tarde.",
+    "empty": "Escriba puntadas, colores, cantidad y las cabezas que puede correr para ver si la orden llega a la fecha",
+    "fits": "Sí: con {yours} {yourWord}, la orden queda lista con {spare} h de sobra, si empieza hoy y trabaja {week} horas de máquina a la semana.",
+    "short": "Con {yours} {yourWord}, a la orden le faltan {short} h. Para llegar a la fecha, programe {heads} {headWord}{andPeople}, empezando la orden hoy con {week} horas de máquina a la semana, o pida una fecha más tarde.",
     "andPeople": " y {people} {peopleWord}",
     "tileHead": "Piezas por turno, por cabeza",
     "tileHeadSmall": "Turno de {hours} h",
-    "tileJob": "Piezas por turno, toda la máquina",
-    "tileJobSmall": "{machine}, {heads} {headWord}",
-    "takes": "La orden toma",
+    "tileWeek": "Piezas por semana, sus cabezas",
+    "tileWeekSmall": "{heads} {headWord}, {week} horas de máquina",
+    "takes": "La orden toma, con {heads} {headWord}",
     "takesValue": "{hours} horas de máquina",
     "available": "Horas de máquina hasta la fecha de entrega",
     "dueFact": "Entrega",
@@ -549,10 +550,11 @@
     "sampleMachine": "Máquina (la de la muestra)",
     "usesNote": "Salen de Configuración y listas, como en el planeador completo; un Usuario avanzado o un Administrador puede cambiar cada uno ahí.",
     "steps": "Cada paso, con los números de esta orden",
+    "headsNote": "Con sus {heads} {headWord}, la orden toma {takes} horas de máquina, la fila de {heads} en Cabezas comparadas del planeador completo. Hasta la entrega: {available} h − {takes} h = {spare} h (bajo cero, las horas que faltan).",
     "planner": "Abrir el planeador completo: todos los datos, los materiales, el cálculo y las exportaciones",
     "filled": "La pestaña Calcular ahora tiene esta orden.",
     "undoFill": "Deshacer: regresar la orden que tenía la pestaña Calcular",
-    "slimFits": "llega a la fecha",
-    "slimShort": "faltan {short} h"
+    "slimFits": "con {heads} {headWord}, llega a la fecha",
+    "slimShort": "con {heads} {headWord}, faltan {short} h"
   }
 }

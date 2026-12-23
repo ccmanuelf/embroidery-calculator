@@ -15,3 +15,9 @@ Decisions settled outside a single pull request, one line each, dated.
   up to the shown total) and that sweep: a part of a total that is also shown on its own (the cycle's sewing time, its
   own line in the math) keeps its own rounding everywhere, and the other part takes the hundredth the parts need to
   add up; a fault in a row's code names the row by its name.
+- Dec 23, 2026 (the owner's rule that the calculators are open and generic, and his "Yes" to the leader typing the
+  heads they can run): the quick answer picks nothing from a list (no product, fabric, thread or machine) and asks only
+  what a line leader reads from the order or already knows: stitches, colors, quantity, the heads they can run (1 to
+  24) and the due date. The heads go as the Calculate tab's "Heads compared, up to", so the answer reads their row of
+  the heads table; every other value, the machine the run takes included, stays a default, listed under "See how it's
+  figured".

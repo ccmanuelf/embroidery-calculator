@@ -85,7 +85,8 @@ def test_every_worked_example_matches_the_calculator(app, lang):
 
 
 # The quick answer's worked example (SPEC S12): a ```simple-example block, its inputs in the quick answer's own words
-# (the job screen's labels, the sample's machine, which the screen has no field for, and the due-date button it presses),
+# (the job screen's labels, the heads typed, which go as the job screen's "Heads compared, up to", the sample's machine,
+# which the screen has no field for, and the due-date button it presses),
 # its expectations in the words the answer shows them with. Run through the API with the inputs the screen sends;
 # tests/unit/simple.test.ts shows the screen sends exactly those, and the e2e quick answer test reads the same lines off
 # the screen.
@@ -125,7 +126,8 @@ def test_the_quick_answer_example_matches_the_calculator(app, lang):
                         headers={"Origin": "http://127.0.0.1:8712"})
     words = json.loads((LOCALES / f"{lang}.json").read_text(encoding="utf-8"))
     job, simple, answer = words["job"], words["simple"], words["answer"]
-    by_label = {job[key]: field for key, field in SIMPLE_INPUTS.items()} | {simple["sampleMachine"]: "machine_id"}
+    by_label = ({job[key]: field for key, field in SIMPLE_INPUTS.items()}
+                | {simple["heads"]: "compare_heads", simple["sampleMachine"]: "machine_id"})
     due_by_label = {text: int(days) for days, text in simple["dueIn"].items()}
     settings = client.get("/api/settings").json()
     shipped = settings["labels"][lang]["lists"]
@@ -150,15 +152,51 @@ def test_the_quick_answer_example_matches_the_calculator(app, lang):
         assert run.status_code == 200, run.text
         out = run.json()["output"]
         due, rate, heads = out["due"], out["rate"], out["due"]["heads_needed"]
+        # The heads typed are the heads table's last row: their hours for the order and pieces a week
+        row = out["head_comparison"][-1]
+        assert row["heads"] == int(inputs["compare_heads"])
+        yours = {"heads": page_number(row["heads"], 0), "headWord": plural(answer["headWord"], row["heads"])}
         people = simple["people"].format(people=due["people_needed"],
                                          peopleWord=plural(answer["personWord"], due["people_needed"]))
         shown = {
             simple["label"]: f'{page_number(heads, 0)} {plural(simple["unit"], heads)} {people}',
             simple["tileHead"]: page_number(rate["per_head_shift"], 1),
-            simple["tileJob"]: page_number(rate["per_job_shift"], 1),
-            simple["takes"]: simple["takesValue"].format(hours=page_number(out["machine"]["hours_per_order"], 2)),
+            simple["tileWeek"]: page_number(row["pieces_per_week"], 1),
+            simple["takes"].format(**yours): simple["takesValue"].format(hours=page_number(row["hours_per_order"], 2)),
             simple["available"]: simple["availableValue"].format(hours=page_number(due["hours_available"], 2)),
         }
         assert [label for label, _ in example["expects"]] == list(shown), f"{lang}: the example's answer lines"
         for label, value in example["expects"]:
             assert shown[label] == value, f"{lang}: {label}"
+
+
+def test_the_heads_typed_on_the_quick_answer_are_the_heads_tables_last_row(app):
+    """The quick answer sends the heads typed as "Heads compared, up to" and reads the heads table's last row: that row
+    is the run on exactly those heads, and on the machine's own heads its hours, the hours to the due date less them,
+    and whether those are not below zero are the backend's own due-date figures, to the last digit."""
+    from fastapi.testclient import TestClient
+    client = TestClient(app, base_url="http://127.0.0.1:8712", client=("127.0.0.1", 50000),
+                        headers={"Origin": "http://127.0.0.1:8712"})
+    machines = client.get("/api/settings").json()["lists"]["machines"]
+    checked = 0
+    for machine in machines:
+        for order in ({"stitches": "7340", "colors": "1", "quantity": "2100"},
+                      {"stitches": "2000", "colors": "3", "quantity": "1000"},
+                      {"stitches": "10000", "colors": "5", "quantity": "1500"}):
+            for days in (1, 3, 7, 14, 28):
+                due_date = (date.today() + timedelta(days=days)).isoformat()
+                for heads in (1, machine["heads"], 12, 24):
+                    inputs = order | {"machine_id": machine["id"], "due_date": due_date, "compare_heads": str(heads)}
+                    run = client.post("/api/preview?lang=en&units=us", json={"name": "", "inputs": inputs, "one_run": {}})
+                    assert run.status_code == 200, run.text
+                    out = run.json()["output"]
+                    row = out["head_comparison"][-1]
+                    assert row["heads"] == heads
+                    spare = out["due"]["hours_available"] - row["hours_per_order"]
+                    assert (spare >= 0) == (row["hours_per_order"] <= out["due"]["hours_available"])
+                    if heads == machine["heads"]:
+                        assert row["hours_per_order"] == out["machine"]["hours_per_order"]
+                        assert spare == out["due"]["hours_spare"]
+                        assert (spare >= 0) == out["due"]["fits"]
+                    checked += 1
+    assert checked == len(machines) * 3 * 5 * 4

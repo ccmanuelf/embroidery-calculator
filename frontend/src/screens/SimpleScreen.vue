@@ -2,7 +2,7 @@
 import type { Inputs, Lang, ResultView } from '@/api'
 import type { SimpleField, SimpleOrder } from '@/lib/simple'
 import type { Formula } from '@/lib/formula'
-import { IconCalendarEvent, IconChevronDown, IconCircleCheck, IconClipboardList, IconClockHour4, IconMathFunction, IconPalette, IconStack2, IconUsers } from '@tabler/icons-vue'
+import { IconBuildingFactory2, IconCalendarEvent, IconChevronDown, IconCircleCheck, IconClipboardList, IconClockHour4, IconMathFunction, IconPalette, IconStack2, IconUsers } from '@tabler/icons-vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AnswerCard from '@/components/calc/AnswerCard.vue'
@@ -13,14 +13,15 @@ import { api } from '@/api'
 import { motionAllowed } from '@/composables/useMotion'
 import { useUndoNote } from '@/composables/useUndoNote'
 import { fillKept, kept, ownLastInputs } from '@/lib/calcState'
-import { hasRequired, numberFormat } from '@/lib/embroidery'
-import { blankOrder, dayAfter, DUE_DAYS, dueDate, editField, isRealDay, isSample, pickedDue, readOrder, sampleOrder, settingsUsed, shownFields, SIMPLE_FIELDS, simpleAnswer, simpleBody, simpleJob, simpleSteps } from '@/lib/simple'
+import { numberFormat } from '@/lib/embroidery'
+import { blankOrder, dayAfter, DUE_DAYS, dueDate, editField, isRealDay, isSample, pickedDue, readOrder, sampleOrder, settingsUsed, shownFields, SIMPLE_FIELDS, simpleAnswer, simpleBody, simpleJob, simpleReady, simpleSteps } from '@/lib/simple'
 import { sampleSourceLine } from '@/lib/words'
 import { atLeast, errorText, store } from '@/store'
 
-// The quick answer (SPEC S12): the first screen for every role. One floor question, the four inputs a supervisor
-// knows, and one answer read from the same backend run the Calculate tab makes for the same order; the full planner is
-// one press away, filled in with this order.
+// The quick answer (SPEC S12): the first screen for every role. One floor question, the inputs a line leader knows
+// (the logo, the quantity, the heads they can run and the due date; no machine or other list is picked here), and one
+// answer read from the same backend run the Calculate tab makes for the same order; the full planner is one press
+// away, filled in with this order.
 const emit = defineEmits<{ openPlanner: [] }>()
 const { t, locale } = useI18n()
 const undoNote = useUndoNote()
@@ -60,7 +61,7 @@ watch(order, (now) => {
 const fields = computed(() => shownFields(order.value, lists.value))
 const sample = computed(() => isSample(order.value))
 const sampleSource = computed(() => sampleSourceLine(lists.value, t, listWord, 'simple'))
-const LABELS: Record<SimpleField, string> = { stitches: 'job.stitches', colors: 'job.colors', quantity: 'job.quantity' }
+const LABELS: Record<SimpleField, string> = { stitches: 'job.stitches', colors: 'job.colors', quantity: 'job.quantity', heads: 'simple.heads' }
 
 function setField(field: SimpleField, value: string) {
   order.value = editField(order.value, field, value, lists.value, about())
@@ -120,14 +121,15 @@ async function refresh() {
     if (mine !== asked)
       return
     view.value = null
-    problem.value = errorText(error)
+    // A refusal of the heads names the field as this screen names it, in the Calculate tab's own words otherwise.
+    problem.value = errorText(error, { compare_heads: t('simple.heads') })
   }
 }
 watch([order, locale, () => store.units], () => {
   clearTimeout(timer)
   if (!canRun.value)
     return
-  if (!hasRequired(job())) {
+  if (!simpleReady(job())) {
     asked++
     view.value = null
     problem.value = ''
@@ -136,7 +138,7 @@ watch([order, locale, () => store.units], () => {
   timer = setTimeout(refresh, 250)
 }, { deep: true })
 onMounted(() => {
-  if (canRun.value && hasRequired(job()))
+  if (canRun.value && simpleReady(job()))
     refresh()
 })
 onBeforeUnmount(() => clearTimeout(timer))
@@ -151,15 +153,16 @@ const value = computed(() => (a.value ? num.value(a.value.headsNeeded, 0) : null
 const unit = computed(() => (a.value ? t('simple.unit', a.value.headsNeeded) : ''))
 const second = computed(() => (people.value ? t('simple.people', people.value) : t('answer.modelOff')))
 const week = computed(() => (a.value ? num.value(a.value.hoursPerWeek, 1) : ''))
+const yours = computed(() => (a.value ? { heads: num.value(a.value.heads, 0), headWord: headWord(a.value.heads) } : null))
 const verdict = computed(() => {
   const x = a.value
   if (!x)
     return ''
-  const machine = { machine: listWord(x.machine), machineHeads: x.machineHeads, machineWord: headWord(x.machineHeads), week: week.value }
+  const mine = { yours: yours.value!.heads, yourWord: yours.value!.headWord, week: week.value }
   return x.fits
-    ? t('simple.fits', { ...machine, spare: num.value(x.hoursSpare, 2) })
+    ? t('simple.fits', { ...mine, spare: num.value(x.hoursSpare, 2) })
     : t('simple.short', {
-        ...machine,
+        ...mine,
         short: num.value(-x.hoursSpare, 2),
         heads: num.value(x.headsNeeded, 0),
         headWord: headWord(x.headsNeeded),
@@ -171,13 +174,16 @@ const slim = computed(() => {
   const x = a.value
   if (!x)
     return ''
-  return `${second.value} · ${x.fits ? t('simple.slimFits') : t('simple.slimShort', { short: num.value(-x.hoursSpare, 2) })}`
+  return `${second.value} · ${x.fits ? t('simple.slimFits', yours.value!) : t('simple.slimShort', { ...yours.value!, short: num.value(-x.hoursSpare, 2) })}`
 })
 
 // ----------------------------------------------------------------- how it's figured
 const howOpen = ref(false)
 const uses = computed(() => settingsUsed(view.value))
 const steps = computed(() => simpleSteps(view.value))
+// The machine the run takes by default (the first on the machine list, or the sample's own): its speed sets one
+// head's pace. Listed here as the default it is, never as a pick.
+const machineLabel = computed(() => (order.value.base === 'sample' ? t('simple.sampleMachine') : t('job.machine')))
 const machineLine = computed(() => {
   const x = a.value
   return x ? t('simple.machineLine', { machine: listWord(x.machine), heads: x.machineHeads, headWord: headWord(x.machineHeads), speed: num.value(x.speed, 0) }) : ''
@@ -259,8 +265,17 @@ function toAnswer() {
               </div>
             </div>
           </section>
+          <section class="block" aria-labelledby="simple-floor">
+            <p id="simple-floor" class="step"><span class="n" aria-hidden="true">3</span><IconBuildingFactory2 class="ic" aria-hidden="true" />{{ t('job.floorTitle') }}</p>
+            <div class="fields">
+              <div class="f">
+                <label for="simple-heads">{{ t(LABELS.heads) }}</label>
+                <input id="simple-heads" :value="fields.heads" inputmode="numeric" autocomplete="off" data-testid="simple-heads" @input="setField('heads', ($event.target as HTMLInputElement).value)">
+              </div>
+            </div>
+          </section>
           <section class="block" aria-labelledby="simple-due">
-            <p id="simple-due" class="step"><span class="n" aria-hidden="true">3</span><IconCalendarEvent class="ic" aria-hidden="true" />{{ t('simple.dueStep') }}</p>
+            <p id="simple-due" class="step"><span class="n" aria-hidden="true">4</span><IconCalendarEvent class="ic" aria-hidden="true" />{{ t('simple.dueStep') }}</p>
             <p class="help">{{ t('simple.dueHelp') }}</p>
             <div class="due" role="group" aria-labelledby="simple-due" data-testid="simple-due">
               <button v-for="b in dueButtons" :key="b.days" type="button" :aria-pressed="b.pressed" :data-testid="`due-${b.days}`" @click="pickDays(b.days)">
@@ -295,10 +310,10 @@ function toAnswer() {
                   <b class="num">{{ shiftCell(a.perHeadShift) }}</b>
                   <small v-if="a.shiftHours != null">{{ t('simple.tileHeadSmall', { hours: num(a.shiftHours, 0) }) }}</small>
                 </div>
-                <div class="tile" data-testid="simple-job-shift">
-                  <span>{{ t('simple.tileJob') }}</span>
-                  <b class="num">{{ shiftCell(a.perJobShift) }}</b>
-                  <small>{{ t('simple.tileJobSmall', { machine: listWord(a.machine), heads: a.machineHeads, headWord: headWord(a.machineHeads) }) }}</small>
+                <div class="tile" data-testid="simple-heads-week">
+                  <span>{{ t('simple.tileWeek') }}</span>
+                  <b class="num">{{ num(a.piecesPerWeek, 1) }}</b>
+                  <small>{{ t('simple.tileWeekSmall', { ...yours!, week }) }}</small>
                 </div>
               </div>
             </template>
@@ -312,7 +327,7 @@ function toAnswer() {
               </p>
               <ul class="facts num">
                 <li data-testid="simple-due-date"><span>{{ t('simple.dueFact') }}</span><b>{{ a.due }}</b></li>
-                <li data-testid="simple-takes"><span>{{ t('simple.takes') }}</span><b>{{ t('simple.takesValue', { hours: num(a.hoursPerOrder, 2) }) }}</b></li>
+                <li data-testid="simple-takes"><span>{{ t('simple.takes', yours!) }}</span><b>{{ t('simple.takesValue', { hours: num(a.hoursPerOrder, 2) }) }}</b></li>
                 <li data-testid="simple-available"><span>{{ t('simple.available') }}</span><b>{{ t('simple.availableValue', { hours: num(a.hoursAvailable, 2) }) }}</b></li>
               </ul>
               <div class="snote">
@@ -327,7 +342,7 @@ function toAnswer() {
               <div v-show="howOpen" id="simple-how" class="how" data-testid="simple-how">
                 <h3>{{ t('simple.uses') }}</h3>
                 <dl class="uses num" data-testid="simple-uses">
-                  <dt>{{ t('job.machine') }}</dt><dd>{{ machineLine }}</dd>
+                  <dt>{{ machineLabel }}</dt><dd>{{ machineLine }}</dd>
                   <template v-for="s in uses" :key="s.key">
                     <dt>{{ s.name }}</dt><dd>{{ s.unit ? `${s.value} ${s.unit}` : s.value }}</dd>
                   </template>
@@ -335,6 +350,7 @@ function toAnswer() {
                 <p class="note">{{ t('simple.usesNote') }}</p>
                 <h3>{{ t('simple.steps') }}</h3>
                 <p class="note">{{ t('calc.mathRead') }}</p>
+                <p class="note" data-testid="simple-heads-note">{{ t('simple.headsNote', { ...yours!, takes: num(a.hoursPerOrder, 2), available: num(a.hoursAvailable, 2), spare: num(a.hoursSpare, 2) }) }}</p>
                 <MathStep v-for="(step, i) in steps" :key="step.key" :index="i + 1" :title="step.title" :result="step.result">
                   <p v-if="step.note" class="note">{{ step.note }}</p>
                   <FormulaLine v-for="f in step.formulas" :key="f.code" :formula="asFormula(f)" />

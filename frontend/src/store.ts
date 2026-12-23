@@ -121,8 +121,9 @@ export function choiceLabel(value: string): string {
   return store.settings?.labels[lang].choices[value] ?? value
 }
 
-/** A refusal in the reader's language, with the field named the way the page names it. */
-export function errorText(error: unknown): string {
+/** A refusal in the reader's language, with the field named the way the page names it; `names` gives a screen's own
+ * name for a field where it differs from the Calculate tab's. */
+export function errorText(error: unknown, names: Record<string, string> = {}): string {
   const { t, te } = i18n.global
   if (!(error instanceof ApiError))
     return t('errors.offline')
@@ -130,7 +131,7 @@ export function errorText(error: unknown): string {
   const params: Record<string, unknown> = { ...(error.detail.params ?? {}) }
   if (Array.isArray(params.choices))
     params.choices = params.choices.join(', ')
-  params.field = fieldName(error.detail.field)
+  params.field = names[error.detail.field ?? ''] ?? fieldName(error.detail.field)
   // A fault in a row's code names the row by its name, as the list shows it (a shipped name in the page's language),
   // since the code itself is not on the page (sweep, Dec 23)
   if (typeof params.row === 'string' && params.row) {

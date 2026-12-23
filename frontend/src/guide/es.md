@@ -6,20 +6,21 @@ Los métodos siguen la práctica publicada del bordado y se revisaron contra est
 
 ## ¿Llegamos a la fecha?
 
-La aplicación abre en Respuesta rápida. Escriba las puntadas de un logo, sus colores y la cantidad de la orden, y luego presione para cuándo es o elija una fecha. Todo lo demás sale de Configuración y listas, como en la pestaña Calcular: la primera máquina de la lista, o la máquina de 21 cabezas de la muestra mientras la orden parte de la muestra.
+La aplicación abre en Respuesta rápida. Escriba las puntadas de un logo, sus colores, la cantidad de la orden y las cabezas que puede correr, y luego presione para cuándo es o elija una fecha. Todo lo demás sale de Configuración y listas, como en la pestaña Calcular; el ritmo de una cabeza es el de la primera máquina de la lista, o el de la de 21 cabezas de la muestra.
 
-El número grande son las cabezas de ese tipo de máquina que terminarían la orden para la fecha, con las personas que necesitan; debajo, las piezas por turno de una cabeza y de toda la máquina. La línea siguiente dice si la máquina llega a la fecha, contando en días desde hoy con las horas de máquina por semana. Ver cómo se calcula muestra los ajustes usados y cada paso; Abrir el planeador completo abre la pestaña Calcular con esta orden ya escrita, y las mismas cifras.
+La línea bajo el número grande dice sí o no para sus cabezas: las horas de máquina de la orden en ellas (la fila de Cabezas comparadas de la pestaña Calcular) contra las horas de máquina de hoy a la fecha. El número grande son las cabezas, y las personas, que llegarían a la fecha; los recuadros dan piezas por turno por cabeza y por semana en sus cabezas. Ver cómo se calcula muestra los ajustes y cada paso; Abrir el planeador completo abre la pestaña Calcular con esta orden.
 
 ```simple-example
 Puntadas por logo: 7340
 Colores: 1
 Cantidad de la orden (piezas): 2100
+Cabezas que puede correr (1 a 24): 12
 Máquina (la de la muestra): Máquina 4
 ¿Para cuándo es?: En 1 semana
 => Cabezas para llegar a la fecha: 8 cabezas de este tipo y 2 personas
 => Piezas por turno, por cabeza: 48.0
-=> Piezas por turno, toda la máquina: 1,008.0
-=> La orden toma: 16.67 horas de máquina
+=> Piezas por semana, sus cabezas: 3,312.0
+=> La orden toma, con 12 cabezas: 29.17 horas de máquina
 => Horas de máquina hasta la fecha de entrega: 46.00 h
 ```
 
