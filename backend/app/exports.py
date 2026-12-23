@@ -80,6 +80,12 @@ def plain(value: float, grouping: bool = True) -> str:
     return text.rstrip("0").rstrip(".") if "." in text else text
 
 
+def _shift_num(value: float | None, places: int) -> str:
+    """A per-shift figure as shown, or nothing for one a result saved before the shift length existed lacks (its
+    sentence then reads "not recorded" without it)."""
+    return "" if value is None else _num(value, places)
+
+
 def _num(value: float, places: int) -> str:
     """Rounded by the one rule every shown number follows (mathview.rounded: half up on the value read to 15
     significant digits), so 15.625 shows as 15.63 on the page, in the math and in every export."""
@@ -170,25 +176,28 @@ def table_rows(view: dict, lang: str, units: str) -> list[list[str]]:
     op = out.get("operator")
     rt = out.get("rate")
     crp: list[list[str]] = []
+    # A result saved before the shift length existed (Dec 20) recorded none: the shift length and every per-shift
+    # figure read "not recorded", with no unit (owner, D6, Dec 23).
+    def per_shift(value, places: int, unit: str) -> tuple[str, str]:
+        return (w["not_recorded"], "") if value is None else (_num(value, places), unit)
+
     if rt:
         crp.append([w["crp"], w["rate_head_hour"], "", "", _num(rt["per_head_hour"], 1), w["pieces"]])
-        crp.append([w["crp"], w["shift_length"], "", "", _num(rt["shift_hours"], 1), w["hours"]])
-        if view.get("shift_not_recorded"):
-            crp.append([w["crp"], w["shift_assumed"].format(hours=plain(rt["shift_hours"])), "", "", "", ""])
-        crp.append([w["crp"], w["rate_head_shift"], "", "", _num(rt["per_head_shift"], 1), w["pieces"]])
+        crp.append([w["crp"], w["shift_length"], "", "", *per_shift(rt["shift_hours"], 1, w["hours"])])
+        crp.append([w["crp"], w["rate_head_shift"], "", "", *per_shift(rt["per_head_shift"], 1, w["pieces"])])
     if op:
         crp.append([w["crp"], w["pieces_per_operator_hour"], "", "", _num(op["pieces_per_operator_hour"], 1),
                     w["pieces"]])
-    if rt and rt["per_operator_shift"] is not None:
-        crp.append([w["crp"], w["rate_operator_shift"], "", "", _num(rt["per_operator_shift"], 1), w["pieces"]])
+    if rt and rt["per_operator_hour"] is not None:
+        crp.append([w["crp"], w["rate_operator_shift"], "", "", *per_shift(rt["per_operator_shift"], 1, w["pieces"])])
     crp.append([w["crp"], w["pieces_per_hour"], "", "", _num(c["pieces_per_machine_hour"], 1), w["pieces"]])
     if rt:
-        crp.append([w["crp"], w["rate_job_shift"], "", "", _num(rt["per_job_shift"], 1), w["pieces"]])
+        crp.append([w["crp"], w["rate_job_shift"], "", "", *per_shift(rt["per_job_shift"], 1, w["pieces"])])
     # The time to finish the order
     crp.append([w["crp"], w["machine_minutes"], _num(m["min_per_piece"], 3), _num(m["min_per_order"], 1), w["minutes"]])
     crp.append([w["crp"], w["machine_hours"], "", _num(m["hours_per_order"], 2), w["hours"]])
     if rt:
-        crp.append([w["crp"], w["shifts_for_order"], "", _num(rt["shifts_for_order"], 2), w["shifts"]])
+        crp.append([w["crp"], w["shifts_for_order"], "", *per_shift(rt["shifts_for_order"], 2, w["shifts"])])
     hours_note = w["legal_max"] if c["hours_source"] == "legal_max" else w["entered"]
     crp.append([w["crp"], f'{w["hours_per_week"]} ({hours_note}, {c["plan_year"]})',
                 "", "", _num(c["machine_hours_per_week"], 1), w["hours"]])
@@ -303,8 +312,6 @@ def settings_rows(view: dict, lang: str) -> list[list[str]]:
         if s["estimated"]:
             note = NOTE_WORDS[lang].get(s["note"], s["note"]) if s["note"] else ""
             flags.append(w["estimated"] + (f" ({note})" if note else ""))
-        if s["differs_from_default"]:
-            flags.append(w["differs"])
         if s["one_run"]:
             flags.append(w["one_run"])
         value = s["value"]
@@ -809,8 +816,9 @@ def to_xlsx(view: dict, lang: str, units: str) -> bytes:
             row += 2
         # The chart, drawn by the spreadsheet program from cells on this sheet.
         chart = None
-        if section.key == "rate":
-            # Pieces a shift at the three levels, read from the Math sheet's cells.
+        if section.key == "rate" and "head_pieces_shift" in known:
+            # Pieces a shift at the three levels, read from the Math sheet's cells; a result that recorded no shift
+            # length has none, and no chart (D6).
             levels = [(x["level_head"], "=head_pieces_shift")]
             if "op_pieces_shift" in known:
                 levels.append((x["level_operator"], "=op_pieces_shift"))
@@ -927,6 +935,9 @@ def to_xlsx(view: dict, lang: str, units: str) -> bytes:
     for i, step in enumerate(math.steps, start=1):
         row += 1
         ws.cell(row, 1, step["title"]).font = Font(name=display, bold=True, size=11.5, color=K.INK)
+        if step["note"]:
+            row += 1
+            ws.cell(row, 1, step["note"]).font = muted
         row += 1
         header_row(ws, row, [r["step"], r["name"], r["code"], w["value"], w["unit"], r["formula"], r["numbers"]])
         row += 1
@@ -1249,8 +1260,6 @@ def pdf_report(view: dict, lang: str, units: str) -> report_kit.Report:
         tags = []
         if row["one_run"]:
             tags.append(x["one_run"])
-        elif row["differs_from_default"]:
-            tags.append(x["changed"])
         if row["estimated"]:
             tags.append(x["estimate"])
         return K.Condition(label, value, tags, warn=bool(row["estimated"]), live=live_)
@@ -1283,10 +1292,11 @@ def pdf_report(view: dict, lang: str, units: str) -> report_kit.Report:
         hooping_condition = K.Condition(
             x["c_hooping"], x["hooping_machine"] if op["hooping"] == "machine" else x["hooping_frames"],
             live=L("{v}", v=(f'IF(on_machine=1,"{x["hooping_machine"]}","{x["hooping_frames"]}")', None)))
-    shift_condition = setting("shift_hours", code="shift_h")
-    if view.get("shift_not_recorded"):
-        shift_condition = K.Condition(SETTINGS[lang].get("shift_hours", "shift_hours"),
-                                      f'{plain(out["rate"]["shift_hours"])} h', [w["not_recorded"]], warn=True)
+    # A result saved before the shift length existed (Dec 20) recorded none: the shift length and every per-shift
+    # figure read "not recorded", and the rate chart, all per-shift numbers, is left out (owner, D6, Dec 23).
+    no_shift = rt["shift_hours"] is None
+    shift_condition = (K.Condition(SETTINGS[lang].get("shift_hours", "shift_hours"), w["not_recorded"]) if no_shift
+                       else setting("shift_hours", code="shift_h"))
     hours_condition = K.Condition(x["c_hours"], f'{plain(c["machine_hours_per_week"])} h', [hours_tag],
                                   live=L("{v} h", v=("hours_week", None)))
     due_condition = (inp(x["c_due"], "due_date", due_text) if due
@@ -1301,26 +1311,25 @@ def pdf_report(view: dict, lang: str, units: str) -> report_kit.Report:
         ]
 
     # 1. Rate: pieces an hour, then a shift; per head, per operator, then the whole job (owner, Dec 20)
-    shift_h = plain(rt["shift_hours"])
-    rate_lines = [x["rate_head"].format(hour=_num(rt["per_head_hour"], 1), shift=_num(rt["per_head_shift"], 1),
-                                        shift_h=shift_h)]
-    rate_live = [L(x["rate_head"], hour=("head_pieces_hour", 1), shift=("head_pieces_shift", 1),
+    shift_h = "" if no_shift else plain(rt["shift_hours"])
+    ns = "_no_shift" if no_shift else ""
+    rate_lines = [x["rate_head" + ns].format(hour=_num(rt["per_head_hour"], 1),
+                                             shift=_shift_num(rt["per_head_shift"], 1), shift_h=shift_h)]
+    rate_live = [L(x["rate_head" + ns], hour=("head_pieces_hour", 1), shift=("head_pieces_shift", 1),
                    shift_h=("shift_h", None))]
     if op:
-        rate_lines.append(x["rate_operator"].format(per=op["heads_per_operator"],
-                                                    head_word=head_word(op["heads_per_operator"]),
-                                                    hour=_num(rt["per_operator_hour"], 1),
-                                                    shift=_num(rt["per_operator_shift"], 1)))
-        rate_live.append(L(x["rate_operator"], per=("per_operator", None), head_word=head_words("per_operator"),
-                           hour=("op_pieces_hour", 1), shift=("op_pieces_shift", 1)))
-    rate_lines.append(x["rate_job"].format(machine=m["name"], heads=m["heads"], head_word=head_word(m["heads"]),
-                                           hour=_num(rt["per_job_hour"], 1), shift=_num(rt["per_job_shift"], 1)))
-    rate_live.append(L(x["rate_job"], machine=m["name"], heads=("heads", None), head_word=head_words("heads"),
+        rate_lines.append(x["rate_operator" + ns].format(per=op["heads_per_operator"],
+                                                         head_word=head_word(op["heads_per_operator"]),
+                                                         hour=_num(rt["per_operator_hour"], 1),
+                                                         shift=_shift_num(rt["per_operator_shift"], 1)))
+        rate_live.append(L(x["rate_operator" + ns], per=("per_operator", None),
+                           head_word=head_words("per_operator"), hour=("op_pieces_hour", 1),
+                           shift=("op_pieces_shift", 1)))
+    rate_lines.append(x["rate_job" + ns].format(machine=m["name"], heads=m["heads"], head_word=head_word(m["heads"]),
+                                                hour=_num(rt["per_job_hour"], 1),
+                                                shift=_shift_num(rt["per_job_shift"], 1)))
+    rate_live.append(L(x["rate_job" + ns], machine=m["name"], heads=("heads", None), head_word=head_words("heads"),
                        hour=("pieces_hour", 1), shift=("job_pieces_shift", 1)))
-    if view.get("shift_not_recorded"):
-        # A result saved before the shift length existed: its per-shift figures stand on the seed file's 8 h.
-        rate_lines.append(w["shift_assumed"].format(hours=shift_h))
-        rate_live.append(None)
     levels = [(x["level_head"], rt["per_head_shift"])]
     if op:
         levels.append((x["level_operator"], rt["per_operator_shift"]))
@@ -1331,17 +1340,18 @@ def pdf_report(view: dict, lang: str, units: str) -> report_kit.Report:
          per_hoop_condition],
         answer=K.Answer(x["rate_label"], _num(rt["per_head_hour"], 1), x["unit_hour"], rate_lines,
                         live_lines=rate_live),
-        visuals=[K.BarChart(x["chart_rate"], x["chart_rate_caption"].format(shift_h=shift_h, machine=m["name"]),
-                            [label for label, _ in levels], [v for _, v in levels],
-                            [_num(v, 1) for _, v in levels], None, "", x["rate_axis"], label_all=True)],
+        visuals=[] if no_shift else [
+            K.BarChart(x["chart_rate"], x["chart_rate_caption"].format(shift_h=shift_h, machine=m["name"]),
+                       [label for label, _ in levels], [v for _, v in levels],
+                       [_num(v, 1) for _, v in levels], None, "", x["rate_axis"], label_all=True)],
     )
 
     # 2. Time to finish, against the due date when there is one
-    time_lines = [x["time_shifts"].format(shifts=_num(rt["shifts_for_order"], 2), shift_h=shift_h,
-                                          weeks=_num(c["weeks_for_order"], 2),
-                                          hours_week=plain(c["machine_hours_per_week"]))]
-    time_live = [L(x["time_shifts"], shifts=("shifts_order", 2), shift_h=("shift_h", None), weeks=("weeks_order", 2),
-                   hours_week=("hours_week", None))]
+    time_lines = [x["time_shifts" + ns].format(shifts=_shift_num(rt["shifts_for_order"], 2), shift_h=shift_h,
+                                               weeks=_num(c["weeks_for_order"], 2),
+                                               hours_week=plain(c["machine_hours_per_week"]))]
+    time_live = [L(x["time_shifts" + ns], shifts=("shifts_order", 2), shift_h=("shift_h", None),
+                   weeks=("weeks_order", 2), hours_week=("hours_week", None))]
     time_visuals = []
     due_finish = None
     if due:
@@ -1564,16 +1574,16 @@ def pdf_report(view: dict, lang: str, units: str) -> report_kit.Report:
     sections = [rate, time, people, cycle, materials]
     stabilizer_code = next((mat["code"] for mat in rep["materials"][2:3]), None)
     if due:
-        time_key = "cover_time_fits" if due["fits"] else "cover_time_short"
-        time_detail = x[time_key].format(shifts=_num(rt["shifts_for_order"], 2), due=due_text,
+        time_key = ("cover_time_fits" if due["fits"] else "cover_time_short") + ns
+        time_detail = x[time_key].format(shifts=_shift_num(rt["shifts_for_order"], 2), due=due_text,
                                          spare=_num(due["hours_spare"], 2), short=_num(-due["hours_spare"], 2))
         time_detail_live = L("{v}", v=(
-            f'IF(hours_spare>=0,{_xl_text(x["cover_time_fits"], shifts="shifts_order", due=due_text, spare="hours_spare")},'
-            f'{_xl_text(x["cover_time_short"], shifts="shifts_order", due=due_text, short="-hours_spare")})', None))
+            f'IF(hours_spare>=0,{_xl_text(x["cover_time_fits" + ns], shifts="shifts_order", due=due_text, spare="hours_spare")},'
+            f'{_xl_text(x["cover_time_short" + ns], shifts="shifts_order", due=due_text, short="-hours_spare")})', None))
     else:
-        time_detail = x["cover_time"].format(shifts=_num(rt["shifts_for_order"], 2), shift_h=shift_h,
-                                             weeks=_num(c["weeks_for_order"], 2))
-        time_detail_live = L(x["cover_time"], shifts=("shifts_order", 2), shift_h=("shift_h", None),
+        time_detail = x["cover_time" + ns].format(shifts=_shift_num(rt["shifts_for_order"], 2), shift_h=shift_h,
+                                                  weeks=_num(c["weeks_for_order"], 2))
+        time_detail_live = L(x["cover_time" + ns], shifts=("shifts_order", 2), shift_h=("shift_h", None),
                              weeks=("weeks_order", 2))
     if op:
         people_cover = K.CoverLine(
@@ -1594,13 +1604,13 @@ def pdf_report(view: dict, lang: str, units: str) -> report_kit.Report:
                                    "people")
     # The rate's three levels in the owner's order: per head, per operator (with the operator model on), whole job.
     has_op = rt.get("per_operator_hour") is not None
-    rate_template = x["cover_rate_op"] if has_op else x["cover_rate"]
+    rate_template = x[("cover_rate_op" if has_op else "cover_rate") + ns]
     rate_op = {"op": _num(rt["per_operator_hour"], 1)} if has_op else {}
     rate_op_live = {"op": ("op_pieces_hour", 1)} if has_op else {}
     cover = [
         K.CoverLine("gauge", x["rate"], _num(rt["per_head_hour"], 1), x["rate_label"].lower(),
-                    rate_template.format(shift=_num(rt["per_head_shift"], 1), job=_num(rt["per_job_hour"], 1),
-                                         job_shift=_num(rt["per_job_shift"], 1), **rate_op), "rate",
+                    rate_template.format(shift=_shift_num(rt["per_head_shift"], 1), job=_num(rt["per_job_hour"], 1),
+                                         job_shift=_shift_num(rt["per_job_shift"], 1), **rate_op), "rate",
                     live_detail=L(rate_template, shift=("head_pieces_shift", 1), job=("pieces_hour", 1),
                                   job_shift=("job_pieces_shift", 1), **rate_op_live)),
         K.CoverLine("clock", x["time"], _num(m["hours_per_order"], 2), x["unit_hours"], time_detail, "time",
@@ -1655,7 +1665,7 @@ def pdf_report(view: dict, lang: str, units: str) -> report_kit.Report:
     for step in rep["math"].steps:
         result = step["result"]
         shown = f'{mathview.show_number(result.value, result.decimals)} {result.unit}'.strip()
-        math_steps.append(K.MathStep(step["title"], shown, [f.parts(lang) for f in step["formulas"]]))
+        math_steps.append(K.MathStep(step["title"], shown, [f.parts(lang) for f in step["formulas"]], step["note"]))
 
     # Solo mode has no accounts: the run was made by whoever uses this computer, so say that instead of a user name.
     template = x["meta_solo"] if view["run_by"] == SOLO_USER else x["meta"]

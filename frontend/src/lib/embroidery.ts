@@ -181,14 +181,15 @@ export function answerOf(view: ResultView | null) {
     return null
   const o = view.output
   const rate = o.rate as {
-    shift_hours: number
+    // null on a result saved before the shift length existed (Dec 20): not recorded.
+    shift_hours: number | null
     per_head_hour: number
-    per_head_shift: number
+    per_head_shift: number | null
     per_operator_hour: number | null
     per_operator_shift: number | null
     per_job_hour: number
-    per_job_shift: number
-    shifts_for_order: number
+    per_job_shift: number | null
+    shifts_for_order: number | null
   }
   return {
     rate,

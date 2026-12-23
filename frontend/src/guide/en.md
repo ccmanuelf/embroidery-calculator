@@ -50,7 +50,7 @@ Region 3: 180 pixels, 184 edges
 
 The answer reads the way a supervisor plans a job: the rate, then the time, then the people.
 
-The rate leads: pieces an hour for one head, the big number, then a shift. The table under it gives the same two for one operator's heads together and for the whole job, every head of the machine. A shift is 8 hours unless a PowerUser changes Shift length.
+The rate leads: pieces an hour for one head, the big number, then a shift. The table under it gives the same two for one operator's heads together and for the whole job, every head of the machine. A shift is 8 hours unless a PowerUser changes Shift length. A result saved before Shift length existed says "not recorded" for its shift and every per-shift figure.
 
 Time to finish gives the order's machine hours, its shifts and its weeks. With a due date, a line says whether the order fits, with the hours to spare or short, and the next line gives the heads and people that would finish it by then (Due date, below). The bar measures the order against the machine hours to the due date, and turns amber only for the hours short of it; with no due date it measures against one week, as a yardstick only. The words under the bar say which.
 

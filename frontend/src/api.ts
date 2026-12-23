@@ -21,7 +21,6 @@ export interface SettingMeta {
   estimated?: boolean
   note?: string
   default: unknown
-  differs_from_default: boolean
 }
 
 export interface ListRow { id: string, name: string, [field: string]: string | number }
@@ -176,10 +175,8 @@ export interface ResultView {
   output: Record<string, any>
   one_run_changes: Record<string, unknown>
   shows_costs: boolean
-  // A result saved before the shift length existed: its per-shift figures assume the seed file's 8 h shift.
-  shift_not_recorded?: boolean
-  // The settings this result used, each marked when it differs from the default or was changed for this run only.
-  settings?: { name: string, differs_from_default: boolean, one_run: boolean, estimated: boolean }[]
+  // The settings this result used, each marked when it was changed for this run only or is still an estimate.
+  settings?: { name: string, one_run: boolean, estimated: boolean }[]
   shown?: Shown
   math?: MathStepView[]
   lists?: Lists
@@ -187,7 +184,8 @@ export interface ResultView {
 
 export interface FormulaPart { type: 'text' | 'name' | 'number', text: string }
 export interface FormulaView { code: string, formula: FormulaPart[], values: FormulaPart[], unit: string, value: number }
-export interface MathStepView { key: string, title: string, result: string, formulas: FormulaView[] }
+// note: a line for a part of the step the result did not record (its shift length, when saved before Dec 20).
+export interface MathStepView { key: string, title: string, result: string, formulas: FormulaView[], note?: string }
 
 export type RunBody = { name: string, inputs: Partial<Inputs>, one_run?: Record<string, unknown> }
 

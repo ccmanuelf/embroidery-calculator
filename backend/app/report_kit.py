@@ -146,6 +146,7 @@ class MathStep:
     title: str
     result: str
     formulas: list[dict]                             # mathview parts: formula and values, each a list of typed runs
+    note: str = ""                                   # a line for a part of the step that was not recorded
 
 
 @dataclass
@@ -795,6 +796,11 @@ class _Draw:
         self.font("Sans", "", 10, MUTED)
         pdf.cell(0, 4.8, f"=  {step.result}")
         pdf.set_y(y + 8.5)
+        if step.note:
+            pdf.set_x(pdf.l_margin + 3)
+            self.font("Sans", "", 9, MUTED)
+            pdf.multi_cell(pdf.epw - 3, 4.4, step.note, new_x="LMARGIN", new_y="NEXT", align="L")
+            pdf.ln(1)
         for f in step.formulas:
             self.room(10)
             pdf.set_x(pdf.l_margin + 3)

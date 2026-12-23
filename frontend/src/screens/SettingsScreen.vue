@@ -187,7 +187,6 @@ async function save() {
         <div class="flex flex-wrap items-center gap-2 text-body-compact text-muted-foreground">
           <span>{{ t('settings.default', { value: defaultText(name) }) }}</span>
           <StatusChip v-if="s.settings[name].estimated" tone="warning" :label="t('settings.estimated')" />
-          <StatusChip v-if="s.settings[name].differs_from_default" tone="neutral" :label="t('settings.differs')" />
           <span v-if="name === 'machine_hours_per_week'">{{ t('settings.legalMax', { hours: s.legal_max_hours }) }}</span>
           <span v-if="s.settings[name].note">{{ words.notes[s.settings[name].note] ?? s.settings[name].note }}</span>
         </div>

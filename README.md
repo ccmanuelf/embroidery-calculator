@@ -120,11 +120,12 @@ section stands alone with its question, conditions, answer and a chart; the math
 sections, and the full tables come last, in one order on the page and in every export: the result's rows by the
 report's sections, the heads compared, the settings used, then the warnings (`docs/SETTLED.md`). Every number shows
 by one rule, half up, at the answer's decimals wherever it appears; times print in this computer's zone with its UTC
-offset. A database an older version made opens as it is: a value an older result did not record reads "not recorded",
-and no stored value is changed. One figure is worked out on open: a result saved before the shift length existed
-(Dec 20) gets its per-shift figures from its own stored rates at the seed file's 8 h shift, and the page, the CSV,
-the XLSX and the PDF say that they assume an 8 h shift because the result did not record one (the hand-off file
-carries no per-shift figure). The XLSX has the same sections, one sheet each, then a *Math* sheet, with live formulas on named cells that start from an *Inputs* sheet, so changing an input there recalculates every
+offset. A database an older version made opens as it is: a value an older result did not record reads "not recorded";
+a result saved before the shift length existed (Dec 20) shows "not recorded" for the shift length and every per-shift
+figure on the page, in the math and in the CSV, the XLSX and the PDF (the hand-off file carries no per-shift figure).
+One change to stored values is made, once, at start: a store made from the Dec 21 seed before the satin's high
+density was raised takes today's satin entry (60 becomes 90) and the blend's maximum (90 becomes 80), only where it
+still holds those earlier values, and as a settings version of its own; no other stored value is changed. The XLSX has the same sections, one sheet each, then a *Math* sheet, with live formulas on named cells that start from an *Inputs* sheet, so changing an input there recalculates every
 section: the numbers, the conditions, the answer sentences and the chart data. The PDF's layout lives in
 `backend/app/report_kit.py`, which knows nothing about embroidery, so another calculator can reuse it.
 

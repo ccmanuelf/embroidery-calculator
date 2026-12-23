@@ -123,11 +123,16 @@ def test_a_due_date_must_be_a_date_after_today(value, code):
 def test_a_result_saved_before_the_rate_existed_gets_it_from_its_own_numbers():
     out = run(SMALL_LOGO)
     old = {k: v for k, v in out.items() if k not in ("rate", "due")}
-    filled = calc.with_face(old, {})
-    assert filled["rate"] == pytest.approx(out["rate"])
-    assert filled["due"] is None
     # with the shift length its settings carry
+    assert calc.with_face(old, {"shift_hours": 8})["rate"] == pytest.approx(out["rate"])
+    assert calc.with_face(old, {"shift_hours": 8})["due"] is None
     assert calc.with_face(old, {"shift_hours": 12})["rate"]["per_head_shift"] == pytest.approx(72, abs=1e-9)
+    # saved before the shift length existed: the per-hour figures, and no shift length or per-shift figure (D6)
+    filled = calc.with_face(old, {})["rate"]
+    shifts = ("shift_hours", "per_head_shift", "per_operator_shift", "per_job_shift", "shifts_for_order")
+    assert {k: filled[k] for k in shifts} == dict.fromkeys(shifts)
+    assert {k: v for k, v in filled.items() if k not in shifts} == pytest.approx(
+        {k: v for k, v in out["rate"].items() if k not in shifts})
     assert calc.with_face(out, {"shift_hours": 12}) is out
 
 

@@ -21,8 +21,7 @@ import { fieldName, store } from '@/store'
 // leads; the inputs that took a default, the logo's file or picture and every warning always show. The settings open by
 // themselves when this result changed one for this run only, so that flag is in view. The "estimated until verified"
 // tag, which every placeholder default carries, is a flag the reader needs, so the heading counts those settings, open
-// or folded; "differs from default", which every setting a PowerUser has tuned for the shop carries on every
-// run, waits behind the fold.
+// or folded.
 const props = defineProps<{ view: ResultView, mathId: string }>()
 const { t, locale } = useI18n()
 const ids = computed(() => ({ math: props.mathId, heads: `${props.mathId}-heads`, rows: `${props.mathId}-rows`, settings: `${props.mathId}-settings` }))
@@ -170,6 +169,7 @@ const asFormula = (f: unknown) => f as Formula
       <div v-show="fold[ids.math]" :id="`${ids.math}-body`" data-testid="math-body">
         <p class="mread">{{ t('calc.mathRead') }}</p>
         <MathStep v-for="(step, i) in view.math" :key="step.key" :index="i + 1" :title="step.title" :result="step.result">
+          <p v-if="step.note" class="mnote" data-testid="math-note">{{ step.note }}</p>
           <FormulaLine v-for="f in step.formulas" :key="f.code" :formula="asFormula(f)" />
         </MathStep>
       </div>
@@ -231,6 +231,7 @@ const asFormula = (f: unknown) => f as Formula
 .hic :deep(svg) { color: var(--subtle-foreground); }
 .muted { color: var(--muted-foreground); font-size: 14px; }
 .mread { font-size: 14px; color: var(--muted-foreground); margin: 0 0 8px; max-width: 70ch; }
+.mnote { font-size: 14px; color: var(--muted-foreground); margin: 4px 0 8px; max-width: 70ch; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .dchip { display: inline-flex; gap: 6px; align-items: baseline; border: 1px solid var(--border-strong); border-radius: 10px; padding: 4px 10px; font-size: 14px; color: var(--muted-foreground); }
 .dchip b { color: var(--foreground); font-weight: 600; }

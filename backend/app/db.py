@@ -40,6 +40,7 @@ VERSION_CODES = {
     "operator_model": "code:upgrade_operator_model",
     "shift_hours": "code:upgrade_shift_hours",
     "picture_estimate": "code:upgrade_picture_estimate",
+    "picture_seed": "code:upgrade_picture_seed",
 }
 APP_BY = {SEED_BY: "seed", UPGRADE_BY: "upgrade"}
 APP_NOTES = {code: code[5:] for code in VERSION_CODES.values()}
@@ -178,6 +179,7 @@ def first_run(db: Session) -> None:
     upgrade_operator_model(db)
     upgrade_shift_hours(db)
     upgrade_picture_estimate(db)
+    upgrade_picture_seed(db)
 
 
 def upgrade_thread_items(db: Session) -> None:
@@ -273,6 +275,54 @@ def upgrade_picture_estimate(db: Session) -> None:
     db.add(SettingsVersion(version=current.version + 1, settings=settings, lists=copy.deepcopy(current.lists),
                            saved_by=UPGRADE_BY, note=VERSION_CODES["picture_estimate"], by_app=True))
     db.commit()
+
+
+# The picture settings the Dec 21 seed shipped before dfb6d80, which raised the satin's high density to 90 and lowered
+# the blend's ceiling to 80 (owner, D5, Dec 23).
+OLD_SATIN_HIGH, OLD_BLEND_MAX = 60, 90
+
+
+def upgrade_picture_seed(db: Session) -> None:
+    """A store made from the Dec 21 seed before dfb6d80 gets today's satin high density and blend ceiling, once.
+
+    The one change to stored values the owner approved (D5, Dec 23), for exactly these two settings: a satin high
+    density still at the 60 the app put there becomes today's seed entry (90 and its note), and a blend ceiling of 90
+    becomes 80 unless the blend's value is above 80 (it would no longer fit; the entry stays as it is). Any other
+    value stays. It runs once: a store where nothing matches gets no version, and a store that had this upgrade never
+    gets it again, so a 60 a person types later stays.
+    """
+    code = VERSION_CODES["picture_seed"]
+    done = select(SettingsVersion).where(SettingsVersion.note == code, SettingsVersion.by_app.is_(True)).limit(1)
+    if db.scalar(done) is not None:
+        return
+    current = latest_settings(db)
+    settings = copy.deepcopy(current.settings)
+    seed = seed_settings()
+    changed = False
+    satin = settings.get("picture_satin_high")
+    if satin and satin.get("value") == OLD_SATIN_HIGH and _first_value(db, "picture_satin_high") == OLD_SATIN_HIGH:
+        # Only a 60 the app itself put in the store (its first version holding the setting has 60): a store that
+        # began with today's 90 and holds a 60 a person typed keeps it.
+        settings["picture_satin_high"] = copy.deepcopy(seed["picture_satin_high"])
+        changed = True
+    blend = settings.get("picture_blend_percent")
+    if (blend and blend.get("max") == OLD_BLEND_MAX and isinstance(blend.get("value"), (int, float))
+            and blend["value"] <= seed["picture_blend_percent"]["max"]):
+        settings["picture_blend_percent"] = {**blend, "max": seed["picture_blend_percent"]["max"]}
+        changed = True
+    if not changed:
+        return
+    db.add(SettingsVersion(version=current.version + 1, settings=settings, lists=copy.deepcopy(current.lists),
+                           saved_by=UPGRADE_BY, note=code, by_app=True))
+    db.commit()
+
+
+def _first_value(db: Session, name: str):
+    """The value of `name` in the first settings version that holds it."""
+    for version in db.scalars(select(SettingsVersion).order_by(SettingsVersion.version)):
+        if name in version.settings:
+            return version.settings[name].get("value")
+    return None
 
 
 def latest_settings(db: Session) -> SettingsVersion:
