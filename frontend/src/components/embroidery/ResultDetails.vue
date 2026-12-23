@@ -14,8 +14,9 @@ import { designSize, numberFormat } from '@/lib/embroidery'
 import { useFolds } from '@/lib/folds'
 import { fieldName, store } from '@/store'
 
-// Under the answer: the inputs that took a default, the math behind every number (rule 16), the heads compared,
-// any warning, and the settings the result used (read-only to Creator and Reader, beside the result they shape).
+// Under the answer: the inputs that took a default, the math behind every number (rule 16), then the full tables in
+// the reports' one order (Dec 23): the result's rows, the heads compared, the settings the result used (read-only to
+// Creator and Reader, beside the result they shape) and any warning.
 // The math, the heads compared, the tables and the settings start folded, each behind its own button, so the answer
 // leads; the inputs that took a default, the logo's file or picture and every warning always show. The settings open by
 // themselves when this result changed one for this run only, so that flag is in view. The "estimated until verified"
@@ -174,26 +175,6 @@ const asFormula = (f: unknown) => f as Formula
       </div>
     </section>
 
-    <section v-if="heads" :id="ids.heads" class="panel" :class="{ folded: !fold[ids.heads] }" aria-labelledby="heads-heading" data-testid="heads">
-      <div class="ph">
-        <h3 id="heads-heading" class="hic"><IconTable class="ic" aria-hidden="true" />{{ shown?.head_title }}</h3>
-        <span class="muted">{{ t('heads.lead') }}</span>
-        <FoldButton v-model:open="fold[ids.heads]" :controls="`${ids.heads}-body`" :name="shown?.head_title" />
-      </div>
-      <div v-show="fold[ids.heads]" :id="`${ids.heads}-body`">
-        <DataGrid :rows="heads.data" :columns="heads.defs" data-testid="result-heads" />
-      </div>
-    </section>
-
-    <section v-if="warnings.length" class="panel warn" aria-labelledby="warnings-heading" data-testid="result-warnings">
-      <div class="ph">
-        <h3 id="warnings-heading" class="hic"><IconAlertTriangle class="ic" aria-hidden="true" />{{ t('result.warnings') }}</h3>
-      </div>
-      <ul class="wl">
-        <li v-for="(row, n) in warnings" :key="n">{{ row.join(': ') }}</li>
-      </ul>
-    </section>
-
     <section v-if="rows" :id="ids.rows" class="panel" :class="{ folded: !fold[ids.rows] }" aria-labelledby="rows-heading" data-testid="rows">
       <div class="ph">
         <h3 id="rows-heading" class="hic"><IconTable class="ic" aria-hidden="true" />{{ t('result.tables') }}</h3>
@@ -201,6 +182,18 @@ const asFormula = (f: unknown) => f as Formula
       </div>
       <div v-show="fold[ids.rows]" :id="`${ids.rows}-body`">
         <DataGrid :rows="rows.data" :columns="rows.defs" data-testid="result-rows" />
+      </div>
+    </section>
+
+    <section v-if="heads" :id="ids.heads" class="panel" :class="{ folded: !fold[ids.heads] }" aria-labelledby="heads-heading" data-testid="heads">
+      <div class="ph">
+        <h3 id="heads-heading" class="hic"><IconTable class="ic" aria-hidden="true" />{{ shown?.head_title }}</h3>
+        <span class="muted">{{ t('heads.lead') }}</span>
+        <FoldButton v-model:open="fold[ids.heads]" :controls="`${ids.heads}-body`" :name="shown?.head_title" />
+      </div>
+      <div v-show="fold[ids.heads]" :id="`${ids.heads}-body`">
+        <p v-if="shown?.heads_note" class="muted" data-testid="heads-not-recorded">{{ shown.heads_note }}</p>
+        <DataGrid v-else :rows="heads.data" :columns="heads.defs" data-testid="result-heads" />
       </div>
     </section>
 
@@ -215,6 +208,15 @@ const asFormula = (f: unknown) => f as Formula
         <DataGrid :rows="settings.data" :columns="settings.defs" data-testid="result-settings" />
       </div>
     </section>
+    <section v-if="warnings.length" class="panel warn" aria-labelledby="warnings-heading" data-testid="result-warnings">
+      <div class="ph">
+        <h3 id="warnings-heading" class="hic"><IconAlertTriangle class="ic" aria-hidden="true" />{{ t('result.warnings') }}</h3>
+      </div>
+      <ul class="wl">
+        <li v-for="(row, n) in warnings" :key="n">{{ row.join(': ') }}</li>
+      </ul>
+    </section>
+
   </div>
 </template>
 

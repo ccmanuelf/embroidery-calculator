@@ -107,17 +107,24 @@ npm run test:e2e
 Each saved result exports as CSV, XLSX or PDF, each a copy of the saved result, and as a JSON hand-off file for
 another app. The hand-off file carries quantities and minutes only, never a rate or a cost, whoever exports it
 (`handoff()` in `backend/app/exports.py` writes none). With
-the operator model on, it has a second work line, the operators' minutes for the order. Its
-fields follow the Calculator conventions note v1.3 (`docs/CONVENTIONS.md`), section 6; an example is
+the operator model on, it has a second work line, the operators' minutes for the order; a result saved before the
+operator model says so in a flag ("Not recorded: operator time"), so a missing line reads as not recorded, not as
+the model off. Its fields follow the Calculator conventions note v1.3 (`docs/CONVENTIONS.md`), section 6; an example is
 `examples/handoff-example.json`.
 
-The PDF is a report in the same order as the screen. Its cover names the product the numbers are for (the order's
+The PDF is a report in the same order as the answer on the screen. Its cover names the product the numbers are for (the order's
 optional product or style and description, or a line saying it names none; the answer, the CSV and the XLSX summary
 say the same), then gives one line for each answer (rate, time to finish,
 people and heads, logo and order, materials and, for PowerUser and Admin, cost), each linking to its section; each
 section stands alone with its question, conditions, answer and a chart; the math behind every number follows the
-sections, and the full tables come last. The XLSX has the same sections, one sheet each, then a *Math* sheet, with
-live formulas on named cells that start from an *Inputs* sheet, so changing an input there recalculates every
+sections, and the full tables come last, in one order on the page and in every export: the result's rows by the
+report's sections, the heads compared, the settings used, then the warnings (`docs/SETTLED.md`). Every number shows
+by one rule, half up, at the answer's decimals wherever it appears; times print in this computer's zone with its UTC
+offset. A database an older version made opens as it is: a value an older result did not record reads "not recorded",
+and no stored value is changed. One figure is worked out on open: a result saved before the shift length existed
+(Dec 20) gets its per-shift figures from its own stored rates at the seed file's 8 h shift, and the page, the CSV,
+the XLSX and the PDF say that they assume an 8 h shift because the result did not record one (the hand-off file
+carries no per-shift figure). The XLSX has the same sections, one sheet each, then a *Math* sheet, with live formulas on named cells that start from an *Inputs* sheet, so changing an input there recalculates every
 section: the numbers, the conditions, the answer sentences and the chart data. The PDF's layout lives in
 `backend/app/report_kit.py`, which knows nothing about embroidery, so another calculator can reuse it.
 

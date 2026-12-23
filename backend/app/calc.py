@@ -288,7 +288,8 @@ def rate_block(machine: dict, capacity: dict, operator: dict | None, shift_hours
 
 def with_face(output: dict, settings: dict) -> dict:
     """A result saved before the rate block existed gets it from its own stored numbers, at the shift length its
-    settings carry or, saved before that setting existed, the seed file's 8 h. Nothing stored changes."""
+    settings carry or, saved before that setting existed, the seed file's 8 h; the page and every export then say
+    the per-shift figures assume that 8 h (app.api.result_view's shift_not_recorded). Nothing stored changes."""
     if "rate" in output:
         return output
     shift = settings.get("shift_hours") or DEFAULT_SHIFT_HOURS

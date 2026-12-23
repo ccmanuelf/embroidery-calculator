@@ -14,6 +14,7 @@ import json
 import re
 import string
 from dataclasses import dataclass, field
+from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 
 from fpdf import FPDF
@@ -747,7 +748,7 @@ class _Draw:
                 continue
             pdf.set_fill_color(*rgb(color))
             pdf.rect(x, y, w, bar_h, style="F")
-            share = f"{value / total * 100:.0f}%"
+            share = f"{_half_up(value / total * 100, 0)}%"
             self.font("Sans", "B", 8.5, "FFFFFF" if color in (CHART_1, PRIMARY) else INK)
             if pdf.get_string_width(share) + 3 < w:
                 pdf.set_xy(x, y + 2.8)
@@ -913,11 +914,19 @@ def _nice_step(raw: float) -> float:
     return 10 * mag
 
 
+def _half_up(value: float, places: int) -> str:
+    """Rounded half up on the number as written (22.985 gives 22.99), the one rule every shown number follows."""
+    exact = Decimal(f"{float(value):.15g}").quantize(Decimal(1).scaleb(-places), rounding=ROUND_HALF_UP)
+    return f"{exact:f}"
+
+
 def _short(v: float) -> str:
+    """An axis label: whole thousands as "3k", others to a tenth ("2.5k"); below a thousand as written."""
     if v >= 1000:
         k = v / 1000
-        return f"{k:g}k" if k == int(k) else f"{k:.1f}k"
-    return f"{v:g}"
+        return f"{_half_up(k, 0)}k" if k == int(k) else f"{_half_up(k, 1)}k"
+    text = f"{Decimal(repr(float(v))).normalize():f}"
+    return text
 
 
 def render(report: Report) -> bytes:

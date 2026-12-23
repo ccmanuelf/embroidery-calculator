@@ -58,13 +58,13 @@ People and heads gives the people the machine needs, whole people, beside its he
 
 Materials to buy sits beside the answer: cones of needle thread, bobbins, and backing and topping as sheets or rolls. Each shows the whole number to buy first and the exact figure under it. PowerUser and Admin also see the thread cost.
 
-See the math opens the math behind every number. Each result is a named formula with every group in parentheses, then the same formula with this run's numbers in it, so anyone can redo it by hand. Each formula uses the numbers of the line before it as they are shown.
+See the math opens the math behind every number. Each result is a named formula with every group in parentheses, then the same formula with this run's numbers in it, so anyone can redo it by hand. Each result shows at the decimals the answer uses, rounded half up, so the math ends on the answer's own number; a numbers line writes its values with as many more decimals as redoing it by hand needs.
 
-Under the answer, the math, the heads compared, the full Results table and the Settings used start folded, so the answer comes first. The math opens with Show how this was calculated, or See the math; the others open with Show, and each closes with Hide. Settings used opens by itself when a setting was changed for this run only, and its heading says how many settings are estimated until verified, so that shows while it is folded. The inputs that took a default, the logo's file or picture, and every warning always show.
+Under the answer, the math, the full Results table, the heads compared and the Settings used start folded, so the answer comes first. The tables follow one order, the same in the PDF, the XLSX and the CSV: the Results rows (rate, time to finish, people, the logo's cycle, then the materials and cost), the heads compared, the settings used, then the warnings. The math opens with Show how this was calculated, or See the math; the others open with Show, and each closes with Hide. Settings used opens by itself when a setting was changed for this run only, and its heading says how many settings are estimated until verified, so that shows while it is folded. The inputs that took a default, the logo's file or picture, and every warning always show.
 
 The Heads compared table shows the same order on 1 head and up: minutes per piece, pieces per hour and per week, the machine hours and weeks the order takes, and the operators those heads need. It stops at the picked machine's own heads, so its last row is the result above; type a number from 1 to 24 in Heads compared, up to, to see more or fewer rows.
 
-The bobbin cross-check shows how many stitches one bobbin lasts. When the bobbin change event is on, machine time counts one change each time a bobbin runs out, so both numbers are the same. If you know how long your bobbins last, type it in Stitches one bobbin lasts: machine time then uses your number, and the result marks it as typed. Warnings sit under the math, each naming its row.
+The bobbin cross-check shows how many stitches one bobbin lasts. When the bobbin change event is on, machine time counts one change each time a bobbin runs out, so both numbers are the same. If you know how long your bobbins last, type it in Stitches one bobbin lasts: machine time then uses your number, and the result marks it as typed. Warnings come last, each naming the field it is about.
 
 ```example
 Order quantity (pieces): 1500
@@ -81,7 +81,7 @@ Bobbin: Type L
 => Cones to buy, Per order: 22 cones
 => Bobbin thread (Type L), bobbins to buy, Per order: 450 each
 => Backing, sheets to buy, Per order: 1575 pieces
-=> Cycle (Machine 2, 6 heads), Per period: 13.667 min
+=> Cycle (Machine 2, 6 heads), Per period: 13.67 min
 => Machine minutes, Per order: 3,416.7 min
 => Pieces per week, Per period: 1,211.7 pieces
 ```
@@ -99,7 +99,7 @@ Order quantity (pieces): 1000
 Stitch count per logo: 2000
 Colors: 3
 Machine: Machine 1
-=> Cycle (Machine 1, 1 head), Per period: 2.733 min
+=> Cycle (Machine 1, 1 head), Per period: 2.73 min
 => Head minutes per piece (limited by the operator), Per piece: 10.000 min
 => Machine minutes, Per order: 10,000.0 min
 => Pieces per shift, per head, Per period: 48.0 pieces
@@ -165,7 +165,7 @@ A result keeps the settings and lists it was run with. Changing a setting later 
 
 ## Exports and the hand-off file
 
-Each saved result exports as PDF, XLSX or CSV, in English or Spanish, in the units the page shows. The PDF is a report, in the same order as the screen. Its cover names the product the numbers are for: the **Product or style** and **Description** typed under The order, both optional. Left blank, the cover says the order names no product, and so do the answer, the CSV and the XLSX summary; a named product also follows the result's name in each section's footer and atop its sheet. The cover then gives one line for each answer, Rate, Time to finish, People and heads, Logo and order, Materials and Cost, each linking to its section. Each section stands on its own, so it can be printed or sent by itself: the question it answers, the conditions it used (with the defaults and estimates marked), the answer and a chart. The math behind every number follows the sections, and the full tables come last. The XLSX has the same sections, one sheet each, then a Math sheet with every formula live on named cells; the Inputs sheet holds the values they start from, so changing one there recalculates every section, its sentences and its chart included. Each formula also keeps its calculated value, so a quick-look preview that does not calculate still shows the numbers. Cost rows appear only for PowerUser and Admin.
+Each saved result exports as PDF, XLSX or CSV, in English or Spanish, in the units the page shows. The PDF is a report, in the same order as the answer on the screen. Its cover names the product the numbers are for: the **Product or style** and **Description** typed under The order, both optional. Left blank, the cover says the order names no product, and so do the answer, the CSV and the XLSX summary; a named product also follows the result's name in each section's footer and atop its sheet. The cover then gives one line for each answer, Rate, Time to finish, People and heads, Logo and order, Materials and Cost, each linking to its section. Each section stands on its own, so it can be printed or sent by itself: the question it answers, the conditions it used (with the defaults and estimates marked), the answer and a chart. The math behind every number follows the sections, and the full tables come last. The XLSX has the same sections, one sheet each, then a Math sheet with every formula live on named cells; the Inputs sheet holds the values they start from, so changing one there recalculates every section, its sentences and its chart included. Each formula also keeps its calculated value, so a quick-look preview that does not calculate still shows the numbers. Cost rows appear only for PowerUser and Admin.
 
 The hand-off file is a JSON file for another app, such as a planning or costing app. Pick BOM usage or Capacity planning as its purpose. It carries the order, the quantities in fixed units (pounds, cones, bobbins, sheets and machine minutes) and the settings version, and never a rate or a cost. The file format is documented in the repository's README.
 

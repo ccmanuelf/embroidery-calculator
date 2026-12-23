@@ -10,11 +10,12 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app import auth, calc, designfile, exports, mathview, picture
+from app import auth, calc, designfile, exports, mathview, picture, record
 from app.labels import screen_labels
 from app.auth import Caller, current_caller, get_db, require
-from app.db import AppState, LastInputs, Result, SettingsVersion, User, latest_settings, now
-from app.defaults import cost_settings, default_values
+from app.db import (AppState, LastInputs, Result, SettingsVersion, User, latest_settings, now, stamp,
+                    version_codes)
+from app.defaults import cost_settings, default_values, seed_settings
 from app.rules import SOURCE_TAGS, RuleError, check_lists, check_settings, check_value, differs_from_default
 
 router = APIRouter(prefix="/api")
@@ -23,6 +24,23 @@ INPUT_KEYS = ("stitches", "stitches_per_color", "colors", "trims", "logos", "pie
               "thread_item_id", "bobbin_id", "hoop_id", "layers", "topping", "machine_id",
               "compare_heads", "bobbin_stitches", "heads_per_operator", "due_date", "design_file",
               "picture", "product", "description")
+
+
+# A setting's description keys a later seed file added; one missing from an older store is read from the seed. Its
+# limits (min, max, integer, choices, optional) are left as the store has them, so a stored value is never refused.
+SEED_KEYS = ("group", "unit", "kind", "source", "estimated", "note", "range", "warn_below", "warn_above", "cost")
+
+
+def _latest(db: Session) -> SettingsVersion:
+    """The latest settings version, read with any setting description key it lacks filled from the seed file; never
+    a changed value, and nothing written (the next saved version carries them)."""
+    current = latest_settings(db)
+    seed = seed_settings()
+    settings = {name: {**{k: seed[name][k] for k in SEED_KEYS if name in seed and k in seed[name] and k not in meta},
+                       **meta} for name, meta in current.settings.items()}
+    return SettingsVersion(version=current.version, settings=settings, lists=current.lists,
+                           saved_by=current.saved_by, saved_at=current.saved_at, note=current.note,
+                           by_app=current.by_app)
 
 
 def _bad(code: str, where: str, **params):
@@ -52,7 +70,8 @@ def _redact_output(output: dict, caller: Caller) -> dict:
 
 def result_view(r: Result, caller: Caller) -> dict:
     hidden = set() if caller.sees_costs else cost_settings()
-    differs = set(differs_from_default(r.settings_used["values"]))
+    output, values = record.with_record(r.output, r.settings_used["values"])
+    differs = set(differs_from_default(values))
     settings_rows = []
     # The picture's densities and widths are settings this result used only when its logo came from a picture.
     used_picture = bool(r.output.get("picture"))
@@ -60,20 +79,24 @@ def result_view(r: Result, caller: Caller) -> dict:
         if name in hidden or (meta["group"] == "picture" and not used_picture):
             continue
         settings_rows.append({
-            "name": name, "value": r.settings_used["values"][name], "unit": meta["unit"],
+            "name": name, "value": values.get(name), "unit": meta["unit"],
             "group": meta["group"], "source": meta["source"], "estimated": meta.get("estimated", False),
             "note": meta.get("note", ""), "differs_from_default": name in differs,
             "one_run": name in r.one_run_changes,
         })
     return {
-        "id": r.id, "name": r.name, "run_by": r.run_by, "run_at": r.run_at.isoformat(),
+        "id": r.id, "name": exports.stored_name(r.id, r.name), "run_by": r.run_by, "run_at": stamp(r.run_at),
         "settings_version": r.settings_version, "inputs": r.inputs,
-        "output": _redact_output(calc.with_face(r.output, r.settings_used["values"]), caller),
+        "output": _redact_output(calc.with_face(output, values), caller),
+        # A result saved before the rate block and the shift length existed (Dec 20) gets its per-shift figures at the
+        # seed file's 8 h; the page and every export say so, since the result did not record a shift length.
+        "shift_not_recorded": "rate" not in output and not values.get("shift_hours"),
         "settings": settings_rows,
         "lists": r.settings_used["lists"],
-        # A result saved before the shift length existed shows its per-shift rates at the seed file's 8 h.
+        # A result saved before the shift length existed shows its per-shift rates at the seed file's 8 h (said on
+        # screen and in every export through shift_not_recorded, above).
         "settings_values": {"shift_hours": calc.DEFAULT_SHIFT_HOURS,
-                            **{k: v for k, v in r.settings_used["values"].items() if k not in hidden}},
+                            **{k: v for k, v in values.items() if k not in hidden}},
         "one_run_changes": {k: v for k, v in r.one_run_changes.items() if k not in hidden},
         "shows_costs": caller.sees_costs,
     }
@@ -179,14 +202,15 @@ def change_mode(body: ModeChange, response: Response, request: Request, db: Sess
 
 @router.get("/settings")
 def get_settings(db: Session = Depends(get_db), caller: Caller = Depends(current_caller)) -> dict:
-    current = latest_settings(db)
+    current = _latest(db)
     metas = _visible_settings(current.settings, caller)
     defaults = default_values()
     for name, meta in metas.items():
         meta["default"] = defaults.get(name)
         meta["differs_from_default"] = defaults.get(name) != meta["value"]
     return {
-        "version": current.version, "saved_by": current.saved_by, "saved_at": current.saved_at.isoformat(),
+        "version": current.version, **{k: v for k, v in _saved(current).items() if k.startswith("saved_by")},
+        "saved_at": stamp(current.saved_at),
         "settings": metas, "lists": current.lists, "read_only": not caller.at_least("poweruser"),
         "shows_costs": caller.sees_costs, "source_tags": list(SOURCE_TAGS),
         "legal_max_hours": calc.legal_weekly_hours(current.settings["plan_year"]["value"]),
@@ -205,7 +229,7 @@ class SettingsSave(BaseModel):
 @router.put("/settings")
 def save_settings(body: SettingsSave, db: Session = Depends(get_db),
                   caller: Caller = Depends(require("poweruser"))) -> dict:
-    current = latest_settings(db)
+    current = _latest(db)
     metas = {n: dict(m) for n, m in current.settings.items()}
     values = {n: m["value"] for n, m in metas.items()}
     for name in body.settings:
@@ -251,9 +275,22 @@ def save_settings(body: SettingsSave, db: Session = Depends(get_db),
 @router.get("/settings/versions")
 def settings_versions(db: Session = Depends(get_db), caller: Caller = Depends(current_caller)) -> list[dict]:
     rows = db.scalars(select(SettingsVersion).order_by(SettingsVersion.version.desc()).limit(100))
-    # A note is free text and may name a rate, so only the roles that see costs read it.
-    return [{"version": v.version, "saved_by": v.saved_by, "saved_at": v.saved_at.isoformat(),
-             "note": v.note if caller.sees_costs else ""} for v in rows]
+    out = []
+    for v in rows:
+        row = {"version": v.version, **_saved(v), "saved_at": stamp(v.saved_at)}
+        # A note a person wrote is free text and may name a rate, so only the roles that see costs read it; the
+        # app's own notes are codes the page reads in its language, for everyone.
+        if row["note_code"] is None and not caller.sees_costs:
+            row["note"] = ""
+        out.append(row)
+    return out
+
+
+def _saved(v: SettingsVersion) -> dict:
+    """Who saved a version and its note: a person's name and words as written, or the app's own as codes."""
+    by_code, note_code = version_codes(v.saved_by, v.note or "", bool(v.by_app))
+    return {"saved_by": "" if by_code else v.saved_by, "saved_by_code": by_code,
+            "note": "" if note_code else v.note, "note_code": note_code}
 
 
 # ---------------------------------------------------------------- the logo's design file
@@ -342,7 +379,7 @@ def _run_values(db: Session, caller: Caller, changes: dict) -> dict:
     """The settings a run would use, for an answer that comes before the run (the picture's estimate)."""
     if changes and not caller.at_least("poweruser"):
         raise HTTPException(403, detail={"error": "role_needed", "role": "poweruser"})
-    metas = latest_settings(db).settings
+    metas = _latest(db).settings
     values, _ = _with_one_run(metas, changes)
     try:
         return check_settings(values, metas)
@@ -363,7 +400,7 @@ def _run(body: Run, db: Session, caller: Caller) -> Result:
         _bad("not_a_list", "stitches_per_color")
     if "topping" in body.inputs and not isinstance(body.inputs["topping"], bool):
         _bad("not_a_choice", "topping", choices=[True, False])
-    current = latest_settings(db)
+    current = _latest(db)
     metas = current.settings
     values, one_run = _with_one_run(metas, body.one_run)
     try:
@@ -385,7 +422,8 @@ def _run(body: Run, db: Session, caller: Caller) -> Result:
 
 def _shown(view: dict, lang: str, units: str) -> dict:
     """The tables and the math the page shows, built from the same view the exports use."""
-    view["name"] = exports.shown_name(view["name"], lang)
+    view = exports.in_language(view, lang)
+    view["name"] = exports.shown_name(view["name"], lang, view["id"])
     view["shown"] = exports.screen_tables(view, lang, units)
     view["math"] = mathview.steps(view, lang, units)
     return view
@@ -404,9 +442,7 @@ def run_calculation(body: Run, lang: str = Query("en", pattern="^(en|es)$"),
                     units: str = Query("us", pattern="^(us|metric)$"),
                     db: Session = Depends(get_db), caller: Caller = Depends(require("creator"))) -> dict:
     result = _run(body, db, caller)
-    if not result.name:
-        count = db.scalar(select(func.count()).select_from(Result)) or 0
-        result.name = f"Order {count + 1}"
+    # An unnamed result keeps no name: the page and the reports read it as "Order <its number>" in their language.
     db.add(result)
     last = db.get(LastInputs, caller.username)
     if last is None:
@@ -420,13 +456,24 @@ def run_calculation(body: Run, lang: str = Query("en", pattern="^(en|es)$"),
 @router.get("/last-inputs")
 def last_inputs(db: Session = Depends(get_db), caller: Caller = Depends(current_caller)) -> dict:
     last = db.get(LastInputs, caller.username)
-    return {"inputs": last.inputs if last else None}
+    inputs = dict(last.inputs) if last else None
+    outdated = False
+    if inputs and inputs.get("picture"):
+        # A picture an earlier reader measured (before Dec 21) lacks what today's estimate needs; the page is told,
+        # so it asks for the picture again instead of failing on it. The numbers it filled stay as typed values.
+        try:
+            picture.check_picture(inputs["picture"])
+        except picture.PictureError as err:
+            if err.code == "not_a_picture_estimate":
+                inputs.pop("picture")
+                outdated = True
+    return {"inputs": inputs, "picture_outdated": outdated}
 
 
 @router.get("/results")
 def list_results(db: Session = Depends(get_db), caller: Caller = Depends(current_caller)) -> list[dict]:
     rows = db.scalars(select(Result).order_by(Result.id.desc()).limit(500))
-    return [{"id": r.id, "name": r.name, "run_by": r.run_by, "run_at": r.run_at.isoformat(),
+    return [{"id": r.id, "name": exports.stored_name(r.id, r.name), "run_by": r.run_by, "run_at": stamp(r.run_at),
              "settings_version": r.settings_version, "quantity": r.inputs["quantity"],
              "stitches": r.inputs["stitches"], "one_run": bool(r.one_run_changes)} for r in rows]
 
@@ -461,7 +508,8 @@ def export_result(result_id: int, fmt: str, lang: str = Query("en", pattern="^(e
     if fmt not in makers:
         raise HTTPException(404, detail={"error": "no_such_format"})
     maker, media = makers[fmt]
-    view["name"] = exports.shown_name(view["name"], lang)
+    view = exports.in_language(view, lang)
+    view["name"] = exports.shown_name(view["name"], lang, view["id"])
     return Response(maker(view, lang, units), media_type=media,
                     headers={"Content-Disposition": f'attachment; filename="result-{result_id}.{fmt}"'})
 

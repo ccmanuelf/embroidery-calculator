@@ -105,6 +105,20 @@ SETTINGS = {
     },
 }
 
+# Settings a result saved before Dec 19 may carry; later versions moved or dropped them, so only saved results name them.
+RETIRED_SETTINGS = {
+    "en": {"thread_waste_percent": "Thread waste", "cone_length_m": "Cone length",
+           "bobbin_change_every_st": "Bobbin change every"},
+    "es": {"thread_waste_percent": "Desperdicio de hilo", "cone_length_m": "Longitud del cono",
+           "bobbin_change_every_st": "Cambio de bobina cada"},
+}
+
+
+def setting_name(lang: str, name: str) -> str:
+    """A setting's name in the reader's language, a retired one included."""
+    return SETTINGS[lang].get(name) or RETIRED_SETTINGS[lang].get(name, name)
+
+
 # A setting's unit, note and choice values, in the reader's language (the seed file keeps the English).
 UNIT_WORDS = {
     "en": {},
@@ -117,8 +131,26 @@ NOTE_WORDS = {
            "no commercial source": "sin fuente comercial", "no free source": "sin fuente gratuita",
            "published low": "valor publicado, bajo", "published high": "valor publicado, alto",
            "published": "valor publicado", "estimate; no free source": "estimado; sin fuente gratuita",
-           "estimate; published 60, raised for underlay": "estimado; publicado 60, subido por el refuerzo"},
+           "estimate; published 60, raised for underlay": "estimado; publicado 60, subido por el refuerzo",
+           "blank: the legal weekly maximum for the plan year":
+               "en blanco: el máximo legal semanal del año del plan"},
 }
+# The names the seed file ships on its lists, in the reader's language. Only a stored name equal to a shipped one reads
+# in Spanish; a name a person typed, and the sizes ("40 wt") and ids, stay as written. Display only: nothing stored is
+# renamed.
+LIST_WORDS = {
+    "en": {},
+    "es": {**{f"Thread item {n}": f"Hilo de bordado {n}" for n in range(1, 6)},
+           **{f"Machine {n}": f"Máquina {n}" for n in (1, 2, 4)}, "Machine 3 (older)": "Máquina 3 (antigua)",
+           "Hoop 1": "Bastidor 1", "Type L": "Tipo L", "Type M": "Tipo M", "Polyester": "Poliéster"},
+}
+
+
+def list_name(name, lang: str):
+    """A name on a list (an item, a machine, a hoop, a bobbin, a thread type) as the reader's language shows it."""
+    return LIST_WORDS[lang].get(name, name) if isinstance(name, str) else name
+
+
 CHOICE_WORDS = {
     "en": {"machine": "on the machine", "frames": "on spare frames", "sheet": "pre-cut sheets", "roll": "roll",
            "lb": "pounds", "each": "each"},
@@ -154,7 +186,7 @@ WORDS = {
         "hours_per_week": "Machine hours per week", "thread_cost": "Needle thread cost",
         "thread_cost_up": "Needle thread cost on cones to buy",
         "settings": "Settings used", "setting": "Setting", "value": "Value", "source": "Source",
-        "flags": "Flags", "estimated": "estimated until verified", "differs": "differs from default",
+        "flags": "Flags", "estimated": "estimated until verified", "differs": "differs from today's default",
         "one_run": "changed for this run only", "warnings": "Warnings", "row": "Row", "message": "Message",
         "none": "None", "inputs": "Inputs", "bobbin_cross_check": "Bobbin cross-check",
         "legal_max": "legal weekly maximum for the plan year", "entered": "entered",
@@ -181,6 +213,8 @@ WORDS = {
         "due_date": "Due date", "hours_available": "Machine hours to the due date",
         "hours_spare": "Hours to spare (short when below 0)", "heads_due": "Heads to finish by the due date",
         "people_due": "People to finish by the due date", "person": "person",
+        "not_recorded": "not recorded", "solo_by": "this computer",
+        "shift_assumed": "Per-shift figures assume an {hours} h shift: this result did not record a shift length",
     },
     "es": {
         "title": "Calculadora de bordado: resultado guardado",
@@ -211,7 +245,7 @@ WORDS = {
         "hours_per_week": "Horas de máquina por semana", "thread_cost": "Costo del hilo de aguja",
         "thread_cost_up": "Costo del hilo de aguja en conos a comprar",
         "settings": "Configuración usada", "setting": "Ajuste", "value": "Valor", "source": "Fuente",
-        "flags": "Marcas", "estimated": "estimado hasta verificarse", "differs": "distinto del valor inicial",
+        "flags": "Marcas", "estimated": "estimado hasta verificarse", "differs": "distinto del inicial de hoy",
         "one_run": "cambiado solo para este cálculo", "warnings": "Avisos", "row": "Fila", "message": "Mensaje",
         "none": "Ninguno", "inputs": "Datos", "bobbin_cross_check": "Verificación de la bobina",
         "legal_max": "máximo legal semanal del año del plan", "entered": "capturado",
@@ -241,14 +275,18 @@ WORDS = {
         "due_date": "Fecha de entrega", "hours_available": "Horas de máquina a la fecha de entrega",
         "hours_spare": "Horas de sobra (faltan si es menor que 0)", "heads_due": "Cabezas para terminar a la fecha",
         "people_due": "Personas para terminar a la fecha", "person": "persona",
+        "not_recorded": "no registrado", "solo_by": "esta computadora",
+        "shift_assumed": "Las cifras por turno suponen un turno de {hours} h: este resultado no registró la duración "
+                         "del turno",
     },
 }
 
 WARNINGS = {
     "en": {
         "waste_outside": "Bobbin thread waste of {value}% is outside 5 to 30%.",
+        "shared_waste_outside": "Thread waste of {value}% is outside 5 to 30%.",
         "item_waste_outside": "Waste of {value}% on {item} is outside 5 to 30%.",
-        "color_rows_differ": "{rows} color rows for {colors} colors.",
+        "color_rows_differ": "{rows} color {rows_word} for {colors} {colors_word}.",
         "color_stitches_differ": "Stitches per color add up to {total}, not {stitches}.",
         "color_item_repeated": "A thread item appears on more than one color row; its rows are added together.",
         "two_layer_rule_applied": "Two layers of backing used: the design is above {threshold} stitches.",
@@ -256,8 +294,9 @@ WARNINGS = {
     },
     "es": {
         "waste_outside": "El desperdicio de hilo de bobina de {value}% está fuera de 5 a 30%.",
+        "shared_waste_outside": "El desperdicio de hilo de {value}% está fuera de 5 a 30%.",
         "item_waste_outside": "El desperdicio de {value}% en {item} está fuera de 5 a 30%.",
-        "color_rows_differ": "{rows} filas de color para {colors} colores.",
+        "color_rows_differ": "{rows} {rows_word} de color para {colors} {colors_word}.",
         "color_stitches_differ": "Las puntadas por color suman {total}, no {stitches}.",
         "color_item_repeated": "Un hilo aparece en más de una fila de color; sus filas se suman.",
         "two_layer_rule_applied": "Se usan dos capas de entretela: el diseño pasa de {threshold} puntadas.",
@@ -272,12 +311,47 @@ SOURCES = {
 }
 
 
+# The words a warning's counts take, one and many.
+COUNT_WORDS = {
+    "en": {"rows": ("row", "rows"), "colors": ("color", "colors")},
+    "es": {"rows": ("fila", "filas"), "colors": ("color", "colores")},
+}
+
+
 def warning_text(lang: str, warning: dict) -> str:
-    template = WARNINGS[lang].get(warning["code"], warning["code"])
+    code = warning["code"]
+    # Before Dec 17 one thread waste served every thread item and the bobbin; its warning names no one thread.
+    if code == "waste_outside" and warning.get("row") == "thread_waste_percent":
+        code = "shared_waste_outside"
+    template = WARNINGS[lang].get(code, code)
+    params = dict(warning.get("params", {}))
+    for key, (one, many) in COUNT_WORDS[lang].items():
+        if key in params:
+            params[f"{key}_word"] = one if params[key] == 1 else many
     try:
-        return template.format(**warning.get("params", {}))
+        return template.format(**params)
     except (KeyError, IndexError):
         return template
+
+
+# The field a warning is about, by the code it is stored with, in the reader's language: a setting by its name, an
+# input by its label, a thread item's waste by the item's name.
+WARNING_FIELDS = {
+    "en": {"layers": "Backing layers", "stitches_per_color": "Stitches per color"},
+    "es": {"layers": "Capas de entretela", "stitches_per_color": "Puntadas por color"},
+}
+
+
+def warning_field(lang: str, row: str, items: dict[str, str]) -> str:
+    """A warning's stored field code (`layers`, `bobbin_waste_percent`, `thread_items.<id>.waste_percent`) in words."""
+    if row in WARNING_FIELDS[lang]:
+        return WARNING_FIELDS[lang][row]
+    if row in SETTINGS[lang] or row in RETIRED_SETTINGS[lang]:
+        return setting_name(lang, row)
+    parts = row.split(".")
+    if len(parts) == 3 and parts[0] == "thread_items" and parts[2] == "waste_percent":
+        return f'{items.get(parts[1], parts[1])}: {WORDS[lang]["waste"]}'
+    return row
 
 
 COST_WORDS = ("cost", "thread_cost", "thread_cost_up")
@@ -292,6 +366,7 @@ def screen_labels(shows_costs: bool, hidden_settings: set[str]) -> dict:
         "warnings": WARNINGS[lang],
         "sources": SOURCES[lang],
         "units": UNIT_WORDS[lang], "notes": NOTE_WORDS[lang], "choices": CHOICE_WORDS[lang],
+        "lists": LIST_WORDS[lang],
     } for lang in ("en", "es")}
 
 
@@ -311,9 +386,10 @@ REPORT = {
         "math": "The math behind every number",
         "math_lead": "Each result is a named formula with every group in parentheses, then the same formula with this "
                      "run's numbers in it. Work the innermost parentheses first; \"round up of\" means the next whole "
-                     "number. Each formula uses the numbers of the line before it as they are shown.",
-        "math_xlsx_lead": "Every value in column D is a live formula on the named cells above it, rounded the way the "
-                          "page shows it. Change an input in column D and the rest recalculates.",
+                     "number. Each result shows at the decimals the answer uses, so the math ends on the answer's "
+                     "own number.",
+        "math_xlsx_lead": "Every value in column D is a live formula on the named cells above it, shown at the "
+                          "decimals the page shows. Change an input in column D and the rest recalculates.",
         "inputs_settings": "Inputs, settings and list values", "step": "Step", "name": "Name", "code": "Code name",
         "formula": "Formula", "numbers": "With this run's numbers", "from": "From",
         "src_typed": "typed", "src_default": "default (left empty)", "src_list": "from the lists",
@@ -337,10 +413,11 @@ REPORT = {
         "math": "El cálculo detrás de cada número",
         "math_lead": "Cada resultado es una fórmula con nombre y cada grupo entre paréntesis, y luego la misma fórmula "
                      "con los números de este cálculo. Resuelva primero los paréntesis de adentro; \"redondeo hacia "
-                     "arriba de\" significa el siguiente número entero. Cada fórmula usa los números de la línea "
-                     "anterior tal como se muestran.",
+                     "arriba de\" significa el siguiente número entero. Cada resultado lleva los decimales de la "
+                     "respuesta, así que el cálculo termina en el mismo número de la respuesta.",
         "math_xlsx_lead": "Cada valor de la columna D es una fórmula viva sobre las celdas con nombre de arriba, "
-                          "redondeada como la muestra la página. Cambie un dato en la columna D y lo demás se recalcula.",
+                          "con los decimales que muestra la página. Cambie un dato en la columna D y lo demás se "
+                          "recalcula.",
         "inputs_settings": "Datos, ajustes y valores de las listas", "step": "Paso", "name": "Nombre",
         "code": "Nombre de código", "formula": "Fórmula", "numbers": "Con los números de este cálculo",
         "from": "Origen", "src_typed": "escrito", "src_default": "predeterminado (vacío)", "src_list": "de las listas",
@@ -360,7 +437,7 @@ SECTIONS = {
         "report": "Report", "inputs_sheet": "Inputs", "inputs_lead": "Every formula on the Math sheet starts from these named cells. Change a value in column D and every section recalculates.", "condition": "Condition", "marks": "Marks", "go_to_sheet": "Go to", "section_n": "Section {n}: {sheet}", "standalone_xlsx": "Each section has its own sheet: the question, the conditions, the answer and a chart. The Math sheet holds every formula, live; the full tables follow.", "answers": "What this report answers", "section_of": "Section {n} of {total}",
         "go_to": "Section {n}, page {page}", "conditions": "Conditions", "answer": "Answer",
         "math": "The math behind it",
-        "math_short": "Work the innermost parentheses first; each formula uses the shown numbers of the one before.",
+        "math_short": "Work the innermost parentheses first; each result shows at the answer's decimals.",
         "appendix": "Appendix: full tables",
         "appendix_lead": "Every row of the saved result, the heads compared, the settings this run used and the "
                          "warnings, in full.",
@@ -412,7 +489,7 @@ SECTIONS = {
         "c_layers": "Backing layers", "c_topping": "Topping", "c_events": "Events counted",
         "c_bobbin_life": "Stitches one bobbin lasts", "c_cones": "Cones to buy", "c_supply": "Stabilizer supply",
         "spm": "{v} stitches a minute", "pieces": "{v} pieces", "legal": "legal max {year}", "entered": "entered",
-        "default": "default", "estimate": "estimate", "changed": "changed", "one_run": "this run only",
+        "default": "default", "estimate": "estimate", "changed": "differs from today's default", "one_run": "this run only",
         "from_file": "from file", "typed_over_file": "typed over the file's {n}", "c_design_file": "Design file",
         "c_design_size": "Design size", "from_picture": "from the picture",
         "typed_over_picture": "typed over the estimate's {n}", "c_picture": "Logo picture",
@@ -474,6 +551,8 @@ SECTIONS = {
         "people_ops": "{operators} operators for {heads} {head_word}, {per} {per_word} each",
         "wait_line": "Each head waits {wait} min a piece for its operator, after it sews",
         "wait_none": "Heads don't wait: the machine sets the pace, so the operator has time to spare",
+        "wait_not_recorded": "How long a head waits for its operator: not recorded (saved before the wait was worked "
+                             "out)",
         "shared_here_one": "the one here", "shared_here": "the {heads} here",
         "shared_line": "One operator tends {per} heads: {here} and {rest} on other machines, so this "
                        "machine gets {operators} of an operator, and each piece waits for the operator's round",
@@ -490,13 +569,13 @@ SECTIONS = {
         "people_unit": "people needed", "person_unit": "person needed", "heads_unit": "heads",
         "math_all": "The math behind every number",
         "math_all_lead": "Every result of this run, in the order the calculation works it out. Work the innermost "
-                         "parentheses first; each formula uses the shown numbers of the one before.",
+                         "parentheses first; each result shows at the answer's decimals.",
     },
     "es": {
         "report": "Reporte", "inputs_sheet": "Entradas", "inputs_lead": "Cada fórmula de la hoja Cálculo parte de estas celdas con nombre. Cambie un valor de la columna D y todas las secciones se recalculan.", "condition": "Condición", "marks": "Marcas", "go_to_sheet": "Ir a", "section_n": "Sección {n}: {sheet}", "standalone_xlsx": "Cada sección tiene su propia hoja: la pregunta, las condiciones, la respuesta y una gráfica. La hoja Cálculo tiene cada fórmula, viva; siguen las tablas completas.", "answers": "Lo que responde este reporte", "section_of": "Sección {n} de {total}",
         "go_to": "Sección {n}, página {page}", "conditions": "Condiciones", "answer": "Respuesta",
         "math": "El cálculo detrás",
-        "math_short": "Resuelva primero los paréntesis de adentro; cada fórmula usa los números mostrados de la anterior.",
+        "math_short": "Resuelva primero los paréntesis de adentro; cada resultado lleva los decimales de la respuesta.",
         "appendix": "Anexo: tablas completas",
         "appendix_lead": "Cada fila del resultado guardado, las cabezas comparadas, la configuración que usó esta "
                          "corrida y las advertencias, completas.",
@@ -551,7 +630,7 @@ SECTIONS = {
         "c_bobbin_life": "Puntadas que dura una bobina", "c_cones": "Conos a comprar",
         "c_supply": "Presentación de la entretela",
         "spm": "{v} puntadas por minuto", "pieces": "{v} piezas", "legal": "máximo legal {year}",
-        "entered": "capturado", "default": "predeterminado", "estimate": "estimado", "changed": "cambiado",
+        "entered": "capturado", "default": "predeterminado", "estimate": "estimado", "changed": "distinto del inicial de hoy",
         "from_file": "del archivo", "typed_over_file": "escrito sobre el {n} del archivo",
         "c_design_file": "Archivo del diseño", "c_design_size": "Tamaño del diseño",
         "from_picture": "de la imagen", "typed_over_picture": "escrito sobre el {n} del estimado",
@@ -616,6 +695,8 @@ SECTIONS = {
         "people_ops": "{operators} operadores para {heads} {head_word}, {per} {per_word} cada uno",
         "wait_line": "Cada cabeza espera {wait} min por pieza a su operador, después de bordar",
         "wait_none": "Las cabezas no esperan: la máquina marca el ritmo, así que al operador le sobra tiempo",
+        "wait_not_recorded": "Cuánto espera una cabeza a su operador: no registrado (guardado antes de calcular la "
+                             "espera)",
         "shared_here_one": "la de aquí", "shared_here": "las {heads} de aquí",
         "shared_line": "Un operador atiende {per} cabezas: {here} y {rest} en otras máquinas, así que a "
                        "esta máquina le toca {operators} de un operador, y cada pieza espera la vuelta del operador",
@@ -632,6 +713,6 @@ SECTIONS = {
         "people_unit": "personas necesarias", "person_unit": "persona necesaria", "heads_unit": "cabezas",
         "math_all": "El cálculo detrás de cada número",
         "math_all_lead": "Cada resultado de esta corrida, en el orden en que el cálculo lo resuelve. Resuelva primero "
-                         "los paréntesis de adentro; cada fórmula usa los números mostrados de la anterior.",
+                         "los paréntesis de adentro; cada resultado lleva los decimales de la respuesta.",
     },
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { add, asText, divide, formula, larger, multiply, quantity, roundUp, showNumber, subtract } from '@/lib/formula'
+import { add, asText, divide, formula, larger, multiply, quantity, roundUp, shown, showNumber, subtract } from '@/lib/formula'
 
 // Rule 16: every group in parentheses, the redundant ones too, and every result worked out from the numbers shown.
 describe('a named formula', () => {
@@ -52,5 +52,15 @@ describe('a named formula', () => {
     expect(showNumber(1540.8, 4)).toBe('1540.8')
     expect(showNumber(5, 2)).toBe('5')
     expect(showNumber(Number.POSITIVE_INFINITY)).toBe('—')
+  })
+})
+
+describe('a shown number', () => {
+  it('rounds half up on the number as written, as the page and the reports do', () => {
+    // toFixed gives 22.98 and 1.00 here, since 22.985 and 1.005 sit just under the half as binary numbers
+    expect(shown(22.985, 2)).toBe(22.99)
+    expect(shown(1.005, 2)).toBe(1.01)
+    expect(shown(-2.5, 0)).toBe(-3)
+    expect(showNumber(3312.5, 0)).toBe('3313')
   })
 })

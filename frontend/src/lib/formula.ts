@@ -64,9 +64,14 @@ export const roundUp = (term: Quantity | Term): Term => ({ kind: 'fn', fn: 'roun
 export const larger = (...terms: (Quantity | Term)[]): Term => ({ kind: 'fn', fn: 'larger', terms: terms.map(leaf) })
 export const smaller = (...terms: (Quantity | Term)[]): Term => ({ kind: 'fn', fn: 'smaller', terms: terms.map(leaf) })
 
-/** A number as it is shown: rounded to its decimals, no thousands separator, no trailing zeros. */
+/**
+ * A number as it is shown: rounded to its decimals, half up on the number as written (22.985 gives 22.99, as the
+ * page's numbers and the reports round; toFixed would give 22.98), no thousands separator, no trailing zeros.
+ */
 export function shown(value: number, decimals?: number): number {
-  return decimals == null ? value : Number(value.toFixed(decimals))
+  if (decimals == null || !Number.isFinite(value))
+    return value
+  return Number(new Intl.NumberFormat('en-US', { maximumFractionDigits: decimals, useGrouping: false }).format(Number(value.toPrecision(15))))
 }
 
 export function showNumber(value: number, decimals?: number): string {

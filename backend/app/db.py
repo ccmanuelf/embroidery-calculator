@@ -11,7 +11,8 @@ import os
 from datetime import UTC, datetime
 from pathlib import Path
 
-from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, String, create_engine, event, select
+from sqlalchemy import (JSON, Boolean, DateTime, ForeignKey, Integer, String, create_engine, event, false, inspect,
+                        select, text)
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
 
 from app.defaults import seed_lists, seed_settings
@@ -21,6 +22,48 @@ DEFAULT_DB = Path(__file__).resolve().parents[1] / "data" / "embroidery.sqlite"
 
 def now() -> datetime:
     return datetime.now(UTC)
+
+
+def stamp(when: datetime) -> str:
+    """ISO 8601 with its UTC offset. SQLite hands back times without one; they were stored in UTC."""
+    return (when if when.tzinfo else when.replace(tzinfo=UTC)).isoformat()
+
+
+# Who saved a settings version the app made itself, and why, stored as a code and read in the page's language; such a
+# version is marked `by_app`. A version the app saved before the codes and the mark holds the English words, and reads
+# as its codes only when its saved-by and note are exactly a pair the app shipped (APP_WORDS).
+SEED_BY, UPGRADE_BY = "code:seed", "code:upgrade"
+VERSION_CODES = {
+    "seed": "code:seed",
+    "thread_items": "code:upgrade_thread_items",
+    "bobbin_change": "code:upgrade_bobbin_change",
+    "operator_model": "code:upgrade_operator_model",
+    "shift_hours": "code:upgrade_shift_hours",
+    "picture_estimate": "code:upgrade_picture_estimate",
+}
+APP_BY = {SEED_BY: "seed", UPGRADE_BY: "upgrade"}
+APP_NOTES = {code: code[5:] for code in VERSION_CODES.values()}
+# The (saved by, note) pairs earlier versions of the app stored in English, by the codes they mean: every wording the
+# app shipped (git history of this file), the picture estimate's in two.
+APP_WORDS = {
+    ("seed file", "defaults from the seed file"): ("seed", "seed"),
+    ("upgrade", "thread waste and cone length moved onto each thread item"): ("upgrade", "upgrade_thread_items"),
+    ("upgrade", "bobbin changes now counted when a bobbin runs out"): ("upgrade", "upgrade_bobbin_change"),
+    ("upgrade", "operator model added: handling time and heads per operator"): ("upgrade", "upgrade_operator_model"),
+    ("upgrade", "shift length added: rate per shift and shifts for the order"): ("upgrade", "upgrade_shift_hours"),
+    ("upgrade", "picture estimate added: stitch densities and stroke widths"): ("upgrade", "upgrade_picture_estimate"),
+    ("upgrade", "picture estimate added: stitch densities, stroke widths and blend"):
+        ("upgrade", "upgrade_picture_estimate"),
+}
+
+
+def version_codes(saved_by: str, note: str, by_app: bool) -> tuple[str | None, str | None]:
+    """The codes a version's saved-by and note mean, or None for words a person wrote. Only a version the app saved
+    reads as codes: one marked `by_app` with a code the app stores, or an unmarked one whose saved-by and note are
+    exactly a pair the app shipped. A person named "upgrade", or a note typed as "code:...", stays as written."""
+    if by_app:
+        return APP_BY.get(saved_by), APP_NOTES.get(note or "")
+    return APP_WORDS.get((saved_by, note or ""), (None, None))
 
 
 class Base(DeclarativeBase):
@@ -60,6 +103,9 @@ class SettingsVersion(Base):
     saved_by: Mapped[str] = mapped_column(String(64))
     saved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     note: Mapped[str] = mapped_column(String(200), default="")
+    # True on a version the app saved itself (the seed file, an upgrade); a person's save is False. Added Dec 23: a
+    # database made before then gets the column at start, False on every row it holds (APP_WORDS reads those).
+    by_app: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
 
 
 class Result(Base):
@@ -104,10 +150,19 @@ def make_sessionmaker(url: str | None = None) -> sessionmaker:
         url = f"sqlite:///{path}"
     engine = create_engine(url, connect_args={"check_same_thread": False} if url.startswith("sqlite") else {})
     Base.metadata.create_all(engine)
+    add_by_app_column(engine)
     factory = sessionmaker(engine, expire_on_commit=False)
     with factory() as db:
         first_run(db)
     return factory
+
+
+def add_by_app_column(engine) -> None:
+    """A database made before Dec 23 gets settings_versions.by_app, False on every row; no stored value changes."""
+    if "by_app" in {c["name"] for c in inspect(engine).get_columns("settings_versions")}:
+        return
+    with engine.begin() as conn:
+        conn.execute(text("ALTER TABLE settings_versions ADD COLUMN by_app BOOLEAN NOT NULL DEFAULT FALSE"))
 
 
 def first_run(db: Session) -> None:
@@ -116,7 +171,7 @@ def first_run(db: Session) -> None:
         db.add(AppState(id=1, mode="solo"))
     if db.scalar(select(SettingsVersion).limit(1)) is None:
         db.add(SettingsVersion(version=1, settings=seed_settings(), lists=seed_lists(),
-                               saved_by="seed file", note="defaults from the seed file"))
+                               saved_by=SEED_BY, note=VERSION_CODES["seed"], by_app=True))
     db.commit()
     upgrade_thread_items(db)
     upgrade_bobbin_change(db)
@@ -145,8 +200,8 @@ def upgrade_thread_items(db: Session) -> None:
     for item in lists.get("thread_items", []):
         item.setdefault("waste_percent", old_waste["value"])
         item.setdefault("cone_length_m", old_cone["value"])
-    db.add(SettingsVersion(version=current.version + 1, settings=settings, lists=lists, saved_by="upgrade",
-                           note="thread waste and cone length moved onto each thread item"))
+    db.add(SettingsVersion(version=current.version + 1, settings=settings, lists=lists, saved_by=UPGRADE_BY,
+                           note=VERSION_CODES["thread_items"], by_app=True))
     db.commit()
 
 
@@ -161,7 +216,7 @@ def upgrade_bobbin_change(db: Session) -> None:
     settings = copy.deepcopy(current.settings)
     settings.pop("bobbin_change_every_st")
     db.add(SettingsVersion(version=current.version + 1, settings=settings, lists=copy.deepcopy(current.lists),
-                           saved_by="upgrade", note="bobbin changes now counted when a bobbin runs out"))
+                           saved_by=UPGRADE_BY, note=VERSION_CODES["bobbin_change"], by_app=True))
     db.commit()
 
 
@@ -182,7 +237,7 @@ def upgrade_operator_model(db: Session) -> None:
     for name in missing:
         settings[name] = seed[name]
     db.add(SettingsVersion(version=current.version + 1, settings=settings, lists=copy.deepcopy(current.lists),
-                           saved_by="upgrade", note="operator model added: handling time and heads per operator"))
+                           saved_by=UPGRADE_BY, note=VERSION_CODES["operator_model"], by_app=True))
     db.commit()
 
 
@@ -195,7 +250,7 @@ def upgrade_shift_hours(db: Session) -> None:
     settings = copy.deepcopy(current.settings)
     settings["shift_hours"] = seed_settings()["shift_hours"]
     db.add(SettingsVersion(version=current.version + 1, settings=settings, lists=copy.deepcopy(current.lists),
-                           saved_by="upgrade", note="shift length added: rate per shift and shifts for the order"))
+                           saved_by=UPGRADE_BY, note=VERSION_CODES["shift_hours"], by_app=True))
     db.commit()
 
 
@@ -216,7 +271,7 @@ def upgrade_picture_estimate(db: Session) -> None:
     for name in missing:
         settings[name] = seed[name]
     db.add(SettingsVersion(version=current.version + 1, settings=settings, lists=copy.deepcopy(current.lists),
-                           saved_by="upgrade", note="picture estimate added: stitch densities, stroke widths and blend"))
+                           saved_by=UPGRADE_BY, note=VERSION_CODES["picture_estimate"], by_app=True))
     db.commit()
 
 

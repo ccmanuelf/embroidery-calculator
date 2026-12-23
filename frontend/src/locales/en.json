@@ -153,6 +153,8 @@
     "undoPaste": "Undo the paste",
     "readerNote": "A Reader opens and reviews saved results in Saved results. Running a job takes a Creator account or above.",
     "sampleSource": "Based on a published study from a textile journal, run on a 21-head machine, and checked against other published examples. The order quantity and the product are made up.",
+    "sampleSourceNoMachine": "Based on a published study from a textile journal, run on a 21-head machine, and checked against other published examples. Your machine list has no 21-head machine, so the sample runs on {machine}, the first machine on it. The order quantity and the product are made up.",
+    "pictureOutdated": "Your last job's logo picture was read by an earlier version of the app, so it was left out. Read the picture again to estimate its stitches; the numbers it filled stay as typed.",
     "logoTitle": "The logo",
     "logoLead": "From the design file.",
     "orderTitle": "The order",
@@ -264,7 +266,9 @@
     "fromPicture": "Estimated from the picture",
     "fromPictureNone": "No logo input holds the estimate's numbers now.",
     "typedOverPicture": "Typed over the estimate",
-    "typedOverEstimate": "{value} (estimate {estimate})"
+    "typedOverEstimate": "{value} (estimate {estimate})",
+    "metaSolo": "Run on this computer on {at}, settings version {version}",
+    "notRecorded": "not recorded"
   },
   "results": {
     "title": "Saved results",
@@ -297,7 +301,7 @@
     "source": "Source",
     "default": "Default {value}",
     "estimated": "Estimated until verified",
-    "differs": "Differs from default",
+    "differs": "Differs from today's default",
     "on": "On",
     "off": "Off",
     "empty": "Not set",
@@ -331,7 +335,20 @@
       "length_m": "Length (m)"
     },
     "versions": "Settings versions",
-    "versionRow": "Version {version}: {by}, {at}"
+    "versionRow": "Version {version}: {by}, {at}",
+    "by": {
+      "seed": "the seed file",
+      "upgrade": "an update of the app",
+      "solo": "this computer"
+    },
+    "notes": {
+      "seed": "defaults from the seed file",
+      "upgrade_thread_items": "thread waste and cone length moved onto each thread item",
+      "upgrade_bobbin_change": "bobbin changes now counted when a bobbin runs out",
+      "upgrade_operator_model": "operator model added: handling time and heads per operator",
+      "upgrade_shift_hours": "shift length added: rate per shift and shifts for the order",
+      "upgrade_picture_estimate": "picture estimate added: stitch densities, stroke widths and blend"
+    }
   },
   "accounts": {
     "title": "Accounts",
@@ -425,7 +442,7 @@
     "rateTitle": "Rate: pieces an hour and a shift",
     "level": "Level",
     "anHour": "An hour",
-    "aShift": "A shift ({hours}\u00a0h)",
+    "aShift": "A shift ({hours} h)",
     "levelHead": "Per head",
     "levelOperator": "Per operator, {n} {headWord}",
     "levelJob": "Whole job, {heads} {headWord}",
@@ -441,6 +458,8 @@
     "limit": "Limited by {limit} · pieces per operator a week: {perOperator}",
     "wait": "Each head waits {wait} min a piece for its operator, after it sews",
     "waitNone": "Heads don't wait: the machine sets the pace, so the operator has time to spare",
+    "waitNotRecorded": "How long a head waits for its operator: not recorded (saved before the wait was worked out)",
+    "shiftAssumed": "Per-shift figures assume an {hours} h shift: this result did not record a shift length",
     "hoopingMachine": "Hooped on the machine: the head stands still while each piece is handled",
     "hoopingFrames": "Hooped on spare frames while the heads sew: the machine stops only for the frame change",
     "limitOperator": "the operator",

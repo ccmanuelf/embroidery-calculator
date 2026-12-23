@@ -526,8 +526,8 @@ def test_settings_saved_before_the_picture_estimate_get_its_settings_in_a_new_ve
     factory = make_sessionmaker(url)
     with factory() as db:
         latest = latest_settings(db)
-        assert latest.saved_by == "upgrade" and all(n in latest.settings for n in PICTURE_SETTINGS)
-        assert latest.note == "picture estimate added: stitch densities, stroke widths and blend"
+        assert latest.saved_by == "code:upgrade" and all(n in latest.settings for n in PICTURE_SETTINGS)
+        assert latest.note == "code:upgrade_picture_estimate"
 
 
 # ------------------------------------------------------------------ the guide's worked example

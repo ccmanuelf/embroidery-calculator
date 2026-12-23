@@ -114,7 +114,10 @@ const people = computed(() => {
       limit: op.limited_by === 'operator' ? t('answer.limitOperator') : t('answer.limitMachine'),
       perOperator: num.value(op.pieces_per_operator_week, 1),
     }))
-    lines.push((op.head_wait_min ?? 0) > 1e-9 ? t('answer.wait', { wait: num.value(op.head_wait_min, 2) }) : t('answer.waitNone'))
+    // A result saved before the wait was worked out (Dec 20) did not record it: it says so, never "heads don't wait".
+    lines.push(op.head_wait_min == null
+      ? t('answer.waitNotRecorded')
+      : op.head_wait_min > 1e-9 ? t('answer.wait', { wait: num.value(op.head_wait_min, 2) }) : t('answer.waitNone'))
     lines.push(op.hooping === 'machine' ? t('answer.hoopingMachine') : t('answer.hoopingFrames'))
     if (x.heads < op.heads_per_operator) {
       lines.push(t('answer.shared', {
@@ -175,6 +178,7 @@ function seeTheMath() {
           </tr>
         </tbody>
       </table>
+      <p v-if="a && view?.shift_not_recorded" class="pl" data-testid="answer-shift-assumed">{{ t('answer.shiftAssumed', { hours: shiftHours }) }}</p>
     </template>
     <p v-if="a" class="prod" data-testid="answer-product">{{ productLine }}</p>
     <section v-if="time && a" class="part" data-testid="answer-time" aria-labelledby="answer-time-title">

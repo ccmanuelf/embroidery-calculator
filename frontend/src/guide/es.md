@@ -58,13 +58,13 @@ Personas y cabezas da las personas que necesita la máquina, personas enteras, j
 
 Materiales a comprar está junto a la respuesta: conos de hilo de aguja, bobinas, y entretela y cubridor en hojas o rollos. Cada uno muestra primero el número entero a comprar y debajo la cifra exacta. PowerUser y Admin también ven el costo del hilo.
 
-Ver el cálculo abre el cálculo detrás de cada número. Cada resultado es una fórmula con nombre y cada grupo entre paréntesis, y luego la misma fórmula con los números de esta corrida, para que cualquiera la rehaga a mano. Cada fórmula usa los números de la línea anterior tal como se muestran.
+Ver el cálculo abre el cálculo detrás de cada número. Cada resultado es una fórmula con nombre y cada grupo entre paréntesis, y luego la misma fórmula con los números de esta corrida, para que cualquiera la rehaga a mano. Cada resultado se muestra con los decimales que usa la respuesta, redondeado hacia arriba desde la mitad, así que el cálculo termina en el mismo número de la respuesta; una línea de números escribe sus valores con los decimales de más que pida rehacerla a mano.
 
-Bajo la respuesta, el cálculo, las cabezas comparadas, la tabla completa de Resultados y la Configuración usada empiezan plegados, para que la respuesta vaya primero. El cálculo se abre con Ver cómo se calculó, o con Ver el cálculo; los demás se abren con Mostrar, y cada uno se cierra con Ocultar. La Configuración usada se abre sola cuando un ajuste se cambió solo para esta corrida, y su encabezado dice cuántos ajustes están estimados hasta verificarse, así que se ve aunque esté plegada. Las entradas que tomaron un valor predeterminado, el archivo o la imagen del logo y cada aviso siempre se muestran.
+Bajo la respuesta, el cálculo, la tabla completa de Resultados, las cabezas comparadas y la Configuración usada empiezan plegados, para que la respuesta vaya primero. Las tablas siguen un solo orden, el mismo en el PDF, el XLSX y el CSV: las filas de Resultados (ritmo, tiempo para terminar, personas, el ciclo del logo, luego los materiales y el costo), las cabezas comparadas, la configuración usada y al final los avisos. El cálculo se abre con Ver cómo se calculó, o con Ver el cálculo; los demás se abren con Mostrar, y cada uno se cierra con Ocultar. La Configuración usada se abre sola cuando un ajuste se cambió solo para esta corrida, y su encabezado dice cuántos ajustes están estimados hasta verificarse, así que se ve aunque esté plegada. Las entradas que tomaron un valor predeterminado, el archivo o la imagen del logo y cada aviso siempre se muestran.
 
 La tabla Cabezas comparadas muestra la misma orden desde 1 cabeza: minutos por pieza, piezas por hora y por semana, las horas de máquina y semanas que toma la orden, y los operadores que necesitan esas cabezas. Llega hasta las cabezas de la máquina elegida, así que su última fila es el resultado de arriba; escriba un número de 1 a 24 en Cabezas comparadas, hasta, para ver más o menos filas.
 
-La verificación de la bobina muestra cuántas puntadas dura una bobina. Cuando el cambio de bobina está activado, el tiempo de máquina cuenta un cambio cada vez que una bobina se acaba, así que los dos números son iguales. Si sabe cuánto duran sus bobinas, escríbalo en Puntadas que dura una bobina: el tiempo de máquina usa entonces su número, y el resultado lo marca como escrito. Las advertencias van debajo de las cuentas, cada una nombra su fila.
+La verificación de la bobina muestra cuántas puntadas dura una bobina. Cuando el cambio de bobina está activado, el tiempo de máquina cuenta un cambio cada vez que una bobina se acaba, así que los dos números son iguales. Si sabe cuánto duran sus bobinas, escríbalo en Puntadas que dura una bobina: el tiempo de máquina usa entonces su número, y el resultado lo marca como escrito. Los avisos van al final, cada uno nombra el campo al que se refiere.
 
 ```example
 Cantidad de la orden (piezas): 1500
@@ -74,14 +74,14 @@ Cortes de hilo: 6
 Logos por pieza: 1
 Piezas por bastidor: 1
 Capas de entretela: 1
-Bastidor: Hoop 1
-Máquina: Machine 2
-Bobina: Type L
-=> Hilo de aguja: Thread item 1 (Color 1, tex 27), longitud, Por pieza: 78.74 yd
+Bastidor: Bastidor 1
+Máquina: Máquina 2
+Bobina: Tipo L
+=> Hilo de aguja: Hilo de bordado 1 (Color 1, tex 27), longitud, Por pieza: 78.74 yd
 => Conos a comprar, Por orden: 22 conos
-=> Hilo de bobina (Type L), bobinas a comprar, Por orden: 450 piezas
+=> Hilo de bobina (Tipo L), bobinas a comprar, Por orden: 450 piezas
 => Entretela, hojas a comprar, Por orden: 1575 piezas
-=> Ciclo (Machine 2, 6 cabezas), Por periodo: 13.667 min
+=> Ciclo (Máquina 2, 6 cabezas), Por periodo: 13.67 min
 => Minutos de máquina, Por orden: 3,416.7 min
 => Piezas por semana, Por periodo: 1,211.7 piezas
 ```
@@ -98,8 +98,8 @@ Un logo chico en una máquina de una cabeza, con los 2.5 minutos de manejo y las
 Cantidad de la orden (piezas): 1000
 Puntadas por logo: 2000
 Colores: 3
-Máquina: Machine 1
-=> Ciclo (Machine 1, 1 cabeza), Por periodo: 2.733 min
+Máquina: Máquina 1
+=> Ciclo (Máquina 1, 1 cabeza), Por periodo: 2.73 min
 => Minutos por cabeza por pieza (limitado por el operador), Por pieza: 10.000 min
 => Minutos de máquina, Por orden: 10,000.0 min
 => Piezas por turno, por cabeza, Por periodo: 48.0 piezas
@@ -128,7 +128,7 @@ El logo chico otra vez, con entrega en 14 días: 92 horas de máquina contra las
 Cantidad de la orden (piezas): 1000
 Puntadas por logo: 2000
 Colores: 3
-Máquina: Machine 1
+Máquina: Máquina 1
 Fecha de entrega (opcional): en 14 días
 => Horas de sobra (faltan si es menor que 0), Por orden: -74.67 h
 => Cabezas para terminar a la fecha, Por orden: 2 cabezas
@@ -165,7 +165,7 @@ Un resultado conserva los ajustes y las listas con que se corrió. Cambiar un aj
 
 ## Exportaciones y el archivo de entrega
 
-Cada resultado guardado se exporta como PDF, XLSX o CSV, en inglés o español, en las unidades que muestra la página. El PDF es un reporte, en el mismo orden que la pantalla. Su portada nombra el producto al que pertenecen los números: el **Producto o estilo** y la **Descripción** escritos en La orden, ambos opcionales. Si se dejan vacíos, la portada dice que la orden no nombra producto, y lo mismo dicen la respuesta, el CSV y el resumen del XLSX; un producto nombrado también sigue al nombre del resultado en el pie de cada sección y encabeza su hoja. Luego la portada da una línea por respuesta, Ritmo, Tiempo para terminar, Personas y cabezas, Logo y orden, Materiales y Costo, cada una con liga a su sección. Cada sección se sostiene sola, así que puede imprimirse o enviarse por separado: la pregunta que responde, las condiciones que usó (con los valores predeterminados y los estimados marcados), la respuesta y una gráfica. El cálculo detrás de cada número sigue a las secciones, y las tablas completas van al final. El XLSX tiene las mismas secciones, una hoja cada una, y luego una hoja Cálculo con cada fórmula viva sobre celdas con nombre; la hoja Entradas tiene los valores de los que parten, así que cambiar uno ahí recalcula todas las secciones, con sus frases y su gráfica. Cada fórmula guarda también su valor calculado, así que una vista previa que no calcula muestra igual los números. Las filas de costo aparecen solo para PowerUser y Admin.
+Cada resultado guardado se exporta como PDF, XLSX o CSV, en inglés o español, en las unidades que muestra la página. El PDF es un reporte, en el mismo orden que la respuesta en la pantalla. Su portada nombra el producto al que pertenecen los números: el **Producto o estilo** y la **Descripción** escritos en La orden, ambos opcionales. Si se dejan vacíos, la portada dice que la orden no nombra producto, y lo mismo dicen la respuesta, el CSV y el resumen del XLSX; un producto nombrado también sigue al nombre del resultado en el pie de cada sección y encabeza su hoja. Luego la portada da una línea por respuesta, Ritmo, Tiempo para terminar, Personas y cabezas, Logo y orden, Materiales y Costo, cada una con liga a su sección. Cada sección se sostiene sola, así que puede imprimirse o enviarse por separado: la pregunta que responde, las condiciones que usó (con los valores predeterminados y los estimados marcados), la respuesta y una gráfica. El cálculo detrás de cada número sigue a las secciones, y las tablas completas van al final. El XLSX tiene las mismas secciones, una hoja cada una, y luego una hoja Cálculo con cada fórmula viva sobre celdas con nombre; la hoja Entradas tiene los valores de los que parten, así que cambiar uno ahí recalcula todas las secciones, con sus frases y su gráfica. Cada fórmula guarda también su valor calculado, así que una vista previa que no calcula muestra igual los números. Las filas de costo aparecen solo para PowerUser y Admin.
 
 El archivo de entrega es un archivo JSON para otra aplicación, como una de planeación o de costos. Elija Consumo para BOM o Planeación de capacidad como su propósito. Lleva la orden, las cantidades en unidades fijas (libras, conos, bobinas, hojas y minutos de máquina) y la versión de ajustes, y nunca una tarifa ni un costo. El formato del archivo está en el README del repositorio.
 
