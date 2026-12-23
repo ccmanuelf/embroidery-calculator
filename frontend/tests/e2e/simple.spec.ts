@@ -154,7 +154,8 @@ for (const lang of ['en', 'es'] as const) {
       await page.getByTestId('due-1').click()
       await expect(page.getByTestId('answer-value')).toHaveText('54')
 
-      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+      // The whole page, the app bar and the tabs included, stays inside the screen; on the quick answer itself every
+      // tap target is 44 px and no text is under 14 px.
       const report = await page.getByTestId('simple').evaluate((root) => {
         const small: string[] = []
         const tight: string[] = []
@@ -164,21 +165,24 @@ for (const lang of ['en', 'es'] as const) {
           const style = getComputedStyle(el)
           return box.width > 1 && box.height > 1 && style.visibility !== 'hidden' && style.display !== 'none'
         }
+        const name = (el: Element) => `${el.tagName}.${[...el.classList].join('.')}: ${(el.textContent || el.id).trim().slice(0, 40)}`
+        for (const el of document.body.querySelectorAll('*')) {
+          if (visible(el) && el.getBoundingClientRect().right > window.innerWidth + 0.5 && getComputedStyle(el).position !== 'fixed')
+            wide.push(name(el))
+        }
         for (const el of root.querySelectorAll('*')) {
           if (!visible(el))
             continue
           const own = [...el.childNodes].some(n => n.nodeType === Node.TEXT_NODE && n.textContent!.trim())
           if (own && Number.parseFloat(getComputedStyle(el).fontSize) < 14)
-            small.push(`${el.tagName}: ${el.textContent!.trim().slice(0, 40)}`)
+            small.push(name(el))
           const box = el.getBoundingClientRect()
           if (el.matches('button, input, select, summary, a') && (box.height < 44 || box.width < 44))
-            tight.push(`${el.tagName} ${Math.round(box.width)}x${Math.round(box.height)}: ${(el.textContent || el.id).trim().slice(0, 40)}`)
-          if (box.right > window.innerWidth + 0.5 && getComputedStyle(el).position !== 'fixed')
-            wide.push(`${el.tagName}: ${el.textContent!.trim().slice(0, 40)}`)
+            tight.push(`${Math.round(box.width)}x${Math.round(box.height)} ${name(el)}`)
         }
-        return { small, tight, wide }
+        return { overflow: Math.max(0, document.documentElement.scrollWidth - window.innerWidth), small, tight, wide }
       })
-      expect(report).toEqual({ small: [], tight: [], wide: [] })
+      expect(report).toEqual({ overflow: 0, small: [], tight: [], wide: [] })
     })
   })
 }
