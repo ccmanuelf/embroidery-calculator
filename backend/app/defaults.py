@@ -23,6 +23,7 @@ def seed_lists() -> dict:
 
 
 def default_values() -> dict:
+    """Each setting's seed value by name: the tests build a run from it (the app reads stored settings instead)."""
     return {name: s["value"] for name, s in _seed()["settings"].items()}
 
 

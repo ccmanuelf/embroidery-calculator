@@ -356,8 +356,8 @@ def test_the_dec_21_seeds_satin_and_blend_ceiling_take_todays_seed_once(tmp_path
     c, path = dec_21_store(tmp_path)
     s = c.get("/api/settings").json()["settings"]
     # The satin takes today's seed entry (90 and its note); the blend keeps its value and takes today's ceiling of 80
-    assert {k: v for k, v in s["picture_satin_high"].items() if k != "default"} == seed_settings()["picture_satin_high"]
-    assert {k: v for k, v in s["picture_blend_percent"].items() if k != "default"} == {**DEC_21_BLEND, "max": 80}
+    assert s["picture_satin_high"] == seed_settings()["picture_satin_high"]
+    assert s["picture_blend_percent"] == {**DEC_21_BLEND, "max": 80}
     # One version the app made, read as a code in each language
     versions = c.get("/api/settings/versions").json()
     assert versions[0]["saved_by_code"] == "upgrade" and versions[0]["note_code"] == "upgrade_picture_seed"
@@ -413,7 +413,7 @@ def test_a_blend_above_80_keeps_its_whole_entry_and_a_store_where_nothing_matche
     blend = {**DEC_21_BLEND, "value": 85}
     c, path = dec_21_store(tmp_path, satin={**DEC_21_SATIN, "value": 75}, blend=blend)
     s = c.get("/api/settings").json()["settings"]
-    assert {k: v for k, v in s["picture_blend_percent"].items() if k != "default"} == blend
+    assert s["picture_blend_percent"] == blend
     assert s["picture_satin_high"]["value"] == 75
     assert UPGRADE not in [n for _, n in start(path)]
 
@@ -463,7 +463,7 @@ def test_a_60_a_person_kept_but_marked_or_noted_stays(tmp_path, kept):
     person_saves(rows, picture_satin_high=kept)
     c = old_store(tmp_path, "edited", rows)
     satin = c.get("/api/settings").json()["settings"]["picture_satin_high"]
-    assert {k: v for k, v in satin.items() if k != "default"} == {**DEC_21_SATIN, **kept}
+    assert satin == {**DEC_21_SATIN, **kept}
     # The blend's ceiling still moves, in the one version the app saves
     assert c.get("/api/settings").json()["settings"]["picture_blend_percent"]["max"] == 80
     assert [n for _, n in start(tmp_path / "edited.sqlite")].count(UPGRADE) == 1
