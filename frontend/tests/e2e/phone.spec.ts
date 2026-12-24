@@ -141,6 +141,33 @@ async function cutDropdowns(scope: Locator): Promise<string[]> {
   })
 }
 
+// A made-up user name longer than the phone's name column, with no space in it (Mac check, Dec 24: a long name ran
+// into its role dropdown).
+const LONG_NAME = 'example-very-long-user-name-for-the-phone'
+
+// In each row of the users table, the name's drawn words (every line, when it wraps) end at least 8 px before the role
+// dropdown begins, and the two never overlap.
+async function nameGaps(table: Locator): Promise<string[]> {
+  return table.evaluate((root) => {
+    const misses: string[] = []
+    for (const row of root.querySelectorAll('tbody tr')) {
+      const cell = row.querySelector('td')
+      const role = row.querySelector('select')
+      if (!cell || !role)
+        continue
+      const range = document.createRange()
+      range.selectNodeContents(cell)
+      const name = range.getBoundingClientRect()
+      const box = role.getBoundingClientRect()
+      const gap = box.left - name.right
+      const overlap = name.right > box.left && name.left < box.right && name.bottom > box.top && name.top < box.bottom
+      if (overlap || gap < 8)
+        misses.push(`${Math.round(gap * 10) / 10} px "${(cell.textContent ?? '').trim()}"`)
+    }
+    return misses
+  })
+}
+
 // Every part of a screen that can be checked at once is, so one run names every miss.
 async function check(page: Page, screen: string) {
   // The grids size their columns once the fonts are in; let the layout settle first
@@ -296,6 +323,7 @@ for (const lang of ['en', 'es'] as const) {
         { id: 1, username: 'admin', role: 'admin', active: true },
         { id: 2, username: 'line-leader', role: 'creator', active: true },
         { id: 3, username: 'planner', role: 'poweruser', active: false },
+        { id: 4, username: LONG_NAME, role: 'reader', active: true },
       ] }))
       await page.goto('/')
       await tab(page, w.tabs.accounts)
@@ -303,12 +331,40 @@ for (const lang of ['en', 'es'] as const) {
       await check(page, 'accounts, team mode')
       // Each user's role and the new account's role show whole, in the language's own words
       const accounts = page.getByTestId('accounts')
-      await expect(accounts.locator('select')).toHaveCount(4)
+      await expect(accounts.locator('select')).toHaveCount(5)
       await expect(page.getByLabel(w.accounts.roleOf.replace('{name}', 'planner'), { exact: true })).toHaveValue('poweruser')
       await page.evaluate(() => document.fonts.ready)
       expect.soft(await cutDropdowns(accounts), 'accounts, team mode: every dropdown shows its whole value').toEqual([])
+      // Each user's name keeps clear of the role dropdown beside it, a long name included (Mac check, Dec 24)
+      expect.soft(await nameGaps(page.getByTestId('users-table')), 'accounts, team mode: every name keeps 8 px or more from its role').toEqual([])
     })
   })
+}
+
+// Wider than a phone, the full planner's number fields sit in several columns, and every grey hint there still shows
+// whole, last digit included (Mac check, Dec 24: "Predeterminado: 21", the heads to compare, lost about 2.4 px of its
+// last digit at 742, 906 and 1210 px). Measured on the sample (its 21-head machine, the calculated bobbin life) and on
+// an empty order of one's own (no result yet, so the bobbin field says it is calculated from the bobbin), in English
+// and in Spanish.
+for (const lang of ['en', 'es'] as const) {
+  const w = words(lang)
+  for (const width of [742, 906, 1210, 1280]) {
+    test(`at ${width} px in ${lang}, every grey hint on the full planner shows whole`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 })
+      await page.addInitScript(l => localStorage.setItem('language', l), lang)
+      await page.route('**/api/last-inputs', route => route.fulfill({ json: { inputs: null } }))
+      await page.goto('/')
+      await tab(page, w.tabs.calculate)
+      await expect(page.getByTestId('answer-value')).toBeVisible()
+      await expect(page.locator('#job-compare_heads')).toHaveAttribute('placeholder', w.job.defaultIs.replace('{value}', '21'))
+      await page.evaluate(() => document.fonts.ready)
+      expect.soft((await measure(page)).hint, `${width} px in ${lang}, the sample`).toEqual([])
+
+      await page.getByTestId('start-own').click()
+      await expect(page.locator('#job-bobbin_stitches')).toHaveAttribute('placeholder', w.job.bobbinCalculatedPlain)
+      expect.soft((await measure(page)).hint, `${width} px in ${lang}, an empty order of one's own`).toEqual([])
+    })
+  }
 }
 
 // Wider than a phone, rule 4 holds as before: 32 px rows and a 36 px header. A window narrowed to a phone and back
