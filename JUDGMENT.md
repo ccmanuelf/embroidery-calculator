@@ -376,3 +376,7 @@ What reviews changed. One entry per change a review made, in the same commit as 
     at 360 px and 1280 px in both languages, and Accounts at 1280 px and 900 px in both languages, both long names
     shown, every role's words fitting every role dropdown, 8 px or more from each name to its role, and no sideways
     scroll. The tests' commit message gave English as 26 splits; the run shows 16.
+    The pull request's review added two more: wider than a phone, "Active" touched "Password" and each role dropdown its
+    active box (0 px, already so on main), so every column but the last keeps 12 px on its right, heading and cells
+    alike, checked at 720, 900, 1280 and 1920 px in both languages (shown failing in CI first), the phone's rows as
+    before; and a unit test shows `keepTogether` gives every example label and value of both guides back unchanged.
