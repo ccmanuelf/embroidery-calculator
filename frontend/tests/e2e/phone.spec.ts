@@ -2,6 +2,7 @@ import type { Locator, Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
+import { expectResultGrids, expectRows, gridBoxes } from './helpers'
 
 // The whole app on a 360 x 800 phone, in English and in Spanish (Mac check, Dec 23: tabs 26 px tall, header buttons
 // 36 to 42 px, 13 px text on the full planner, the app's name cut off). Every tab is opened: the quick answer, the full
@@ -25,8 +26,9 @@ const clean: Report = { overflow: 0, wide: [], tight: [], small: [], broken: [],
 // - anything inside a box that clips it sideways (a table's or a grid's own scroll box) counts as inside the screen
 //   when that box itself is, since what it hides is scrolled to, not cut off;
 // - a fixed bar (the slim answer bar, a toast) is placed against the screen, not in the page, and does not widen it;
-// - a hidden file field (sr-only, 1 px) is not visible: its button is the tap target;
-// - a grid's cells and in-cell editors keep the 32 px rows of visual standard rule 4, and are not opened here.
+// - a hidden file field (sr-only, 1 px) is not visible: its button is the tap target.
+// A grid's rows and header are 48 px on a phone (visual standard rule 4, the owner's "Fix all three", Dec 23), and an
+// editor opened in a Settings list's cell is measured like any other field (gridOnPhone, below).
 async function measure(page: Page): Promise<Report> {
   return page.evaluate(() => {
     const vw = window.innerWidth
@@ -136,6 +138,35 @@ function dstLogo() {
 }
 const THREE_SHAPES = readFileSync(fileURLToPath(new URL('../fixtures/three-shapes.png', import.meta.url)))
 
+const LISTS = ['thread_items', 'hoops', 'machines', 'bobbins']
+
+// On a phone every Settings list's rows and header are 48 px, and an editor opened in a cell (a name, then a number) is
+// at least 44 px tall with text of at least 14 px, measured with the rest of the screen while it is open. Escape leaves
+// the cell as stored.
+async function gridOnPhone(page: Page, screen: string) {
+  for (const list of LISTS)
+    await expectRows(page.locator(`[data-list="${list}"]`), 48, 48, `${screen}, ${list}`)
+  const machines = page.locator('[data-list="machines"]')
+  for (const field of ['name', 'heads']) {
+    const cell = machines.locator(`.ag-row[row-index="0"] [col-id="${field}"]`)
+    const before = await cell.textContent()
+    await cell.click()
+    const editor = machines.locator('.ag-cell-inline-editing input')
+    await expect(editor).toBeVisible()
+    await expect(editor).toBeFocused()
+    const drawn = await editor.evaluate((el) => {
+      const box = el.getBoundingClientRect()
+      return { height: box.height, font: Number.parseFloat(getComputedStyle(el).fontSize) }
+    })
+    expect.soft(drawn.height, `${screen}, the ${field} cell's editor height`).toBeGreaterThanOrEqual(44)
+    expect.soft(drawn.font, `${screen}, the ${field} cell's editor text`).toBeGreaterThanOrEqual(14)
+    await check(page, `${screen}, the ${field} cell's editor open`)
+    await editor.press('Escape')
+    await expect(machines.locator('.ag-cell-inline-editing')).toHaveCount(0)
+    await expect(cell).toHaveText(before ?? '')
+  }
+}
+
 async function tab(page: Page, label: string) {
   await page.getByRole('tab', { name: label, exact: true }).click()
   await expect(page.getByRole('tab', { name: label, exact: true })).toHaveAttribute('aria-selected', 'true')
@@ -160,6 +191,8 @@ for (const lang of ['en', 'es'] as const) {
       await expect(page.getByTestId('answer-value')).toBeVisible()
       await openFolds(page.getByRole('tabpanel'))
       await check(page, 'full planner, the sample')
+      // The result's tables, built while folded, are 48 px too once opened (rule 4)
+      await expectResultGrids(page.getByRole('tabpanel'), 48, 48, 'full planner, the sample')
 
       // An order of one's own with all the planner can show: a design file, a picture with its regions, a color row
       // and a setting for this run only
@@ -205,6 +238,7 @@ for (const lang of ['en', 'es'] as const) {
       await expect(page.getByTestId('settings')).toBeVisible()
       await expect(page.locator('[data-list="hoops"] .ag-row').first()).toBeVisible()
       await check(page, 'settings and lists')
+      await gridOnPhone(page, 'settings and lists')
 
       await tab(page, w.tabs.accounts)
       await expect(page.getByTestId('accounts')).toBeVisible()
@@ -232,3 +266,31 @@ for (const lang of ['en', 'es'] as const) {
     })
   })
 }
+
+// Wider than a phone, rule 4 holds as before: 32 px rows and a 36 px header. A window narrowed to a phone and back
+// lays the same grids out again at 48 px and then at 32 px, with no reload.
+test.describe('at 1280 px', () => {
+  test('grid rows stay 32 px and the header 36 px; narrowed to a phone they are 48 px, and 32 px again once widened', async ({ page }) => {
+    const w = words('en')
+    await page.addInitScript(() => localStorage.setItem('language', 'en'))
+    await page.route('**/api/last-inputs', route => route.fulfill({ json: { inputs: null } }))
+    await page.goto('/')
+    await tab(page, w.tabs.settings)
+    await expect(page.locator('[data-list="machines"] .ag-row').first()).toBeVisible()
+    await page.evaluate(() => document.fonts.ready)
+    for (const list of LISTS)
+      await expectRows(page.locator(`[data-list="${list}"]`), 32, 36, `1280 px, ${list}`)
+
+    await page.setViewportSize({ width: 360, height: 800 })
+    for (const list of LISTS)
+      await expect.poll(async () => Math.round((await gridBoxes(page.locator(`[data-list="${list}"]`))).rows[0]!.height), `narrowed, ${list}`).toBe(48)
+    for (const list of LISTS)
+      await expectRows(page.locator(`[data-list="${list}"]`), 48, 48, `narrowed to 360 px, ${list}`)
+
+    await page.setViewportSize({ width: 1280, height: 800 })
+    for (const list of LISTS)
+      await expect.poll(async () => Math.round((await gridBoxes(page.locator(`[data-list="${list}"]`))).rows[0]!.height), `widened, ${list}`).toBe(32)
+    for (const list of LISTS)
+      await expectRows(page.locator(`[data-list="${list}"]`), 32, 36, `widened to 1280 px, ${list}`)
+  })
+})

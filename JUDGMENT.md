@@ -224,3 +224,29 @@ What reviews changed. One entry per change a review made, in the same commit as 
     tall, outside the grids' cells, which keep their 32 px rows (visual standard rule 4); icon-only buttons are 44 px
     wide, no text is under 14 px, and the name wraps instead of being cut short; wider screens keep their sizes.
     A browser test opens every tab at 360 x 800 in English and Spanish and measures each.
+- **2026-12-24 — On a phone a grid's rows and header are 48 px, so a cell's editor is a 44 px tap** (pull request for
+  phone grid rows)
+  - Produced: after pull request #25, every grid kept the 32 px rows of visual standard rule 4 on a phone too, so an
+    editor opened in a Settings list's cell was about 29 px tall, and the phone check did not open one.
+  - Wrong: on a phone that editor was the one field under the 44 px tap size every other control now meets.
+  - Caught by: the follow-ups left from pull request #25.
+  - Decision: the owner's "Fix all three" (Dec 23), a change to rule 4 he approved: rows are 32 px with a 36 px
+    header, and on a phone (a container 700 px wide or less) rows and header are 48 px. Settled by the agent: 48 px,
+    not 44 px, since an editor fills its cell less the row's line and its own border (3 px), so a 44 px row would give
+    a 41 px editor; the header grows with the rows, since a tap on it sorts. The heights come from the grid theme's own
+    row and header settings, which AG Grid measures and lays its rows out again by, so no CSS moves a row. A browser
+    test opens a name and a number cell's editor in a Settings list at 360 x 800 in English and Spanish (44 px or more,
+    text 14 px or more, every row 48 px and placed under the one before), and one at 1280 px checks 32 px rows and a
+    36 px header, also after the window is narrowed to a phone and widened again.
+- **2026-12-24 — The result's folded tables are measured for rule 4 once opened** (pull request for phone grid rows)
+  - Produced: with the heights now in the grid theme alone, the browser tests measured rows only in the Settings
+    lists, and the unit test looked for the phone variables only in `grid-theme.css`.
+  - Wrong: the result's three tables (its rows, the heads compared, the settings used) are built while their sections
+    are folded, where AG Grid cannot measure its theme and falls back to its own 42 px rows, so nothing showed they
+    reach 32 px, or 48 px on a phone, once opened; and a phone variable set in another design-system file would have
+    passed.
+  - Caught by: the separate review of this pull request.
+  - Decision: settled by the agent. Once each section opens, each table's header and rows are checked at 1280 and
+    1500 px (32 px and 36 px) and at 360 px in English and Spanish (48 px), with the row and grid measures shared by
+    both browser test files; the unit test fails a phone variable set anywhere under `src/design-system` outside
+    `grid-theme.css`'s phone block (shown failing on a temporary edit to each of its three files).

@@ -9,5 +9,10 @@
 .ds-status--warning { color: var(--warning); }
 .ds-status--danger { color: var(--destructive); }
 .ds-status--neutral { color: var(--muted-foreground); }
-/* On a phone (a container 700 px wide or less) the headers' words are 14 px, as the cells' are. */
-@container (max-width: 700px) { .ag-header-cell-text { font-size: 14px; } }
+/* On a phone (a container 700 px wide or less) the headers' words are 14 px, as the cells' are, and rows and header
+   are 48 px (rule 4), so a cell's editor is at least 44 px tall. The theme reads these two variables (grid-theme.js);
+   DataGrid.vue gives every grid the ds-grid class. */
+@container (max-width: 700px) {
+  .ag-header-cell-text { font-size: 14px; }
+  .ds-grid { --ds-grid-row-height: 48px; --ds-grid-header-height: 48px; }
+}
