@@ -73,12 +73,13 @@ async function measure(page: Page): Promise<Report> {
           continue
         if (size < 14)
           report.small.push(`${size}px ${name(el)}`)
-        // A word one letter per line: a text holding a word of more than 3 letters, drawn narrower than about two
-        // letters (a bracket or a sign alone, as in "= ((", is no word)
+        // A word one letter per line: a text holding a word of more than 3 letters, drawn on more than one line and
+        // narrower than about two letters (a bracket or a sign alone, as in "= ((", is no word). A short word drawn
+        // whole on one line, such as the guide's bold "fill", is not broken however narrow its letters are.
         const range = document.createRange()
         range.selectNodeContents(node)
         const drawn = range.getBoundingClientRect()
-        if (/\p{L}{4}/u.test(text) && drawn.width > 0 && drawn.width < size * 1.2)
+        if (/\p{L}{4}/u.test(text) && drawn.width > 0 && drawn.width < size * 1.2 && range.getClientRects().length > 1)
           report.broken.push(`${Math.round(drawn.width)}px wide ${name(el)}`)
       }
       if (el.matches('button, a[href], input:not([type="hidden"]), select, textarea, [role="tab"]')) {
@@ -397,5 +398,32 @@ test.describe('at 1280 px', () => {
       await expect.poll(async () => Math.round((await gridBoxes(page.locator(`[data-list="${list}"]`))).rows[0]!.height), `widened, ${list}`).toBe(32)
     for (const list of LISTS)
       await expectRows(page.locator(`[data-list="${list}"]`), 32, 36, `widened to 1280 px, ${list}`)
+  })
+})
+
+// The broken-word rule fires: a word planted in a box one letter wide is drawn one letter per line and is reported,
+// and a short word planted whole on one line is not, however narrow its letters are.
+test.describe('the broken-word rule', () => {
+  test.use({ viewport: { width: 360, height: 800 } })
+
+  test('reports a word drawn one letter per line, and not a short word on one line', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('language', 'en'))
+    await page.route('**/api/last-inputs', route => route.fulfill({ json: { inputs: null } }))
+    await page.goto('/')
+    await expect(page.getByTestId('simple-form')).toBeVisible()
+    await page.evaluate(() => {
+      const broken = document.createElement('p')
+      broken.id = 'planted-broken'
+      broken.textContent = 'Hooping'
+      broken.style.cssText = 'width: 8px; font-size: 16px; word-break: break-all;'
+      const short = document.createElement('b')
+      short.id = 'planted-short'
+      short.textContent = 'fill'
+      short.style.cssText = 'font-size: 16px; white-space: nowrap;'
+      document.body.append(broken, short)
+    })
+    const report = await measure(page)
+    expect(report.broken.filter(line => line.includes('#planted-broken'))).toHaveLength(1)
+    expect(report.broken.filter(line => line.includes('#planted-short'))).toEqual([])
   })
 })

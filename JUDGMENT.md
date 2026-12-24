@@ -283,3 +283,46 @@ What reviews changed. One entry per change a review made, in the same commit as 
     Accounts test adds two long made-up names, one with hyphens and one with none, and checks each name ends 8 px or
     more before its role with no overlap and no sideways page scroll; the first tests were pushed alone first and
     failed in CI on main's code.
+- **2026-12-24 — The guide covers every part of the app, and says the DST file and the picture are on Calculate**
+  (pull request for guide coverage)
+  - Produced: the guide explained the math well but missed many of the screens' controls (Saved results' columns,
+    Accounts' actions, sign-in and sign-out, the app bar's API chip, Clear the order and its question, the Undo notes,
+    the result name, the settings' Source and list editing), the limits and refusals of a DST file and a picture, the
+    picture's region table, and one logo source at a time. The Quick answer had no word that reading a DST file or a
+    picture is on the Calculate tab. Four lines were wrong: the picture "read on this computer" (also the screen's
+    hint), "Undo follows every clear", topping having "the same settings" as backing, and "the last active Admin cannot
+    be removed" (also the screen's message). The two bold names already in the guide showed their asterisks.
+  - Wrong: a reader looking for a control on the guide could not find it, and a few lines said what the app does not do.
+  - Caught by: the owner's ask (Dec 24): the user guide must "properly reflect each and every portion of the app",
+    "triple-check", after a friend found no DST or file upload in the embroidery guide.
+  - Decision: settled by the agent: both guides rewritten section by section from the code, English and Spanish saying
+    the same, with every on-screen name in bold as the page writes it; no figure and no worked example changed. The
+    picture's hint and the last-Admin message now say what the app does, in both languages. A guide paragraph's
+    **bold** names now show in bold. A unit test checks that every tab of the app has its guide sections in both
+    languages, that the guide names each listed control in bold as the page writes it, and that the Quick answer's
+    section points to Read a DST file and Estimate from a picture on the Calculate tab.
+- **2026-12-24 — The phone test's broken-word rule counts a word broken across lines, not a short word on one line**
+  (pull request for guide coverage)
+  - Produced: the phone check flagged the guide's bold "fill" (19 px wide at 16 px) as a word broken one letter per
+    line, since it measured only a text's width: before bold names, a guide paragraph was one long text.
+  - Wrong: "fill" was drawn whole on one line; a narrow short word is not a broken one.
+  - Caught by: CI's browser tests on this pull request.
+  - Decision: settled by the agent: a text is broken when it is that narrow and drawn on more than one line; every
+    other check of the phone test is unchanged.
+- **2026-12-24 — The guide fixes what the separate review found, and its test checks every setting and name exactly**
+  (pull request for guide coverage)
+  - Produced: a guide that said the export language follows the page "unless you pick the other", left 11 settings and
+    the answer's own headings and folds unnamed in bold, and left out Escape on the Undo note and the clear question,
+    both empty answers, the wrong sign-in message, the 30 tries per computer, a setting's own note, the message that
+    replaces the tabs when the app cannot start, the reading status and two character limits; Clear the order read as
+    if the sample showed it, and the Quick answer's second route to Calculate as if it were always there. Its test
+    matched a name by its first words, so "Show how this was calculated" passed for "Show", and it listed no setting.
+  - Wrong: the export line said what the app does not do (a pick resets on every language switch), and a reader could
+    not find the rest by name.
+  - Caught by: the separate review of this pull request.
+  - Decision: settled by the agent: each fixed in both languages from the code; the review's "No warnings." line is
+    never shown (the Warnings section only shows with a warning), so the guide says that instead. The test reads every
+    setting's name from labels.SETTINGS and checks each in bold, matches every name exactly unless its words take a
+    number or a name, checks that each tab's sections sit at the same place in both guides, and names 167 on-screen
+    names; it failed on a guide with two names taken out of bold and a planted new setting, then passed once restored.
+    The phone test gains a planted word drawn one letter per line, which its broken-word rule must report.

@@ -19,7 +19,7 @@ const blocks = computed(() => parseGuide(locale.value === 'es' ? es : en))
         {{ block.text }}
       </h3>
       <p v-else-if="block.kind === 'paragraph'" class="text-body">
-        {{ block.text }}
+        <template v-for="(part, i) in block.parts" :key="i"><strong v-if="part.bold">{{ part.text }}</strong><template v-else>{{ part.text }}</template></template>
       </p>
       <dl v-else class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 rounded-md border border-border bg-card p-3 text-body-compact">
         <template v-for="([label, value], i) in block.inputs" :key="`i${i}`">
