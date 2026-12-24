@@ -400,3 +400,30 @@ test.describe('at 1280 px', () => {
       await expectRows(page.locator(`[data-list="${list}"]`), 32, 36, `widened to 1280 px, ${list}`)
   })
 })
+
+// The broken-word rule fires: a word planted in a box one letter wide is drawn one letter per line and is reported,
+// and a short word planted whole on one line is not, however narrow its letters are.
+test.describe('the broken-word rule', () => {
+  test.use({ viewport: { width: 360, height: 800 } })
+
+  test('reports a word drawn one letter per line, and not a short word on one line', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('language', 'en'))
+    await page.route('**/api/last-inputs', route => route.fulfill({ json: { inputs: null } }))
+    await page.goto('/')
+    await expect(page.getByTestId('simple-form')).toBeVisible()
+    await page.evaluate(() => {
+      const broken = document.createElement('p')
+      broken.id = 'planted-broken'
+      broken.textContent = 'Hooping'
+      broken.style.cssText = 'width: 8px; font-size: 16px; word-break: break-all;'
+      const short = document.createElement('b')
+      short.id = 'planted-short'
+      short.textContent = 'fill'
+      short.style.cssText = 'font-size: 16px; white-space: nowrap;'
+      document.body.append(broken, short)
+    })
+    const report = await measure(page)
+    expect(report.broken.filter(line => line.includes('#planted-broken'))).toHaveLength(1)
+    expect(report.broken.filter(line => line.includes('#planted-short'))).toEqual([])
+  })
+})

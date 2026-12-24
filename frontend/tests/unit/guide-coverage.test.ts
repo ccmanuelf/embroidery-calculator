@@ -6,13 +6,19 @@ import en from '@/locales/en.json'
 import es from '@/locales/es.json'
 
 // The guide covers every part of the app (owner, Dec 24): every tab the app shows has its own sections, in both
-// languages, and the on-screen names of its controls appear in bold as the page writes them. A tab, a button or a field
-// added to the app without a word in the guide fails here.
+// languages, and the on-screen names of its controls appear in bold as the page writes them. What fails here: a tab
+// added to App.vue without its sections, a setting added to labels.SETTINGS without its name in bold, and a control
+// listed in NAMED whose words the guide does not give in bold. A new control is checked once its key is added to NAMED.
 const guides = { en, es } as const
 const guide = (lang: 'en' | 'es') => readFileSync(resolve(process.cwd(), `src/guide/${lang}.md`), 'utf8')
 const headings = (lang: 'en' | 'es') => parseGuide(guide(lang)).flatMap(block => (block.kind === 'heading' ? [block.text] : []))
 const bold = (lang: 'en' | 'es') => new Set(parseGuide(guide(lang)).flatMap(block => (block.kind === 'paragraph' ? block.parts.filter(p => p.bold).map(p => p.text) : [])))
 const pick = (messages: object, path: string): string => path.split('.').reduce<any>((at, key) => at[key], messages)
+
+// Every setting's on-screen name, as the backend's labels give it to the Settings and lists page, in each language.
+const labels = readFileSync(resolve(process.cwd(), '../backend/app/labels.py'), 'utf8')
+const settingsBlock = labels.slice(labels.indexOf('\nSETTINGS = {'), labels.indexOf('\n}\n', labels.indexOf('\nSETTINGS = {')))
+const settingNames = (lang: 'en' | 'es') => [...settingsBlock.split(`"${lang}": {`)[1].split('\n    },')[0].matchAll(/"\w+": "([^"]+)"/g)].map(m => m[1])
 
 // Each tab of App.vue and the guide sections that explain it, by the heading's place in the English and Spanish guides.
 const SECTIONS: Record<string, { en: string[], es: string[] }> = {
@@ -55,9 +61,16 @@ const NAMED = [
   'settings.groups.capacity', 'settings.groups.picture',
   'accounts.mode', 'accounts.soloMode', 'accounts.teamMode', 'accounts.firstAdmin', 'accounts.toTeam', 'accounts.toSolo', 'accounts.users',
   'accounts.add', 'accounts.role', 'accounts.active', 'accounts.setPassword', 'signIn.title', 'signIn.username', 'signIn.password',
-  'errors.too_many_tries',
+  'errors.too_many_tries', 'errors.wrong_sign_in', 'simple.empty', 'answer.empty', 'answer.product', 'answer.timeTitle',
+  'answer.peopleTitle', 'materials.title', 'calc.seeTheMath', 'calc.fold.show', 'calc.fold.hide', 'calc.fold.showMath',
+  'calc.fold.hideMath', 'result.warnings', 'job.file.reading', 'job.picture.reading',
 ]
-const words = (lang: 'en' | 'es', key: string) => pick(guides[lang], key).split('{')[0].split(' | ')[0].trim()
+// A key whose words take a number or a name is matched by its words before the placeholder; every other key exactly.
+const message = (lang: 'en' | 'es', key: string) => pick(guides[lang], key).split(' | ')[0]
+const words = (lang: 'en' | 'es', key: string) => message(lang, key).split('{')[0].trim()
+const named = (lang: 'en' | 'es', key: string, bolds: Set<string>) => (message(lang, key).includes('{')
+  ? [...bolds].some(text => text.startsWith(words(lang, key)))
+  : bolds.has(words(lang, key)))
 
 describe('the guide covers every part of the app', () => {
   it('has the sections of every tab the app shows, and no tab without them', () => {
@@ -68,16 +81,26 @@ describe('the guide covers every part of the app', () => {
       const shown = headings(lang)
       for (const sections of Object.values(SECTIONS))
         expect(sections[lang].filter(h => !shown.includes(h)), lang).toEqual([])
-      // The two guides have the same sections, in the same order.
+      // The two guides have the same number of sections.
       expect(shown.length).toBe(headings('en').length)
     }
+    // Each heading named above sits at the same place in both guides, so the sections come in the same order.
+    for (const sections of Object.values(SECTIONS))
+      expect(sections.es.map(h => headings('es').indexOf(h))).toEqual(sections.en.map(h => headings('en').indexOf(h)))
   })
 
   for (const lang of ['en', 'es'] as const) {
     it(`in ${lang}, names every tab and control in bold, as the page writes it`, () => {
-      const named = bold(lang)
-      const missing = NAMED.filter(key => ![...named].some(text => text.startsWith(words(lang, key))))
+      const bolds = bold(lang)
+      const missing = NAMED.filter(key => !named(lang, key, bolds))
       expect(missing).toEqual([])
+    })
+
+    it(`in ${lang}, names every setting in bold, as Settings and lists writes it`, () => {
+      const bolds = bold(lang)
+      // The parser found the whole list (49 settings on Dec 24), not an empty or cut one.
+      expect(settingNames(lang).length).toBeGreaterThanOrEqual(49)
+      expect(settingNames(lang).filter(name => !bolds.has(name))).toEqual([])
     })
 
     // The owner's friend looked for the DST file and the picture on the first screen: the Quick answer's section says

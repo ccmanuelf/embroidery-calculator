@@ -309,3 +309,20 @@ What reviews changed. One entry per change a review made, in the same commit as 
   - Caught by: CI's browser tests on this pull request.
   - Decision: settled by the agent: a text is broken when it is that narrow and drawn on more than one line; every
     other check of the phone test is unchanged.
+- **2026-12-24 — The guide fixes what the separate review found, and its test checks every setting and name exactly**
+  (pull request for guide coverage)
+  - Produced: a guide that said the export language follows the page "unless you pick the other", left 11 settings and
+    the answer's own headings and folds unnamed in bold, and left out Escape on the Undo note and the clear question,
+    both empty answers, the wrong sign-in message, the 30 tries per computer, a setting's own note, the message that
+    replaces the tabs when the app cannot start, the reading status and two character limits; Clear the order read as
+    if the sample showed it, and the Quick answer's second route to Calculate as if it were always there. Its test
+    matched a name by its first words, so "Show how this was calculated" passed for "Show", and it listed no setting.
+  - Wrong: the export line said what the app does not do (a pick resets on every language switch), and a reader could
+    not find the rest by name.
+  - Caught by: the separate review of this pull request.
+  - Decision: settled by the agent: each fixed in both languages from the code; the review's "No warnings." line is
+    never shown (the Warnings section only shows with a warning), so the guide says that instead. The test reads every
+    setting's name from labels.SETTINGS and checks each in bold, matches every name exactly unless its words take a
+    number or a name, checks that each tab's sections sit at the same place in both guides, and names 167 on-screen
+    names; it failed on a guide with two names taken out of bold and a planted new setting, then passed once restored.
+    The phone test gains a planted word drawn one letter per line, which its broken-word rule must report.
