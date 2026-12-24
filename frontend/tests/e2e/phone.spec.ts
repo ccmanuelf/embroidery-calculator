@@ -144,11 +144,48 @@ async function cutDropdowns(scope: Locator): Promise<string[]> {
 
 // Two made-up user names longer than the phone's name column, with no space in them (Mac check, Dec 24: a long name ran
 // into its role dropdown): one with hyphens, where a line can break, and one with none, which must still wrap.
-const LONG_NAME = 'example-very-long-user-name-for-the-phone'
+// Long enough that the phone's line (about 310 px at 360 px) cannot hold it, so its break after a hyphen is tested
+const LONG_NAME = 'example-very-long-user-name-for-the-phone-with-hyphens-all-along'
 const LONG_NAME_UNBROKEN = 'exampleverylongusernamewithnohyphensatallforthephone'
 
-// In each row of the users table, the name's drawn words (every line, when it wraps) end at least 8 px before the role
-// dropdown begins, and the two never overlap.
+// Team mode's made-up accounts, drawn by the Accounts tests at 360 px and at 1280 px: short names, a long hyphenated one,
+// one long word, and one person not active.
+const TEAM_USERS = [
+  { id: 1, username: 'admin', role: 'admin', active: true },
+  { id: 2, username: 'line-leader', role: 'creator', active: true },
+  { id: 3, username: 'planner', role: 'poweruser', active: false },
+  { id: 4, username: LONG_NAME, role: 'reader', active: true },
+  { id: 5, username: LONG_NAME_UNBROKEN, role: 'reader', active: true },
+  { id: 6, username: 'sweepadmin', role: 'admin', active: true },
+  { id: 7, username: 'example-poweruser', role: 'poweruser', active: true },
+]
+
+// Team mode's Accounts screen, drawn from TEAM_USERS, so the shared database stays in solo mode for the other tests.
+async function openTeamAccounts(page: Page, lang: 'en' | 'es', tabLabel: string) {
+  await page.addInitScript(l => localStorage.setItem('language', l), lang)
+  await page.route('**/api/me', route => route.fulfill({ json: { mode: 'team', signed_in: true, username: 'admin', role: 'admin' } }))
+  await page.route('**/api/users', route => route.fulfill({ json: TEAM_USERS }))
+  await page.goto('/')
+  await tab(page, tabLabel)
+  await expect(page.getByTestId('users-table')).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+}
+
+// Each active box's name starts with the word a phone shows beside it ("Active", "Activa"; WCAG 2.5.3, label in name)
+// and names the person; whether it is ticked says on or off.
+async function expectActiveBoxes(page: Page, w: { accounts: { activeOf: string } }) {
+  for (const user of TEAM_USERS) {
+    const box = page.getByRole('checkbox', { name: w.accounts.activeOf.replace('{name}', user.username), exact: true })
+    if (user.active)
+      await expect(box).toBeChecked()
+    else
+      await expect(box).not.toBeChecked()
+  }
+}
+
+// In each row of the users table, the name's drawn words (every line, when it wraps) keep at least 8 px clear of the
+// role dropdown and never overlap it: 8 px or more to its left when the two sit side by side (wider than a phone), or
+// 8 px or more above it when the phone stacks the row (the owner's "Fix all four", Dec 24).
 async function nameGaps(table: Locator): Promise<string[]> {
   return table.evaluate((root) => {
     const misses: string[] = []
@@ -161,12 +198,51 @@ async function nameGaps(table: Locator): Promise<string[]> {
       range.selectNodeContents(cell)
       const name = range.getBoundingClientRect()
       const box = role.getBoundingClientRect()
-      const gap = box.left - name.right
+      const sideBySide = name.bottom > box.top && name.top < box.bottom
+      const gap = sideBySide ? box.left - name.right : box.top - name.bottom
       const overlap = name.right > box.left && name.left < box.right && name.bottom > box.top && name.top < box.bottom
       if (overlap || gap < 8)
-        misses.push(`${Math.round(gap * 10) / 10} px "${(cell.textContent ?? '').trim()}"`)
+        misses.push(`${Math.round(gap * 10) / 10} px ${sideBySide ? 'beside' : 'above'} "${(cell.textContent ?? '').trim()}"`)
     }
     return misses
+  })
+}
+
+// Each user's name as the phone draws it, line by line (letters grouped by the line they are drawn on), with the most
+// lines it may take: the name's width on one line, in the cell's own font, over the table's width less the cell's
+// paddings and one letter's width (the most a line can leave unused when the name breaks inside a word), rounded up.
+// The table's width, not the cell's, so a name column squeezed to a sliver counts as a fault.
+async function nameLines(table: Locator): Promise<{ name: string, lines: string[], most: number }[]> {
+  return table.evaluate((root) => {
+    const out: { name: string, lines: string[], most: number }[] = []
+    for (const row of root.querySelectorAll('tbody tr')) {
+      const cell = row.querySelector('td')
+      const text = cell?.firstChild ? [...cell.childNodes].find(node => node.nodeType === Node.TEXT_NODE && node.textContent!.trim()) : undefined
+      if (!cell || !text)
+        continue
+      const raw = text.textContent!
+      const lines: { top: number, letters: string }[] = []
+      for (let i = 0; i < raw.length; i++) {
+        if (!raw[i]!.trim())
+          continue
+        const range = document.createRange()
+        range.setStart(text, i)
+        range.setEnd(text, i + 1)
+        const top = Math.round(range.getBoundingClientRect().top)
+        const line = lines.find(l => Math.abs(l.top - top) < 4)
+        if (line)
+          line.letters += raw[i]
+        else
+          lines.push({ top, letters: raw[i]! })
+      }
+      const style = getComputedStyle(cell)
+      const pen = document.createElement('canvas').getContext('2d')!
+      pen.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
+      const room = root.clientWidth - Number.parseFloat(style.paddingLeft) - Number.parseFloat(style.paddingRight)
+      const need = pen.measureText(raw.trim()).width
+      out.push({ name: raw.trim(), lines: lines.sort((a, b) => a.top - b.top).map(l => l.letters), most: Math.ceil(need / (room - Number.parseFloat(style.fontSize))) })
+    }
+    return out
   })
 }
 
@@ -317,24 +393,11 @@ for (const lang of ['en', 'es'] as const) {
     })
 
     test('Accounts in team mode fits the phone too', async ({ page }) => {
-      // Team mode's own screen, drawn from made-up accounts, so the shared database stays in solo mode for the other
-      // tests
-      await page.addInitScript(l => localStorage.setItem('language', l), lang)
-      await page.route('**/api/me', route => route.fulfill({ json: { mode: 'team', signed_in: true, username: 'admin', role: 'admin' } }))
-      await page.route('**/api/users', route => route.fulfill({ json: [
-        { id: 1, username: 'admin', role: 'admin', active: true },
-        { id: 2, username: 'line-leader', role: 'creator', active: true },
-        { id: 3, username: 'planner', role: 'poweruser', active: false },
-        { id: 4, username: LONG_NAME, role: 'reader', active: true },
-        { id: 5, username: LONG_NAME_UNBROKEN, role: 'reader', active: true },
-      ] }))
-      await page.goto('/')
-      await tab(page, w.tabs.accounts)
-      await expect(page.getByTestId('users-table')).toBeVisible()
+      await openTeamAccounts(page, lang, w.tabs.accounts)
       await check(page, 'accounts, team mode')
-      // Each user's role (five users) and the new account's role show whole, in the language's own words
+      // Each user's role (seven users) and the new account's role show whole, in the language's own words
       const accounts = page.getByTestId('accounts')
-      await expect(accounts.locator('select')).toHaveCount(6)
+      await expect(accounts.locator('select')).toHaveCount(8)
       await expect(page.getByLabel(w.accounts.roleOf.replace('{name}', 'planner'), { exact: true })).toHaveValue('poweruser')
       await page.evaluate(() => document.fonts.ready)
       expect.soft(await cutDropdowns(accounts), 'accounts, team mode: every dropdown shows its whole value').toEqual([])
@@ -343,8 +406,96 @@ for (const lang of ['en', 'es'] as const) {
       await expect(page.locator(`[data-user="${LONG_NAME_UNBROKEN}"]`)).toBeVisible()
       expect.soft(await nameGaps(page.getByTestId('users-table')), 'accounts, team mode: every name keeps 8 px or more from its role').toEqual([])
       expect.soft(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), 'accounts, team mode: no sideways page scroll').toBeLessThanOrEqual(0)
+      // Names wrap where they sensibly can (Mac check, Dec 24: "sweepadmin" drawn on 4 lines, "example-poweruser" on 7):
+      // a name that fits the phone's line is drawn on 1 line, a hyphenated one breaks only after a hyphen, and one long
+      // word breaks inside itself only as often as the line's width makes it
+      const drawn = await nameLines(page.getByTestId('users-table'))
+      expect(drawn.map(d => d.name).sort()).toEqual(['admin', 'example-poweruser', LONG_NAME, LONG_NAME_UNBROKEN, 'line-leader', 'planner', 'sweepadmin'].sort())
+      for (const short of ['admin', 'line-leader', 'planner', 'sweepadmin', 'example-poweruser'])
+        expect.soft(drawn.find(d => d.name === short)?.lines, `accounts, team mode: "${short}" on one line`).toEqual([short])
+      const hyphenated = drawn.find(d => d.name === LONG_NAME)!
+      expect.soft(hyphenated.lines.join(''), 'accounts, team mode: the hyphenated name, every letter drawn').toBe(LONG_NAME)
+      expect.soft(hyphenated.lines.length, `accounts, team mode: the hyphenated name wraps on a phone (${hyphenated.lines.join(' | ')})`).toBeGreaterThan(1)
+      expect.soft(hyphenated.lines.slice(0, -1).filter(line => !line.endsWith('-')), `accounts, team mode: the hyphenated name breaks only after a hyphen (${hyphenated.lines.join(' | ')})`).toEqual([])
+      const unbroken = drawn.find(d => d.name === LONG_NAME_UNBROKEN)!
+      expect.soft(unbroken.lines.length, `accounts, team mode: the long word on no more lines than it needs (${unbroken.lines.join(' | ')})`).toBeLessThanOrEqual(unbroken.most)
+      // The table itself needs no swipe either: the password field and its button are in reach (Mac check, Dec 24)
+      expect.soft(await page.getByTestId('users-table').evaluate(el => el.scrollWidth - el.clientWidth), 'accounts, team mode: no sideways scroll inside the table').toBeLessThanOrEqual(0)
+      await expectActiveBoxes(page, w)
     })
   })
+}
+
+// Wider than a phone, team mode's users table stays a table (review of the final recheck's pull request, Dec 24): the
+// column headings show (not moved into the rows), each person's row is drawn as a table row, the active box's own word
+// is hidden (its column heading says it), and every name keeps 8 px or more to the left of its role dropdown, the
+// side-by-side case of nameGaps.
+for (const lang of ['en', 'es'] as const) {
+  const w = words(lang)
+  test(`at 1280 px in ${lang}, Accounts in team mode keeps its table`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await openTeamAccounts(page, lang, w.tabs.accounts)
+    const table = page.getByTestId('users-table')
+    await expect(table.locator('thead tr')).toBeVisible()
+    // sr-only would leave the headings 1 px wide, placed absolutely and clipped to nothing: visible to Playwright, not to
+    // a reader
+    expect(await table.locator('thead').evaluate((el) => {
+      const box = el.getBoundingClientRect()
+      const style = getComputedStyle(el)
+      return { position: style.position, clipped: style.clip !== 'auto' && style.clip !== '', wide: box.width > 100, tall: box.height > 10 }
+    }), `1280 px in ${lang}: the column headings drawn, not sr-only`).toEqual({ position: 'static', clipped: false, wide: true, tall: true })
+    expect(await table.locator('thead th').allInnerTexts()).toEqual([w.signIn.username, w.accounts.role, w.accounts.active, w.signIn.password])
+    const rows = table.locator('tbody tr')
+    await expect(rows).toHaveCount(TEAM_USERS.length)
+    expect(await rows.evaluateAll(all => all.map(row => getComputedStyle(row).display)), `1280 px in ${lang}: each row drawn as a table row`).toEqual(TEAM_USERS.map(() => 'table-row'))
+    expect(await table.locator('label span').evaluateAll(all => all.map(span => getComputedStyle(span).display)), `1280 px in ${lang}: the active box's own word hidden`).toEqual(TEAM_USERS.map(() => 'none'))
+    expect.soft(await nameGaps(table), `1280 px in ${lang}: every name keeps 8 px or more to the left of its role`).toEqual([])
+    await expectActiveBoxes(page, w)
+  })
+}
+
+// The guide's worked examples (Mac check, Dec 24): at 360 px and at 1280 px, in English and in Spanish, every example box
+// fits the screen, nothing in it is wider than the box (scrollWidth within clientWidth, every label and value inside its
+// edges), and its last line, the expected answer, shows whole inside the box.
+for (const lang of ['en', 'es'] as const) {
+  const w = words(lang)
+  for (const width of [360, 1280]) {
+    test(`at ${width} px in ${lang}, every guide example box wraps and shows its last line`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 })
+      await page.addInitScript(l => localStorage.setItem('language', l), lang)
+      await page.route('**/api/last-inputs', route => route.fulfill({ json: { inputs: null } }))
+      await page.goto('/')
+      await tab(page, w.tabs.guide)
+      const boxes = page.getByTestId('guide').locator('dl')
+      await expect(boxes.first()).toBeVisible()
+      await page.evaluate(() => document.fonts.ready)
+      const count = await boxes.count()
+      expect(count, `${width} px in ${lang}: the guide's example boxes`).toBeGreaterThanOrEqual(5)
+      for (let n = 0; n < count; n++) {
+        const box = boxes.nth(n)
+        await box.scrollIntoViewIfNeeded()
+        const misses = await box.evaluate((dl) => {
+          const out: string[] = []
+          const edge = dl.getBoundingClientRect()
+          if (dl.scrollWidth > dl.clientWidth)
+            out.push(`box scrolls sideways: ${dl.scrollWidth} > ${dl.clientWidth}`)
+          if (edge.left < -0.5 || edge.right > window.innerWidth + 0.5)
+            out.push(`box off the screen: ${Math.round(edge.left)}..${Math.round(edge.right)}`)
+          for (const item of dl.querySelectorAll('dt, dd')) {
+            const at = item.getBoundingClientRect()
+            if (item.scrollWidth > item.clientWidth || at.left < edge.left - 0.5 || at.right > edge.right + 0.5)
+              out.push(`cut: "${(item.textContent ?? '').trim().slice(0, 40)}"`)
+          }
+          const last = dl.querySelector('dd:last-of-type')
+          const at = last?.getBoundingClientRect()
+          if (!last || !at || at.width <= 1 || at.height <= 1 || at.bottom > edge.bottom + 0.5 || at.top < edge.top - 0.5)
+            out.push('the last line (the expected answer) does not show whole')
+          return out
+        })
+        expect.soft(misses, `${width} px in ${lang}, example ${n + 1}`).toEqual([])
+      }
+    })
+  }
 }
 
 // Wider than a phone, the full planner's number fields sit in several columns, and every grey hint there still shows
