@@ -142,7 +142,7 @@ async function gridBoxes(grid: Locator) {
   return grid.evaluate((root) => {
     const box = (el: Element) => el.getBoundingClientRect()
     const header = root.querySelector('.ag-header-row-column')!
-    const rows = [...root.querySelectorAll('.ag-center-cols-container .ag-row')]
+    const rows = [...root.querySelectorAll('.ag-row[row-index]')]
       .map(row => ({ index: Number(row.getAttribute('row-index')), top: box(row).top, height: box(row).height }))
       .sort((a, b) => a.index - b.index)
     const cells = [...root.querySelectorAll('.ag-header-cell')].map(cell => box(cell).height)
@@ -177,7 +177,7 @@ async function gridOnPhone(page: Page, screen: string) {
     await expectRows(page.locator(`[data-list="${list}"]`), 48, 48, `${screen}, ${list}`)
   const machines = page.locator('[data-list="machines"]')
   for (const field of ['name', 'heads']) {
-    const cell = machines.locator(`.ag-center-cols-container .ag-row[row-index="0"] [col-id="${field}"]`)
+    const cell = machines.locator(`.ag-row[row-index="0"] [col-id="${field}"]`)
     const before = await cell.textContent()
     await cell.click()
     const editor = machines.locator('.ag-cell-inline-editing input')
