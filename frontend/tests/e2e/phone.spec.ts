@@ -12,13 +12,13 @@ import { expect, test } from '@playwright/test'
 //   own box);
 // - every visible button, link, field, dropdown and tab is at least 44 px tall, and an icon-only one 44 px wide too;
 // - no visible text is under 14 px;
-// - no word stands one letter per line;
+// - no word stands one letter per line, and every field is wide enough to show its whole value;
 // - the app's name in the header shows whole.
 
 const words = (lang: 'en' | 'es') => JSON.parse(readFileSync(fileURLToPath(new URL(`../../src/locales/${lang}.json`, import.meta.url)), 'utf8'))
 
-interface Report { overflow: number, wide: string[], tight: string[], small: string[], broken: string[], title: string[] }
-const clean: Report = { overflow: 0, wide: [], tight: [], small: [], broken: [], title: [] }
+interface Report { overflow: number, wide: string[], tight: string[], small: string[], broken: string[], narrow: string[], title: string[] }
+const clean: Report = { overflow: 0, wide: [], tight: [], small: [], broken: [], narrow: [], title: [] }
 
 // Measured in the page. Allowed, each with its reason:
 // - a checkbox or a radio button inside its label: the label is the tap target, and it is the box measured;
@@ -29,7 +29,7 @@ const clean: Report = { overflow: 0, wide: [], tight: [], small: [], broken: [],
 async function measure(page: Page): Promise<Report> {
   return page.evaluate(() => {
     const vw = window.innerWidth
-    const report = { overflow: Math.max(0, document.documentElement.scrollWidth - vw), wide: [] as string[], tight: [] as string[], small: [] as string[], broken: [] as string[], title: [] as string[] }
+    const report = { overflow: Math.max(0, document.documentElement.scrollWidth - vw), wide: [] as string[], tight: [] as string[], small: [] as string[], broken: [] as string[], narrow: [] as string[], title: [] as string[] }
     const visible = (el: Element) => {
       const box = el.getBoundingClientRect()
       const style = getComputedStyle(el)
@@ -82,6 +82,15 @@ async function measure(page: Page): Promise<Report> {
         const iconOnly = !el.matches('input, select, textarea') && !(el.textContent ?? '').trim()
         if (tbox.height < 44 || (iconOnly && tbox.width < 44))
           report.tight.push(`${Math.round(tbox.width)}x${Math.round(tbox.height)} ${name(el)}`)
+      }
+      // A field shows its whole value: the value, drawn in the field's own font, fits between its paddings
+      if (el instanceof HTMLInputElement && el.value && !['checkbox', 'radio', 'file', 'date', 'password'].includes(el.type)) {
+        const pen = document.createElement('canvas').getContext('2d')!
+        pen.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
+        const room = el.clientWidth - Number.parseFloat(style.paddingLeft) - Number.parseFloat(style.paddingRight)
+        const need = pen.measureText(el.value).width
+        if (need > room + 0.5)
+          report.narrow.push(`${Math.round(need)} > ${Math.round(room)} ${name(el)} "${el.value.slice(0, 30)}"`)
       }
     }
     const h1 = document.querySelector('header h1')
