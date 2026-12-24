@@ -68,11 +68,12 @@ async function measure(page: Page): Promise<Report> {
           continue
         if (size < 14)
           report.small.push(`${size}px ${name(el)}`)
-        // A word one letter per line: its text, longer than 3 letters, drawn narrower than about two letters
+        // A word one letter per line: a text holding a word of more than 3 letters, drawn narrower than about two
+        // letters (a bracket or a sign alone, as in "= ((", is no word)
         const range = document.createRange()
         range.selectNodeContents(node)
         const drawn = range.getBoundingClientRect()
-        if (text.length > 3 && drawn.width > 0 && drawn.width < size * 1.2)
+        if (/\p{L}{4}/u.test(text) && drawn.width > 0 && drawn.width < size * 1.2)
           report.broken.push(`${Math.round(drawn.width)}px wide ${name(el)}`)
       }
       if (el.matches('button, a[href], input:not([type="hidden"]), select, textarea, [role="tab"]')) {
@@ -172,9 +173,10 @@ for (const lang of ['en', 'es'] as const) {
       await form.locator('#job-name').fill(`Phone ${lang}`)
       await page.getByTestId('save').click()
       await expect(page.getByTestId('exports')).toBeVisible()
+      await openFolds(page.getByRole('tabpanel'))
+      // The clear question closes once the focus leaves it, so it is asked last
       await page.getByTestId('clear-order').click()
       await expect(page.getByTestId('clear-question')).toBeVisible()
-      await openFolds(page.getByRole('tabpanel'))
       await check(page, 'full planner, an order of one\'s own')
       await page.getByTestId('clear-keep').click()
 

@@ -91,3 +91,10 @@ watchEffect(() => {
     <Toaster :theme="isDark ? 'dark' : 'light'" />
   </div>
 </template>
+
+<style scoped>
+/* On a phone a toast's words are 14 px, not the toaster's own 13 px. */
+@container (max-width: 700px) {
+  :deep([data-sonner-toast][data-styled="true"]) { font-size: 14px; }
+}
+</style>

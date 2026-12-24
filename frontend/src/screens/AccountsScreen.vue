@@ -148,13 +148,16 @@ const change = (user: Account, what: { role?: Role, active?: boolean, password?:
                 />
               </td>
               <td class="py-1">
-                <input
-                  type="checkbox"
-                  class="size-4"
-                  :checked="user.active"
-                  :aria-label="t(user.active ? 'accounts.deactivate' : 'accounts.activate', { name: user.username })"
-                  @change="change(user, { active: !user.active })"
-                >
+                <!-- The label around the box is its 44 px tap target. -->
+                <label class="inline-flex size-11 cursor-pointer items-center justify-center">
+                  <input
+                    type="checkbox"
+                    class="size-4"
+                    :checked="user.active"
+                    :aria-label="t(user.active ? 'accounts.deactivate' : 'accounts.activate', { name: user.username })"
+                    @change="change(user, { active: !user.active })"
+                  >
+                </label>
               </td>
               <td class="flex gap-2 py-1">
                 <Input
