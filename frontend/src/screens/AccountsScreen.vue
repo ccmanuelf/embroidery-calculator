@@ -136,8 +136,9 @@ const change = (user: Account, what: { role?: Role, active?: boolean, password?:
           </thead>
           <tbody>
             <tr v-for="user in users" :key="user.id" class="border-t border-border" :data-user="user.username">
-              <!-- On a phone a long name wraps (at its hyphens, say) and keeps 8 px clear of the role dropdown. -->
-              <td class="py-1 @max-[700px]:pr-2 @max-[700px]:break-words">
+              <!-- On a phone a long name wraps, anywhere in it when it has no hyphen or space, and keeps 8 px clear of the
+                   role dropdown (overflow-wrap: anywhere lets the cell shrink below the name's width; break-word does not). -->
+              <td class="py-1 @max-[700px]:pr-2 @max-[700px]:wrap-anywhere">
                 {{ user.username }}
               </td>
               <td class="py-1">
