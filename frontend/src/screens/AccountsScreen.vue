@@ -123,13 +123,15 @@ const change = (user: Account, what: { role?: Role, active?: boolean, password?:
         <table role="table" class="w-full text-body @max-[700px]:block">
           <thead role="rowgroup" class="text-label text-muted-foreground @max-[700px]:sr-only">
             <tr role="row">
-              <th role="columnheader" class="py-1 text-left">
+              <!-- Each column but the last keeps 12 px on its right (pr-3), heading and cells alike, so no heading or control
+                   touches the next one beside it. -->
+              <th role="columnheader" class="py-1 pr-3 text-left">
                 {{ t('signIn.username') }}
               </th>
-              <th role="columnheader" class="py-1 text-left">
+              <th role="columnheader" class="py-1 pr-3 text-left">
                 {{ t('accounts.role') }}
               </th>
-              <th role="columnheader" class="py-1 text-left">
+              <th role="columnheader" class="py-1 pr-3 text-left">
                 {{ t('accounts.active') }}
               </th>
               <th role="columnheader" class="py-1 text-left">
@@ -145,24 +147,27 @@ const change = (user: Account, what: { role?: Role, active?: boolean, password?:
               class="border-t border-border @max-[700px]:flex @max-[700px]:flex-wrap @max-[700px]:items-center @max-[700px]:gap-x-3 @max-[700px]:gap-y-2 @max-[700px]:py-2"
               :data-user="user.username"
             >
-              <!-- Wider than a phone the name keeps 12 px clear of the role dropdown beside it, a long one-word name
-                   included. On a phone the name has the row's whole width: a long name wraps at its hyphens or spaces,
+              <!-- Wider than a phone the name keeps 12 px clear of the role dropdown beside it, and a long name wraps
+                   (overflow-wrap: anywhere, which lets the table narrow its column) rather than pressing the role column:
+                   at its hyphens or spaces first, inside a word only when one word is wider than the column. On a phone the name has the row's whole width: a long name wraps at its hyphens or spaces,
                    and inside a word only when one word is wider than the line (overflow-wrap: break-word, min-width 0
                    so the row cannot be widened by it). -->
-              <td role="cell" class="py-1 pr-3 @max-[700px]:min-w-0 @max-[700px]:basis-full @max-[700px]:wrap-break-word">
+              <td role="cell" class="py-1 pr-3 @min-[700px]:wrap-anywhere @max-[700px]:min-w-0 @max-[700px]:basis-full @max-[700px]:wrap-break-word">
                 {{ user.username }}
               </td>
-              <td role="cell" class="py-1">
-                <!-- On a phone the dropdown is as wide as its longest role, so the row cannot squeeze it unreadable. -->
+              <td role="cell" class="py-1 @min-[700px]:pr-3">
+                <!-- At every width the dropdown is as wide as its longest role (w-auto, set for each side of the phone
+                     break so it wins over the field's own w-full), so neither a phone's row nor a long name beside it can
+                     squeeze a role unreadable. -->
                 <NativeSelect
-                  class="@max-[700px]:w-auto"
+                  class="@max-[700px]:w-auto @min-[700px]:w-auto"
                   :model-value="user.role"
                   :options="roleOptions"
                   :aria-label="t('accounts.roleOf', { name: user.username })"
                   @update:model-value="role => change(user, { role: role as Role })"
                 />
               </td>
-              <td role="cell" class="py-1">
+              <td role="cell" class="py-1 @min-[700px]:pr-3">
                 <!-- On a phone, the label around the box is its 44 px tap target, and it shows the column's word. The box's
                      name starts with that same word and names the person; whether it is ticked says on or off. -->
                 <label class="inline-flex cursor-pointer items-center @max-[700px]:min-h-11 @max-[700px]:min-w-11 @max-[700px]:gap-2">

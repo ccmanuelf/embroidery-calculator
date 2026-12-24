@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import en from '@/guide/en.md?raw'
 import es from '@/guide/es.md?raw'
-import { parseGuide } from '@/guide/parse'
+import { keepTogether, parseGuide } from '@/guide/parse'
 
 const { t, locale } = useI18n()
 const blocks = computed(() => parseGuide(locale.value === 'es' ? es : en))
@@ -24,18 +24,18 @@ const blocks = computed(() => parseGuide(locale.value === 'es' ? es : en))
       <dl v-else class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 rounded-md border border-border bg-card p-3 text-body-compact">
         <template v-for="([label, value], i) in block.inputs" :key="`i${i}`">
           <dt class="text-muted-foreground">
-            {{ label }}
+            <template v-for="(run, r) in keepTogether(label)" :key="r"><span v-if="run.keep" class="whitespace-nowrap">{{ run.text }}</span><template v-else>{{ run.text }}</template></template>
           </dt>
           <dd class="tabular-nums">
-            {{ value }}
+            <template v-for="(run, r) in keepTogether(value)" :key="r"><span v-if="run.keep" class="whitespace-nowrap">{{ run.text }}</span><template v-else>{{ run.text }}</template></template>
           </dd>
         </template>
         <template v-for="([label, value], i) in block.expects" :key="`e${i}`">
           <dt class="font-semibold">
-            {{ label }}
+            <template v-for="(run, r) in keepTogether(label)" :key="r"><span v-if="run.keep" class="whitespace-nowrap">{{ run.text }}</span><template v-else>{{ run.text }}</template></template>
           </dt>
           <dd class="font-semibold tabular-nums">
-            {{ value }}
+            <template v-for="(run, r) in keepTogether(value)" :key="r"><span v-if="run.keep" class="whitespace-nowrap">{{ run.text }}</span><template v-else>{{ run.text }}</template></template>
           </dd>
         </template>
       </dl>

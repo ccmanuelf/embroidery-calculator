@@ -208,6 +208,41 @@ async function nameGaps(table: Locator): Promise<string[]> {
   })
 }
 
+// Wider than a phone, every two neighbours in the users table keep 8 px or more between them (review of the last four
+// spots, Dec 24: at 700 px and wider "Active" touched "Password", and each role dropdown touched its active box, 0 px
+// apart): each column heading's drawn words and the next heading's, and in each row the role dropdown, the active box,
+// the new password field and its button, each to the next one beside it. Two neighbours count only when they sit side
+// by side (they share some height); the phone's stacked rows are left to nameGaps and the phone test.
+async function columnGaps(table: Locator): Promise<string[]> {
+  return table.evaluate((root) => {
+    const misses: string[] = []
+    const drawn = (el: Element) => {
+      const range = document.createRange()
+      range.selectNodeContents(el)
+      return range.getBoundingClientRect()
+    }
+    const pairs = (boxes: { what: string, box: DOMRect }[]) => {
+      for (let i = 0; i + 1 < boxes.length; i++) {
+        const [a, b] = [boxes[i]!, boxes[i + 1]!]
+        if (a.box.width <= 1 || b.box.width <= 1 || !(a.box.bottom > b.box.top && a.box.top < b.box.bottom))
+          continue
+        const gap = b.box.left - a.box.right
+        if (gap < 8)
+          misses.push(`${Math.round(gap * 10) / 10} px between ${a.what} and ${b.what}`)
+      }
+    }
+    const head = root.querySelector('thead')
+    if (head && getComputedStyle(head).position !== 'absolute')
+      pairs([...head.querySelectorAll('th')].map(th => ({ what: `heading "${th.textContent!.trim()}"`, box: drawn(th) })))
+    for (const row of root.querySelectorAll('tbody tr')) {
+      const who = row.getAttribute('data-user')
+      const controls = [row.querySelector('select'), row.querySelector('input[type="checkbox"]'), row.querySelector('input[type="password"]'), row.querySelector('button')]
+      pairs(controls.filter(el => el).map(el => ({ what: `${el!.tagName.toLowerCase()}${el!.getAttribute('type') ? `[${el!.getAttribute('type')}]` : ''} of "${who}"`, box: el!.getBoundingClientRect() })))
+    }
+    return misses
+  })
+}
+
 // Each user's name as the phone draws it, line by line (letters grouped by the line they are drawn on), with the most
 // lines it may take: the name's width on one line, in the cell's own font, over the table's width less the cell's
 // paddings and one letter's width (the most a line can leave unused when the name breaks inside a word), rounded up.
@@ -450,8 +485,50 @@ for (const lang of ['en', 'es'] as const) {
     expect(await rows.evaluateAll(all => all.map(row => getComputedStyle(row).display)), `1280 px in ${lang}: each row drawn as a table row`).toEqual(TEAM_USERS.map(() => 'table-row'))
     expect(await table.locator('label span').evaluateAll(all => all.map(span => getComputedStyle(span).display)), `1280 px in ${lang}: the active box's own word hidden`).toEqual(TEAM_USERS.map(() => 'none'))
     expect.soft(await nameGaps(table), `1280 px in ${lang}: every name keeps 8 px or more to the left of its role`).toEqual([])
+    expect.soft(await columnGaps(table), `1280 px in ${lang}: every two neighbouring headings and controls keep 8 px or more`).toEqual([])
     await expectActiveBoxes(page, w)
   })
+}
+
+// Wider than a phone, a very long name wraps instead of squeezing the role column (Mac recheck at 1280 px, Dec 24: the
+// one-word name pressed the role dropdowns until "Usuario avanzado" was cut). At 1920, 1280, 900 and 720 px, in English
+// and in Spanish, with the 52-letter name and the long hyphenated one: every role dropdown in the users table is wide enough
+// for every role's words, the one it shows and the ones it can be changed to (in its own font, between its paddings,
+// with 20 px for its arrow), each name keeps 8 px or more to the left of its role, every two neighbouring headings and
+// controls keep 8 px or more (columnGaps), and neither the page nor the table scrolls sideways.
+for (const lang of ['en', 'es'] as const) {
+  const w = words(lang)
+  for (const width of [1920, 1280, 900, 720]) {
+    test(`at ${width} px in ${lang}, a very long name wraps and every role shows whole`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 })
+      await openTeamAccounts(page, lang, w.tabs.accounts)
+      const table = page.getByTestId('users-table')
+      await expect(table.locator('thead tr')).toBeVisible()
+      await expect(table.locator(`[data-user="${LONG_NAME_UNBROKEN}"]`)).toBeVisible()
+      expect(LONG_NAME_UNBROKEN).toHaveLength(52)
+      const cut = await table.evaluate((root) => {
+        const misses: string[] = []
+        for (const el of root.querySelectorAll('select')) {
+          const style = getComputedStyle(el)
+          const pen = document.createElement('canvas').getContext('2d')!
+          pen.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
+          const room = el.clientWidth - Number.parseFloat(style.paddingLeft) - Number.parseFloat(style.paddingRight) - 20
+          for (const option of el.options) {
+            const need = pen.measureText(option.textContent!.trim()).width
+            if (need > room + 0.5)
+              misses.push(`${Math.round(need)} > ${Math.round(room)} ${el.getAttribute('aria-label')}: "${option.textContent!.trim()}"`)
+          }
+        }
+        return misses
+      })
+      await expect(table.locator('select')).toHaveCount(TEAM_USERS.length)
+      expect.soft(cut, `${width} px in ${lang}: every role's words fit every role dropdown`).toEqual([])
+      expect.soft(await nameGaps(table), `${width} px in ${lang}: every name keeps 8 px or more to the left of its role`).toEqual([])
+      expect.soft(await columnGaps(table), `${width} px in ${lang}: every two neighbouring headings and controls keep 8 px or more`).toEqual([])
+      expect.soft(await table.evaluate(el => el.scrollWidth - el.clientWidth), `${width} px in ${lang}: no sideways scroll inside the table`).toBeLessThanOrEqual(0)
+      expect.soft(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), `${width} px in ${lang}: no sideways page scroll`).toBeLessThanOrEqual(0)
+    })
+  }
 }
 
 // The guide's worked examples (Mac check, Dec 24): at 360 px and at 1280 px, in English and in Spanish, every example box
@@ -494,6 +571,63 @@ for (const lang of ['en', 'es'] as const) {
         })
         expect.soft(misses, `${width} px in ${lang}, example ${n + 1}`).toEqual([])
       }
+    })
+  }
+}
+
+// In the guide's example boxes a number stays on the line of the word after it, its unit or the thing it counts (Mac
+// recheck, Dec 24: 17 values split in English and 26 in Spanish, such as "1,211.7 / pieces" and "1 / person"). At
+// 360 px and 1280 px, in both languages, every label and value of every box is split into its words; for each word that
+// is a number ("1,211.7", "48%", "(1", "-74.67"), its first letter and the last letter of the next word are drawn on
+// one line.
+for (const lang of ['en', 'es'] as const) {
+  const w = words(lang)
+  for (const width of [360, 1280]) {
+    test(`at ${width} px in ${lang}, every number in a guide example box shares its line with the word after it`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 })
+      await page.addInitScript(l => localStorage.setItem('language', l), lang)
+      await page.route('**/api/last-inputs', route => route.fulfill({ json: { inputs: null } }))
+      await page.goto('/')
+      await tab(page, w.tabs.guide)
+      const guide = page.getByTestId('guide')
+      await expect(guide.locator('dl').first()).toBeVisible()
+      await page.evaluate(() => document.fonts.ready)
+      const found = await guide.evaluate((root) => {
+        const split: string[] = []
+        let pairs = 0
+        for (const item of root.querySelectorAll('dl dt, dl dd')) {
+          // The item's letters, each with the text node and offset it is drawn from
+          const letters: { node: Text, at: number }[] = []
+          let text = ''
+          const walker = document.createTreeWalker(item, NodeFilter.SHOW_TEXT)
+          for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
+            for (let at = 0; at < node.data.length; at++)
+              letters.push({ node, at })
+            text += node.data
+          }
+          const top = (i: number) => {
+            const range = document.createRange()
+            range.setStart(letters[i]!.node, letters[i]!.at)
+            range.setEnd(letters[i]!.node, letters[i]!.at + 1)
+            return range.getClientRects()[0]?.top ?? Number.NaN
+          }
+          const tokens = [...text.matchAll(/\S+/g)]
+          for (let n = 0; n + 1 < tokens.length; n++) {
+            const word = tokens[n]!
+            if (!/^[(\-\u2212]?\d/.test(word[0]))
+              continue
+            const next = tokens[n + 1]!
+            pairs++
+            const first = top(word.index!)
+            const last = top(next.index! + next[0].length - 1)
+            if (!(Math.abs(first - last) < 4))
+              split.push(`"${word[0]} / ${next[0]}" in "${text.trim().replace(/\s+/g, ' ').slice(0, 60)}"`)
+          }
+        }
+        return { split, pairs }
+      })
+      expect(found.pairs, `${width} px in ${lang}: numbers measured in the guide's example boxes`).toBeGreaterThanOrEqual(40)
+      expect.soft(found.split, `${width} px in ${lang}: a number split from the word after it`).toEqual([])
     })
   }
 }

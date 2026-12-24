@@ -359,3 +359,24 @@ What reviews changed. One entry per change a review made, in the same commit as 
     mode at 1280 px in English and Spanish: the headings drawn (not sr-only), each row a table row, the box's own word
     hidden, every name 8 px or more left of its role, and each box found by its new name, ticked or not as the person
     is active.
+- **2026-12-24 — A guide number stays on the line of its unit, and a very long name no longer cuts the roles** (pull
+  request for the last four spots, the owner's "Fix all four, then done")
+  - Produced: at 360 px the guide's example boxes broke a value between its number and the word after it ("1,211.7 /
+    pieces", "1 / person"; 16 in English and 27 in Spanish in this headless Chromium, 17 and 26 on the owner's
+    computer); and wider than a phone, team mode's Accounts let the 52-letter name keep its full width, which pressed
+    every role dropdown to 33 px, so "PowerUser" and "Usuario avanzado" were cut.
+  - Wrong: a number read without the thing it counts, and a role a reader cannot read in the box that sets it.
+  - Caught by: the owner's final recheck on their own computer.
+  - Decision: settled by the agent, at the owner's "Fix all four, then done": in every example box's label and value,
+    each number and the word after it are drawn in one no-wrap run at render time (`keepTogether` in
+    `src/guide/parse.ts`); the guide's text is unchanged, its characters and their tests the same. Every role dropdown
+    in the users table is as wide as its longest role at every width (`w-auto`, as the phone already had), and wider
+    than a phone a long name wraps (`overflow-wrap: anywhere`, at its hyphens first) instead of widening its column;
+    the phone's stacked rows are as before. Two browser checks, shown failing on main in CI first: the guide's numbers
+    at 360 px and 1280 px in both languages, and Accounts at 1280 px and 900 px in both languages, both long names
+    shown, every role's words fitting every role dropdown, 8 px or more from each name to its role, and no sideways
+    scroll. The tests' commit message gave English as 26 splits; the run shows 16.
+    The pull request's review added two more: wider than a phone, "Active" touched "Password" and each role dropdown its
+    active box (0 px, already so on main), so every column but the last keeps 12 px on its right, heading and cells
+    alike, checked at 720, 900, 1280 and 1920 px in both languages (shown failing in CI first), the phone's rows as
+    before; and a unit test shows `keepTogether` gives every example label and value of both guides back unchanged.

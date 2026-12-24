@@ -14,6 +14,41 @@ export function guideParts(paragraph: string): GuidePart[] {
   return paragraph.split(/\*\*(.+?)\*\*/).map((text, i) => ({ text, bold: i % 2 === 1 })).filter(part => part.text)
 }
 
+// A number in an example box ("1,211.7", "48%", "(1", "-74.67") is drawn on the line of the word after it, its unit
+// or the thing it counts, so a narrow box never shows "1,211.7" on one line and "pieces" on the next. The guide's text is
+// untouched: the parts joined are the same characters, and the screen only keeps each run on one line.
+const NUMBER = /^[(\-\u2212]?\d/
+
+/** An example's label or value split into runs; a `keep` run (a number and the word after it) is drawn on one line. */
+export interface GuideRun { text: string, keep: boolean }
+
+export function keepTogether(text: string): GuideRun[] {
+  const pieces = text.split(/(\s+)/)
+  const runs: GuideRun[] = []
+  const plain = (piece: string) => {
+    const last = runs.at(-1)
+    if (last && !last.keep)
+      last.text += piece
+    else if (piece)
+      runs.push({ text: piece, keep: false })
+  }
+  const followed = (n: number) => n % 2 === 0 && NUMBER.test(pieces[n]!) && !!pieces[n + 2]
+  for (let n = 0; n < pieces.length;) {
+    if (followed(n)) {
+      let end = n + 2
+      while (followed(end))
+        end += 2
+      runs.push({ text: pieces.slice(n, end + 1).join(''), keep: true })
+      n = end + 1
+    }
+    else {
+      plain(pieces[n]!)
+      n++
+    }
+  }
+  return runs
+}
+
 export type GuideBlock =
   | { kind: 'heading', text: string }
   | { kind: 'paragraph', text: string, parts: GuidePart[] }
