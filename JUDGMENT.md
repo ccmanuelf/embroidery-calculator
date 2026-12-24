@@ -250,3 +250,15 @@ What reviews changed. One entry per change a review made, in the same commit as 
     1500 px (32 px and 36 px) and at 360 px in English and Spanish (48 px), with the row and grid measures shared by
     both browser test files; the unit test fails a phone variable set anywhere under `src/design-system` outside
     `grid-theme.css`'s phone block (shown failing on a temporary edit to each of its three files).
+- **2026-12-24 — On a phone, Accounts' role dropdowns and the planner's grey hints show whole** (pull request #27)
+  - Produced: at 360 px, team mode's users table squeezed each user's role dropdown to about 20 px wide in Spanish and
+    27 px in English; and a planner field in the phone's two columns left 121 px for its grey hint, so "Predeterminado:
+    1" (126 px) lost part of its last digit, as did "Calculated: 33,333" (122 px) in English.
+  - Wrong: the role could not be read, and a default or a calculated figure showed cut, so a reader could take a
+    15 for a 1.
+  - Caught by: the owner's recheck on a Mac at 360 px in both languages.
+  - Decision: the owner's "Fix all five" (Dec 23). Settled by the agent: on a phone (700 px wide or less) each role
+    dropdown is as wide as its longest role (the table already scrolls in its own box), and a planner field that shows a
+    hint takes the whole row; fields with no hint keep two columns, and wider screens are unchanged. The phone browser
+    test now measures every empty field's hint against its box, and in team mode's Accounts each dropdown's picked
+    words with room for its arrow; both checks were pushed alone first and failed in CI on main's code.

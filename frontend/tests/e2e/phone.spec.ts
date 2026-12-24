@@ -13,13 +13,15 @@ import { expectResultGrids, expectRows, gridBoxes } from './helpers'
 //   own box);
 // - every visible button, link, field, dropdown and tab is at least 44 px tall, and an icon-only one 44 px wide too;
 // - no visible text is under 14 px;
-// - no word stands one letter per line, and every field is wide enough to show its whole value;
+// - no word stands one letter per line, and every field is wide enough to show its whole value, and its grey hint
+//   (the placeholder an empty field shows, such as "Default: 1") whole, last digit included;
 // - the app's name in the header shows whole.
+// In team mode's Accounts, every dropdown (a user's role, the new account's role) shows its whole value too.
 
 const words = (lang: 'en' | 'es') => JSON.parse(readFileSync(fileURLToPath(new URL(`../../src/locales/${lang}.json`, import.meta.url)), 'utf8'))
 
-interface Report { overflow: number, wide: string[], tight: string[], small: string[], broken: string[], narrow: string[], title: string[] }
-const clean: Report = { overflow: 0, wide: [], tight: [], small: [], broken: [], narrow: [], title: [] }
+interface Report { overflow: number, wide: string[], tight: string[], small: string[], broken: string[], narrow: string[], hint: string[], title: string[] }
+const clean: Report = { overflow: 0, wide: [], tight: [], small: [], broken: [], narrow: [], hint: [], title: [] }
 
 // Measured in the page. Allowed, each with its reason:
 // - a checkbox or a radio button inside its label: the label is the tap target, and it is the box measured;
@@ -32,7 +34,7 @@ const clean: Report = { overflow: 0, wide: [], tight: [], small: [], broken: [],
 async function measure(page: Page): Promise<Report> {
   return page.evaluate(() => {
     const vw = window.innerWidth
-    const report = { overflow: Math.max(0, document.documentElement.scrollWidth - vw), wide: [] as string[], tight: [] as string[], small: [] as string[], broken: [] as string[], narrow: [] as string[], title: [] as string[] }
+    const report = { overflow: Math.max(0, document.documentElement.scrollWidth - vw), wide: [] as string[], tight: [] as string[], small: [] as string[], broken: [] as string[], narrow: [] as string[], hint: [] as string[], title: [] as string[] }
     const visible = (el: Element) => {
       const box = el.getBoundingClientRect()
       const style = getComputedStyle(el)
@@ -95,11 +97,47 @@ async function measure(page: Page): Promise<Report> {
         if (need > room + 0.5)
           report.narrow.push(`${Math.round(need)} > ${Math.round(room)} ${name(el)} "${el.value.slice(0, 30)}"`)
       }
+      // An empty field's grey hint shows whole too, drawn in the field's own font (a placeholder takes it), so a number
+      // in it ("Predeterminado: 1") never loses its last digit to the box's edge (Mac check at 360 px, Dec 23). It is
+      // broad on purpose: every placeholder is measured, text hints such as product and description included, since
+      // a Spanish hint that doesn't fit its box on a phone is a fault too
+      if (el instanceof HTMLInputElement && !el.value && el.placeholder && !['checkbox', 'radio', 'file', 'date', 'password'].includes(el.type)) {
+        const pen = document.createElement('canvas').getContext('2d')!
+        pen.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
+        const room = el.clientWidth - Number.parseFloat(style.paddingLeft) - Number.parseFloat(style.paddingRight)
+        const need = pen.measureText(el.placeholder).width
+        if (need > room + 0.5)
+          report.hint.push(`${Math.round(need)} > ${Math.round(room)} ${name(el)} "${el.placeholder.slice(0, 40)}"`)
+      }
     }
     const h1 = document.querySelector('header h1')
     if (!h1 || h1.scrollWidth > h1.clientWidth)
       report.title.push(h1 ? `${h1.scrollWidth} > ${h1.clientWidth} ${name(h1)}` : 'no title')
     return report
+  })
+}
+
+// Every visible dropdown in the scope shows its whole value: the picked option's words, in the dropdown's own font,
+// fit between its paddings with room left for its arrow (Chromium draws it 15 px wide with 4 px on each side; 20 px
+// is allowed here). The Mac check at 360 px, Dec 23, found Accounts' role dropdowns squeezed to about 20 px in Spanish
+// and 27 px in English, the role unreadable.
+async function cutDropdowns(scope: Locator): Promise<string[]> {
+  return scope.evaluate((root) => {
+    const misses: string[] = []
+    for (const el of root.querySelectorAll('select')) {
+      const box = el.getBoundingClientRect()
+      if (box.width <= 1 || box.height <= 1 || getComputedStyle(el).visibility === 'hidden')
+        continue
+      const style = getComputedStyle(el)
+      const words = el.selectedOptions[0]?.textContent?.trim() ?? ''
+      const pen = document.createElement('canvas').getContext('2d')!
+      pen.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
+      const room = el.clientWidth - Number.parseFloat(style.paddingLeft) - Number.parseFloat(style.paddingRight) - 20
+      const need = pen.measureText(words).width
+      if (!words || need > room + 0.5)
+        misses.push(`${Math.round(need)} > ${Math.round(room)} ${el.getAttribute('aria-label') || el.id}: "${words}"`)
+    }
+    return misses
   })
 }
 
@@ -263,6 +301,12 @@ for (const lang of ['en', 'es'] as const) {
       await tab(page, w.tabs.accounts)
       await expect(page.getByTestId('users-table')).toBeVisible()
       await check(page, 'accounts, team mode')
+      // Each user's role and the new account's role show whole, in the language's own words
+      const accounts = page.getByTestId('accounts')
+      await expect(accounts.locator('select')).toHaveCount(4)
+      await expect(page.getByLabel(w.accounts.roleOf.replace('{name}', 'planner'), { exact: true })).toHaveValue('poweruser')
+      await page.evaluate(() => document.fonts.ready)
+      expect.soft(await cutDropdowns(accounts), 'accounts, team mode: every dropdown shows its whole value').toEqual([])
     })
   })
 }

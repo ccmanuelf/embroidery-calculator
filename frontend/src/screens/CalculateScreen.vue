@@ -914,7 +914,7 @@ const oneRunNames = computed(() => Object.keys(view.value?.one_run_changes ?? {}
               </div>
             </div>
             <div class="fields">
-              <div v-for="o in logoFields" :key="o.key" class="f" :class="{ next: isNext(o.key) }">
+              <div v-for="o in logoFields" :key="o.key" class="f" :class="{ next: isNext(o.key), hinted: !o.required }">
                 <label :for="`job-${o.key}`">{{ o.label }}<i v-if="o.required" aria-hidden="true">*</i></label>
                 <input
                   :id="`job-${o.key}`"
@@ -1026,7 +1026,7 @@ const oneRunNames = computed(() => Object.keys(view.value?.one_run_changes ?? {}
               </div>
             </div>
             <div class="fields">
-              <div v-for="o in floorFields" :key="o.key" class="f">
+              <div v-for="o in floorFields" :key="o.key" class="f hinted">
                 <label :for="`job-${o.key}`">{{ o.label }}</label>
                 <input
                   :id="`job-${o.key}`"
@@ -1053,7 +1053,7 @@ const oneRunNames = computed(() => Object.keys(view.value?.one_run_changes ?? {}
               </div>
             </div>
             <div class="fields">
-              <div v-for="o in stabilizerFields" :key="o.key" class="f">
+              <div v-for="o in stabilizerFields" :key="o.key" class="f hinted">
                 <label :for="`job-${o.key}`">{{ o.label }}</label>
                 <input
                   :id="`job-${o.key}`"
@@ -1177,6 +1177,9 @@ const oneRunNames = computed(() => Object.keys(view.value?.one_run_changes ?? {}
 @container (max-width: 700px) {
   .panel { padding: 14px; border-radius: var(--radius); }
   .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* A field with a grey hint in its box ("Predeterminado: 15", "Calculated: 123,456") takes the whole row, so the
+     hint shows whole, last digit included; half a 360 px row leaves 121 px, and the Spanish defaults need 126 px */
+  .fields > .f.hinted { grid-column: 1 / -1; }
   .crow { grid-template-columns: minmax(0, 1fr) auto; }
   .crow > .f:nth-child(2) { grid-column: 1; }
   .gbar { gap: 8px; padding-block: 8px 0; }

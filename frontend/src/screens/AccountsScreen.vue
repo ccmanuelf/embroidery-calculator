@@ -140,7 +140,9 @@ const change = (user: Account, what: { role?: Role, active?: boolean, password?:
                 {{ user.username }}
               </td>
               <td class="py-1">
+                <!-- On a phone the dropdown is as wide as its longest role, so the table cannot squeeze it unreadable. -->
                 <NativeSelect
+                  class="@max-[700px]:w-auto"
                   :model-value="user.role"
                   :options="roleOptions"
                   :aria-label="t('accounts.roleOf', { name: user.username })"
