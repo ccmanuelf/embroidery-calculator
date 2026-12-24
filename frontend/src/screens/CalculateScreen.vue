@@ -688,7 +688,7 @@ const machineHeads = computed(() => (lists.value.machines.find(row => row.id ===
 const operatorOn = computed(() => Boolean('operator_model_on' in oneRun ? oneRun.operator_model_on : store.settings?.settings.operator_model_on?.value))
 const headsPerOperator = computed(() => ('heads_per_operator' in oneRun ? oneRun.heads_per_operator : store.settings?.settings.heads_per_operator?.value) as number | string | undefined)
 const bobbinLife = computed<number | null>(() => view.value?.output?.cross_check?.bobbin_lasts_stitches ?? null)
-type NumberField = { key: keyof Inputs, label: string, required?: boolean, placeholder?: string, hint?: string }
+type NumberField = { key: keyof Inputs, label: string, required?: boolean, placeholder?: string, hint?: string, wide?: boolean }
 const requiredField = (key: RequiredField): NumberField => ({ key, label: t(`job.${key}`), required: true })
 // The inputs in the order a job reaches the embroidery floor (owner, Dec 20): the logo (from the design file), then
 // the order (how many, by when), then the floor (the machine, its speed, who tends it, how it is hooped).
@@ -706,7 +706,8 @@ const floorFields = computed<NumberField[]>(() => [
   { key: 'pieces_per_hoop', label: t('job.piecesPerHoop'), placeholder: '1' },
   { key: 'compare_heads', label: t('job.compareHeads'), placeholder: String(machineHeads.value ?? '') },
   // A typed bobbin life replaces the calculated one for bobbin change time, and the result marks it as typed.
-  { key: 'bobbin_stitches', label: t('job.bobbinStitches'), hint: bobbinLife.value === null
+  // Its hint ("Calculated from the bobbin", 184 px) is longer than one column, so the field takes two (wide).
+  { key: 'bobbin_stitches', label: t('job.bobbinStitches'), wide: true, hint: bobbinLife.value === null
     ? t('job.bobbinCalculatedPlain')
     : t('job.bobbinCalculated', { value: numberFormat(locale.value)(bobbinLife.value, 0) }) },
 ])
@@ -1026,7 +1027,7 @@ const oneRunNames = computed(() => Object.keys(view.value?.one_run_changes ?? {}
               </div>
             </div>
             <div class="fields">
-              <div v-for="o in floorFields" :key="o.key" class="f hinted">
+              <div v-for="o in floorFields" :key="o.key" class="f hinted" :class="{ wide: o.wide }">
                 <label :for="`job-${o.key}`">{{ o.label }}</label>
                 <input
                   :id="`job-${o.key}`"
@@ -1133,7 +1134,12 @@ const oneRunNames = computed(() => Object.keys(view.value?.one_run_changes ?? {}
 .sub.first { margin-top: 4px; padding-top: 0; border-top: 0; }
 .minor { font-size: 14px; font-weight: 600; color: var(--muted-foreground); margin: 6px 0 6px; }
 .aside { font-size: 13px; color: var(--muted-foreground); margin-top: 4px; }
-.fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 10px 12px; margin-bottom: 12px; }
+/* A number field is at least 10rem (160 px) wide, which leaves 138 px between its paddings: room for a two-digit
+   default's grey hint, "Predeterminado: 21" (134 px in CI's browser test) included (Mac check, Dec 24: at 9.5rem, 130 px
+   between paddings, it lost the end of its last digit at 742, 906 and 1210 px). A wide field, whose hint is longer
+   still, takes two columns. */
+.fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: 10px 12px; margin-bottom: 12px; }
+.fields > .f.wide { grid-column: span 2; }
 .fields.two { grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); }
 .f { display: flex; flex-direction: column; justify-content: flex-end; min-width: 0; }
 .f label { font-size: 14px; font-weight: 500; color: var(--muted-foreground); margin-bottom: 4px; line-height: 1.3; }
