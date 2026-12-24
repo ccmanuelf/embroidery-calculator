@@ -89,7 +89,7 @@ describe('tokens.css is the only source of color', () => {
   })
 })
 
-describe('rule 4: only the approved grid theme sets row and header height', () => {
+describe('rule 4: rows are 32 px (header 36 px), and 48 px on a phone (700 px wide or less), set only by the approved grid theme', () => {
   const designSystem = resolve(frontend, 'src/design-system')
   const height = /\b(?:getRowHeight|rowHeight|headerHeight)\b|\b(?:row|header)-height\b/
 
@@ -100,7 +100,39 @@ describe('rule 4: only the approved grid theme sets row and header height', () =
     expect(offenders).toEqual([])
   })
 
-  it('the approved grid theme does', () => {
-    expect(readFileSync(resolve(designSystem, 'grid-theme.js'), 'utf-8')).toMatch(height)
+  // The theme's own CSS, as AG Grid writes it for the page: 32 px rows and a 36 px header unless the phone variables
+  // are set. No grid option sets a height, since one would win over the theme and keep 32 px on a phone.
+  it('the approved grid theme sets 32 px rows and a 36 px header, and lets the phone variables change them', async () => {
+    const { gridDefaults, gridTheme } = await import('@/design-system/grid-theme.js')
+    const css = (gridTheme as unknown as { _getParamsCss: () => string })._getParamsCss()
+    expect(css).toMatch(/--ag-row-height: var\(--ag-inherited-row-height, var\(--ds-grid-row-height, 32px\)\)/)
+    expect(css).toMatch(/--ag-header-height: var\(--ag-inherited-header-height, var\(--ds-grid-header-height, 36px\)\)/)
+    expect(Object.keys(gridDefaults).filter(key => height.test(key))).toEqual([])
+  })
+
+  it('on a phone (a container 700 px wide or less) the grid stylesheet makes rows and header 48 px', () => {
+    const css = readFileSync(resolve(designSystem, 'grid-theme.css'), 'utf-8').replace(/\/\*[\s\S]*?\*\//g, '')
+    const start = css.indexOf('@container (max-width: 700px)')
+    expect(start).toBeGreaterThan(-1)
+    // The block's body, up to its own closing brace
+    let depth = 0
+    let end = css.indexOf('{', start)
+    for (let i = end; i < css.length; i += 1) {
+      depth += css[i] === '{' ? 1 : css[i] === '}' ? -1 : 0
+      if (depth === 0) {
+        end = i
+        break
+      }
+    }
+    const phone = css.slice(start, end)
+    const rule = phone.match(/\.ds-grid\s*\{([^}]*)\}/)?.[1] ?? ''
+    expect(rule).toMatch(/--ds-grid-row-height:\s*48px/)
+    expect(rule).toMatch(/--ds-grid-header-height:\s*48px/)
+    // Nowhere else, so wider screens keep the theme's 32 px and 36 px
+    expect(css.slice(0, start) + css.slice(end)).not.toMatch(/--ds-grid-(?:row|header)-height/)
+  })
+
+  it('every grid carries the class the phone rule sets them on', () => {
+    expect(readFileSync(resolve(frontend, 'src/components/shared/DataGrid.vue'), 'utf-8')).toMatch(/<AgGridVue[^>]*class="ds-grid\b/)
   })
 })

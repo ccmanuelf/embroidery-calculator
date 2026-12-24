@@ -98,7 +98,7 @@ watch(() => props.columns, fitColumns, { flush: 'post' })
   <AgGridVue
     :key="locale"
     v-bind="defaults"
-    class="w-full"
+    class="ds-grid w-full"
     dom-layout="autoHeight"
     :row-data="rows"
     :column-defs="columns"

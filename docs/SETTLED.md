@@ -21,3 +21,7 @@ Decisions settled outside a single pull request, one line each, dated.
   24) and the due date. The heads go as the Calculate tab's "Heads compared, up to", so the answer reads their row of
   the heads table; every other value, the machine the run takes included, stays a default, listed under "See how it's
   figured".
+- Dec 23, 2026 (the owner's "Fix all three", on the follow-ups left from pull request #25): visual standard rule 4 here
+  reads "rows are 32 px with a 36 px header, and 48 px on a phone (a container 700 px wide or less)", so an editor
+  opened in a grid's cell is at least 44 px tall on a phone; wider screens keep 32 px and 36 px exactly. The grid theme
+  (`frontend/src/design-system/grid-theme.js` and `grid-theme.css`) is the only place that sets them.

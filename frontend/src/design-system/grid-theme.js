@@ -1,6 +1,6 @@
 // Visual standard, batch 3: AG Grid theme..
 // Its colors come from the batch 1 tokens (tokens.css), so light and dark follow the .dark class with no
-// second theme. For AG Grid Community 36 (Theming API). Rows are fixed at 32px (rule 4).
+// second theme. For AG Grid Community 36 (Theming API). Rows are 32px, and 48px on a phone (rule 4).
 import { themeQuartz } from 'ag-grid-community'
 
 export const gridTheme = themeQuartz.withParams({
@@ -11,9 +11,12 @@ export const gridTheme = themeQuartz.withParams({
   headerFontSize: 13,
   headerFontWeight: 600,
 
-  // Density (rule 4): 32px rows, 36px header, 12px cell padding.
-  rowHeight: 32,
-  headerHeight: 36,
+  // Density (rule 4): 32px rows, 36px header, 12px cell padding. On a phone (a container 700 px wide or less) rows
+  // and header are 48px, so an editor opened in a cell is at least 44px tall (the owner's "Fix all three", Dec 23);
+  // grid-theme.css sets the two variables there. The grid measures these theme values and lays its rows out again
+  // when they change, so no grid option may set a height (it would win over the theme).
+  rowHeight: 'var(--ds-grid-row-height, 32px)',
+  headerHeight: 'var(--ds-grid-header-height, 36px)',
   spacing: 6,
   cellHorizontalPadding: 12,
 
@@ -42,10 +45,9 @@ export const gridTheme = themeQuartz.withParams({
   browserColorScheme: 'inherit',
 })
 
-// Grid options every grid starts from (rules 4, 5 and 7).
+// Grid options every grid starts from (rules 4, 5 and 7). Row and header height come from the theme (rule 4).
 export const gridDefaults = {
   theme: gridTheme,
-  rowHeight: 32,
   defaultColDef: { sortable: true, resizable: true, suppressMovable: true },
   rowSelection: { mode: 'singleRow', checkboxes: false, enableClickSelection: true }, // a row click selects; the chart follows
   singleClickEdit: true,
