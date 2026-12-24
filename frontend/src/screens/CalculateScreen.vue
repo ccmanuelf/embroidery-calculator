@@ -1178,7 +1178,7 @@ const oneRunNames = computed(() => Object.keys(view.value?.one_run_changes ?? {}
   .panel { padding: 14px; border-radius: var(--radius); }
   .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   /* A field with a grey hint in its box ("Predeterminado: 15", "Calculated: 123,456") takes the whole row, so the
-     hint shows whole, last digit included; half a 360 px row leaves 121 px, and the Spanish defaults need 125 px */
+     hint shows whole, last digit included; half a 360 px row leaves 121 px, and the Spanish defaults need 126 px */
   .fields > .f.hinted { grid-column: 1 / -1; }
   .crow { grid-template-columns: minmax(0, 1fr) auto; }
   .crow > .f:nth-child(2) { grid-column: 1; }

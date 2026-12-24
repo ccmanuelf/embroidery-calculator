@@ -98,7 +98,9 @@ async function measure(page: Page): Promise<Report> {
           report.narrow.push(`${Math.round(need)} > ${Math.round(room)} ${name(el)} "${el.value.slice(0, 30)}"`)
       }
       // An empty field's grey hint shows whole too, drawn in the field's own font (a placeholder takes it), so a number
-      // in it ("Predeterminado: 1") never loses its last digit to the box's edge (Mac check at 360 px, Dec 23)
+      // in it ("Predeterminado: 1") never loses its last digit to the box's edge (Mac check at 360 px, Dec 23). It is
+      // broad on purpose: every placeholder is measured, text hints such as product and description included, since
+      // a Spanish hint that doesn't fit its box on a phone is a fault too
       if (el instanceof HTMLInputElement && !el.value && el.placeholder && !['checkbox', 'radio', 'file', 'date', 'password'].includes(el.type)) {
         const pen = document.createElement('canvas').getContext('2d')!
         pen.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
