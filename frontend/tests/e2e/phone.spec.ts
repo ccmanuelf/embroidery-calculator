@@ -2,6 +2,7 @@ import type { Locator, Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
+import { expectResultGrids, expectRows, gridBoxes } from './helpers'
 
 // The whole app on a 360 x 800 phone, in English and in Spanish (Mac check, Dec 23: tabs 26 px tall, header buttons
 // 36 to 42 px, 13 px text on the full planner, the app's name cut off). Every tab is opened: the quick answer, the full
@@ -137,36 +138,6 @@ function dstLogo() {
 }
 const THREE_SHAPES = readFileSync(fileURLToPath(new URL('../fixtures/three-shapes.png', import.meta.url)))
 
-// One grid's header and rows as the page draws them, rows in their order, and the bottom of the grid's own box
-async function gridBoxes(grid: Locator) {
-  return grid.evaluate((root) => {
-    const box = (el: Element) => el.getBoundingClientRect()
-    const header = root.querySelector('.ag-header-row-column')!
-    const rows = [...root.querySelectorAll('.ag-row[row-index]')]
-      .map(row => ({ index: Number(row.getAttribute('row-index')), top: box(row).top, height: box(row).height }))
-      .sort((a, b) => a.index - b.index)
-    const cells = [...root.querySelectorAll('.ag-header-cell')].map(cell => box(cell).height)
-    return { header: box(header).height, headerCells: cells, rows, bottom: box(root.querySelector('.ag-root-wrapper')!).bottom }
-  })
-}
-
-// Rule 4: each row is the given height and starts where the one before it ends, so no row covers another, and the
-// last one ends inside the grid's box
-async function expectRows(grid: Locator, row: number, header: number, what: string) {
-  const drawn = await gridBoxes(grid)
-  expect(drawn.rows.length, what).toBeGreaterThan(0)
-  expect.soft(Math.round(drawn.header), `${what}: header`).toBe(header)
-  for (const cell of drawn.headerCells)
-    expect.soft(Math.round(cell), `${what}: a header cell`).toBe(header)
-  drawn.rows.forEach((r, i) => {
-    expect.soft(r.index, `${what}: row order`).toBe(i)
-    expect.soft(Math.round(r.height), `${what}: row ${i}`).toBe(row)
-    expect.soft(Math.round(r.top - drawn.rows[0]!.top), `${what}: row ${i} top`).toBe(i * row)
-  })
-  const last = drawn.rows[drawn.rows.length - 1]!
-  expect.soft(last.top + last.height, `${what}: last row inside the grid`).toBeLessThanOrEqual(drawn.bottom + 0.5)
-}
-
 const LISTS = ['thread_items', 'hoops', 'machines', 'bobbins']
 
 // On a phone every Settings list's rows and header are 48 px, and an editor opened in a cell (a name, then a number) is
@@ -220,6 +191,8 @@ for (const lang of ['en', 'es'] as const) {
       await expect(page.getByTestId('answer-value')).toBeVisible()
       await openFolds(page.getByRole('tabpanel'))
       await check(page, 'full planner, the sample')
+      // The result's tables, built while folded, are 48 px too once opened (rule 4)
+      await expectResultGrids(page.getByRole('tabpanel'), 48, 48, 'full planner, the sample')
 
       // An order of one's own with all the planner can show: a design file, a picture with its regions, a color row
       // and a setting for this run only

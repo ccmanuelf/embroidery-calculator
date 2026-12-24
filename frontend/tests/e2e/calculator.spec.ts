@@ -2,6 +2,7 @@ import type { Locator, Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
+import { expectResultGrids } from './helpers'
 
 // The whole path through the real wiring: the form, the backend, the database file and back to the screen.
 // Each test opens as a first visit (no last inputs), so it meets the sample order whatever ran before it. The app
@@ -218,14 +219,17 @@ test('a saved result opens folded too, with every number behind its button', asy
   await expect(saved.getByTestId('result-settings').locator('.ag-row').first()).toBeVisible()
 })
 
-// The result's tables are built while their sections are folded; once a section opens, every column that sizes to its
-// content shows it whole (Mac check, Dec 23: the plan year read "202" at 1280 and 1500 px).
+// The result's tables are built while their sections are folded; once a section opens, its rows and header are rule
+// 4's 32 px and 36 px, and every column that sizes to its content shows it whole (Mac check, Dec 23: the plan year
+// read "202" at 1280 and 1500 px).
 for (const width of [1280, 1500]) {
-  test(`the result's tables show each sized column whole once opened, at ${width} px`, async ({ page }) => {
+  test(`the result's tables keep 32 px rows and show each sized column whole once opened, at ${width} px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
     await firstVisit(page)
     for (const section of ['rows', 'heads', 'settings-used'])
       await openFold(page, section)
+    // Rule 4: once opened, each table's rows are 32 px and its header 36 px, as in every other grid
+    await expectResultGrids(page, 32, 36, `${width} px`)
     const yearRow = page.getByTestId('result-settings').locator('.ag-row').filter({ has: page.locator('[col-id="c0"]', { hasText: /^Plan year$/ }) })
     const year = yearRow.locator('[col-id="c1"]')
     await expect(year).toHaveText('2027')

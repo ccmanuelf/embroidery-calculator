@@ -104,32 +104,50 @@ describe('rule 4: rows are 32 px (header 36 px), and 48 px on a phone (700 px wi
   // are set. No grid option sets a height, since one would win over the theme and keep 32 px on a phone.
   it('the approved grid theme sets 32 px rows and a 36 px header, and lets the phone variables change them', async () => {
     const { gridDefaults, gridTheme } = await import('@/design-system/grid-theme.js')
+    // _getParamsCss() is AG Grid's own, not public, call for the CSS its theme writes; checked against AG Grid
+    // Community 36 (36.2.0, package.json). A new major version may rename it or change what it returns.
     const css = (gridTheme as unknown as { _getParamsCss: () => string })._getParamsCss()
     expect(css).toMatch(/--ag-row-height: var\(--ag-inherited-row-height, var\(--ds-grid-row-height, 32px\)\)/)
     expect(css).toMatch(/--ag-header-height: var\(--ag-inherited-header-height, var\(--ds-grid-header-height, 36px\)\)/)
     expect(Object.keys(gridDefaults).filter(key => height.test(key))).toEqual([])
   })
 
-  it('on a phone (a container 700 px wide or less) the grid stylesheet makes rows and header 48 px', () => {
-    const css = readFileSync(resolve(designSystem, 'grid-theme.css'), 'utf-8').replace(/\/\*[\s\S]*?\*\//g, '')
+  // The phone block of grid-theme.css, comments left out: its start and the index of its own closing brace
+  const withoutComments = (text: string) => text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1')
+  function phoneBlock(css: string) {
     const start = css.indexOf('@container (max-width: 700px)')
-    expect(start).toBeGreaterThan(-1)
-    // The block's body, up to its own closing brace
     let depth = 0
     let end = css.indexOf('{', start)
-    for (let i = end; i < css.length; i += 1) {
+    for (let i = end; start > -1 && i < css.length; i += 1) {
       depth += css[i] === '{' ? 1 : css[i] === '}' ? -1 : 0
       if (depth === 0) {
         end = i
         break
       }
     }
-    const phone = css.slice(start, end)
-    const rule = phone.match(/\.ds-grid\s*\{([^}]*)\}/)?.[1] ?? ''
+    return { start, end }
+  }
+  // A declaration of either phone variable, in CSS (--ds-grid-row-height: 48px), as an object key or through
+  // setProperty; reading one (var(--ds-grid-row-height, 32px)) is not setting it
+  const setsPhoneHeight = /--ds-grid-(?:row|header)-height['"`]?\s*:|setProperty\(\s*['"`]--ds-grid-(?:row|header)-height/
+
+  it('on a phone (a container 700 px wide or less) the grid stylesheet makes rows and header 48 px', () => {
+    const css = withoutComments(readFileSync(resolve(designSystem, 'grid-theme.css'), 'utf-8'))
+    const { start, end } = phoneBlock(css)
+    expect(start).toBeGreaterThan(-1)
+    const rule = css.slice(start, end).match(/\.ds-grid\s*\{([^}]*)\}/)?.[1] ?? ''
     expect(rule).toMatch(/--ds-grid-row-height:\s*48px/)
     expect(rule).toMatch(/--ds-grid-header-height:\s*48px/)
-    // Nowhere else, so wider screens keep the theme's 32 px and 36 px
-    expect(css.slice(0, start) + css.slice(end)).not.toMatch(/--ds-grid-(?:row|header)-height/)
+  })
+
+  // Nowhere else under src/design-system, so wider screens keep the theme's 32 px and 36 px (outside it, the first
+  // check above already fails any row or header height)
+  it.each(sourceFiles(designSystem))('%s sets the phone row and header variables only inside grid-theme.css\'s phone block', (path) => {
+    let text = withoutComments(readFileSync(path, 'utf-8'))
+    const { start, end } = phoneBlock(text)
+    if (path === resolve(designSystem, 'grid-theme.css') && start > -1)
+      text = text.slice(0, start) + text.slice(end + 1)
+    expect(text).not.toMatch(setsPhoneHeight)
   })
 
   it('every grid carries the class the phone rule sets them on', () => {

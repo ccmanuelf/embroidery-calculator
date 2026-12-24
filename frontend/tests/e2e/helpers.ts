@@ -1,4 +1,5 @@
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
+import { expect } from '@playwright/test'
 
 export type Rgb = [number, number, number]
 
@@ -146,4 +147,50 @@ export async function locatePixel(page: Page, name: string, above: number) {
 export async function goToDark(page: Page) {
   await page.getByRole('button', { name: 'Dark', exact: true }).click()
   await page.waitForFunction(() => document.documentElement.classList.contains('dark'))
+}
+
+// One grid's header and rows as the page draws them, rows in their order, and the bottom of the grid's own box
+export async function gridBoxes(grid: Locator) {
+  return grid.evaluate((root) => {
+    const box = (el: Element) => el.getBoundingClientRect()
+    const header = root.querySelector('.ag-header-row-column')!
+    const rows = [...root.querySelectorAll('.ag-center-cols-container .ag-row')]
+      .map(row => ({ index: Number(row.getAttribute('row-index')), top: box(row).top, height: box(row).height }))
+      .sort((a, b) => a.index - b.index)
+    const cells = [...root.querySelectorAll('.ag-header-cell')].map(cell => box(cell).height)
+    return { header: box(header).height, headerCells: cells, rows, bottom: box(root.querySelector('.ag-root-wrapper')!).bottom }
+  })
+}
+
+// Visual standard rule 4: each row is the given height and starts where the one before it ends, so no row covers
+// another, and the last one ends inside the grid's box
+export async function expectRows(grid: Locator, row: number, header: number, what: string) {
+  const drawn = await gridBoxes(grid)
+  expect(drawn.rows.length, what).toBeGreaterThan(0)
+  expect.soft(Math.round(drawn.header), `${what}: header`).toBe(header)
+  for (const cell of drawn.headerCells)
+    expect.soft(Math.round(cell), `${what}: a header cell`).toBe(header)
+  drawn.rows.forEach((r, i) => {
+    expect.soft(r.index, `${what}: row order`).toBe(i)
+    expect.soft(Math.round(r.height), `${what}: row ${i}`).toBe(row)
+    expect.soft(Math.round(r.top - drawn.rows[0]!.top), `${what}: row ${i} top`).toBe(i * row)
+  })
+  const last = drawn.rows[drawn.rows.length - 1]!
+  expect.soft(last.top + last.height, `${what}: last row inside the grid`).toBeLessThanOrEqual(drawn.bottom + 0.5)
+}
+
+// The result's three tables (its rows, the heads compared and the settings used) are built while their sections are
+// folded. Once each is open, its header and first row reach the given heights (the grid measures its theme again as
+// it comes into view), and then every row is placed as rule 4 says.
+export const RESULT_GRIDS = ['result-rows', 'result-heads', 'result-settings']
+export async function expectResultGrids(scope: Page | Locator, row: number, header: number, what: string) {
+  for (const id of RESULT_GRIDS) {
+    const grid = scope.getByTestId(id)
+    await expect(grid, `${what}, ${id}`).toBeVisible()
+    await expect.poll(async () => {
+      const drawn = await gridBoxes(grid)
+      return [Math.round(drawn.header), Math.round(drawn.rows[0]?.height ?? 0)]
+    }, { message: `${what}, ${id}: header and first row` }).toEqual([header, row])
+    await expectRows(grid, row, header, `${what}, ${id}`)
+  }
 }
