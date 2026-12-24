@@ -301,3 +301,11 @@ What reviews changed. One entry per change a review made, in the same commit as 
     **bold** names now show in bold. A unit test checks that every tab of the app has its guide sections in both
     languages, that the guide names each listed control in bold as the page writes it, and that the Quick answer's
     section points to Read a DST file and Estimate from a picture on the Calculate tab.
+- **2026-12-24 — The phone test's broken-word rule counts a word broken across lines, not a short word on one line**
+  (pull request for guide coverage)
+  - Produced: the phone check flagged the guide's bold "fill" (19 px wide at 16 px) as a word broken one letter per
+    line, since it measured only a text's width: before bold names, a guide paragraph was one long text.
+  - Wrong: "fill" was drawn whole on one line; a narrow short word is not a broken one.
+  - Caught by: CI's browser tests on this pull request.
+  - Decision: settled by the agent: a text is broken when it is that narrow and drawn on more than one line; every
+    other check of the phone test is unchanged.

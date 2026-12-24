@@ -73,12 +73,13 @@ async function measure(page: Page): Promise<Report> {
           continue
         if (size < 14)
           report.small.push(`${size}px ${name(el)}`)
-        // A word one letter per line: a text holding a word of more than 3 letters, drawn narrower than about two
-        // letters (a bracket or a sign alone, as in "= ((", is no word)
+        // A word one letter per line: a text holding a word of more than 3 letters, drawn on more than one line and
+        // narrower than about two letters (a bracket or a sign alone, as in "= ((", is no word). A short word drawn
+        // whole on one line, such as the guide's bold "fill", is not broken however narrow its letters are.
         const range = document.createRange()
         range.selectNodeContents(node)
         const drawn = range.getBoundingClientRect()
-        if (/\p{L}{4}/u.test(text) && drawn.width > 0 && drawn.width < size * 1.2)
+        if (/\p{L}{4}/u.test(text) && drawn.width > 0 && drawn.width < size * 1.2 && range.getClientRects().length > 1)
           report.broken.push(`${Math.round(drawn.width)}px wide ${name(el)}`)
       }
       if (el.matches('button, a[href], input:not([type="hidden"]), select, textarea, [role="tab"]')) {
