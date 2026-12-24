@@ -326,3 +326,18 @@ What reviews changed. One entry per change a review made, in the same commit as 
     number or a name, checks that each tab's sections sit at the same place in both guides, and names 167 on-screen
     names; it failed on a guide with two names taken out of bold and a planted new setting, then passed once restored.
     The phone test gains a planted word drawn one letter per line, which its broken-word rule must report.
+- **2026-12-24 — On a phone, Accounts' names wrap at sensible points and the users table needs no swipe** (pull
+  request for the final recheck's spots, the owner's "Fix all four")
+  - Produced: at 360 px the users table squeezed the name column to a sliver, since `overflow-wrap: anywhere` let it
+    shrink below any word, so "sweepadmin" was drawn on 4 lines and "example-poweruser" on 7; the Password column
+    still needed a swipe inside the table.
+  - Wrong: a name a reader has to piece together from a few letters a line, and a field out of reach without a swipe.
+  - Caught by: the owner's final recheck on their own computer.
+  - Decision: settled by the agent, at the owner's "Fix all four": at 700 px and under, each person's row stacks: the
+    name on a line of its own (`overflow-wrap: break-word`, so it breaks at a hyphen first and inside a word only when
+    one word is wider than the line), then the role and the active box, which shows its word there, then the password
+    field under its heading and its button. Wider than that the table is unchanged. The phone test gains two names,
+    checks each short name on one line, the hyphenated one broken only after hyphens, the long word on no more lines
+    than the line's width makes it, 8 px or more between a name and its role (beside it or above it), and no swipe
+    inside the table. The guide's worked examples gain a browser check at 360 px and 1280 px, in both languages: no
+    box wider than the screen or its contents, and its last line, the expected answer, whole.

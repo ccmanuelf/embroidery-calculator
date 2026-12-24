@@ -115,10 +115,12 @@ const change = (user: Account, what: { role?: Role, active?: boolean, password?:
       <h3 class="text-heading-compact">
         {{ t('accounts.users') }}
       </h3>
-      <!-- On a phone the table scrolls inside its own box, so the page never scrolls sideways. -->
+      <!-- On a phone each person's row stacks: the name on a line of its own, then the role and the active box, then the
+           new password and its button, so neither the page nor the table scrolls sideways. The column headings move into
+           the rows there: the active box carries its own word, and the password field its heading. -->
       <div class="overflow-x-auto" data-testid="users-table">
-        <table class="w-full text-body">
-          <thead class="text-label text-muted-foreground">
+        <table class="w-full text-body @max-[700px]:block">
+          <thead class="text-label text-muted-foreground @max-[700px]:sr-only">
             <tr>
               <th class="py-1 text-left">
                 {{ t('signIn.username') }}
@@ -134,15 +136,21 @@ const change = (user: Account, what: { role?: Role, active?: boolean, password?:
               </th>
             </tr>
           </thead>
-          <tbody>
-            <tr v-for="user in users" :key="user.id" class="border-t border-border" :data-user="user.username">
-              <!-- On a phone a long name wraps, anywhere in it when it has no hyphen or space, and keeps 8 px clear of the
-                   role dropdown (overflow-wrap: anywhere lets the cell shrink below the name's width; break-word does not). -->
-              <td class="py-1 @max-[700px]:pr-2 @max-[700px]:wrap-anywhere">
+          <tbody class="@max-[700px]:block">
+            <tr
+              v-for="user in users"
+              :key="user.id"
+              class="border-t border-border @max-[700px]:flex @max-[700px]:flex-wrap @max-[700px]:items-center @max-[700px]:gap-x-3 @max-[700px]:gap-y-2 @max-[700px]:py-2"
+              :data-user="user.username"
+            >
+              <!-- On a phone the name has the row's whole width: a long name wraps at its hyphens or spaces, and inside a
+                   word only when one word is wider than the line (overflow-wrap: break-word, min-width 0 so the row
+                   cannot be widened by it). -->
+              <td class="py-1 @max-[700px]:min-w-0 @max-[700px]:basis-full @max-[700px]:wrap-break-word">
                 {{ user.username }}
               </td>
               <td class="py-1">
-                <!-- On a phone the dropdown is as wide as its longest role, so the table cannot squeeze it unreadable. -->
+                <!-- On a phone the dropdown is as wide as its longest role, so the row cannot squeeze it unreadable. -->
                 <NativeSelect
                   class="@max-[700px]:w-auto"
                   :model-value="user.role"
@@ -152,8 +160,8 @@ const change = (user: Account, what: { role?: Role, active?: boolean, password?:
                 />
               </td>
               <td class="py-1">
-                <!-- On a phone, the label around the box is its 44 px tap target. -->
-                <label class="inline-flex cursor-pointer items-center @max-[700px]:size-11 @max-[700px]:justify-center">
+                <!-- On a phone, the label around the box is its 44 px tap target, and it shows the column's word. -->
+                <label class="inline-flex cursor-pointer items-center @max-[700px]:min-h-11 @max-[700px]:min-w-11 @max-[700px]:gap-2">
                   <input
                     type="checkbox"
                     class="size-4"
@@ -161,12 +169,14 @@ const change = (user: Account, what: { role?: Role, active?: boolean, password?:
                     :aria-label="t(user.active ? 'accounts.deactivate' : 'accounts.activate', { name: user.username })"
                     @change="change(user, { active: !user.active })"
                   >
+                  <span class="hidden @max-[700px]:inline">{{ t('accounts.active') }}</span>
                 </label>
               </td>
-              <td class="flex gap-2 py-1">
+              <td class="flex gap-2 py-1 @max-[700px]:basis-full @max-[700px]:flex-wrap @max-[700px]:gap-y-1">
+                <span class="hidden text-label text-muted-foreground @max-[700px]:block @max-[700px]:basis-full" aria-hidden="true">{{ t('signIn.password') }}</span>
                 <Input
                   v-model="passwords[user.id]"
-                  class="@max-[700px]:min-w-36"
+                  class="@max-[700px]:min-w-36 @max-[700px]:flex-1"
                   type="password"
                   autocomplete="new-password"
                   :aria-label="t('accounts.newPassword', { name: user.username })"
