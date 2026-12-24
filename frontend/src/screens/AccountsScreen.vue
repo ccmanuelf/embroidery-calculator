@@ -115,59 +115,63 @@ const change = (user: Account, what: { role?: Role, active?: boolean, password?:
       <h3 class="text-heading-compact">
         {{ t('accounts.users') }}
       </h3>
-      <table class="w-full text-body">
-        <thead class="text-label text-muted-foreground">
-          <tr>
-            <th class="py-1 text-left">
-              {{ t('signIn.username') }}
-            </th>
-            <th class="py-1 text-left">
-              {{ t('accounts.role') }}
-            </th>
-            <th class="py-1 text-left">
-              {{ t('accounts.active') }}
-            </th>
-            <th class="py-1 text-left">
-              {{ t('signIn.password') }}
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="user in users" :key="user.id" class="border-t border-border" :data-user="user.username">
-            <td class="py-1">
-              {{ user.username }}
-            </td>
-            <td class="py-1">
-              <NativeSelect
-                :model-value="user.role"
-                :options="roleOptions"
-                :aria-label="t('accounts.roleOf', { name: user.username })"
-                @update:model-value="role => change(user, { role: role as Role })"
-              />
-            </td>
-            <td class="py-1">
-              <input
-                type="checkbox"
-                class="size-4"
-                :checked="user.active"
-                :aria-label="t(user.active ? 'accounts.deactivate' : 'accounts.activate', { name: user.username })"
-                @change="change(user, { active: !user.active })"
-              >
-            </td>
-            <td class="flex gap-2 py-1">
-              <Input
-                v-model="passwords[user.id]"
-                type="password"
-                autocomplete="new-password"
-                :aria-label="t('accounts.newPassword', { name: user.username })"
-              />
-              <Button variant="outline" size="sm" :disabled="!passwords[user.id]" @click="change(user, { password: passwords[user.id] })">
-                {{ t('accounts.setPassword') }}
-              </Button>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+      <!-- On a phone the table scrolls inside its own box, so the page never scrolls sideways. -->
+      <div class="overflow-x-auto" data-testid="users-table">
+        <table class="w-full text-body">
+          <thead class="text-label text-muted-foreground">
+            <tr>
+              <th class="py-1 text-left">
+                {{ t('signIn.username') }}
+              </th>
+              <th class="py-1 text-left">
+                {{ t('accounts.role') }}
+              </th>
+              <th class="py-1 text-left">
+                {{ t('accounts.active') }}
+              </th>
+              <th class="py-1 text-left">
+                {{ t('signIn.password') }}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="user in users" :key="user.id" class="border-t border-border" :data-user="user.username">
+              <td class="py-1">
+                {{ user.username }}
+              </td>
+              <td class="py-1">
+                <NativeSelect
+                  :model-value="user.role"
+                  :options="roleOptions"
+                  :aria-label="t('accounts.roleOf', { name: user.username })"
+                  @update:model-value="role => change(user, { role: role as Role })"
+                />
+              </td>
+              <td class="py-1">
+                <input
+                  type="checkbox"
+                  class="size-4"
+                  :checked="user.active"
+                  :aria-label="t(user.active ? 'accounts.deactivate' : 'accounts.activate', { name: user.username })"
+                  @change="change(user, { active: !user.active })"
+                >
+              </td>
+              <td class="flex gap-2 py-1">
+                <Input
+                  v-model="passwords[user.id]"
+                  class="min-w-36"
+                  type="password"
+                  autocomplete="new-password"
+                  :aria-label="t('accounts.newPassword', { name: user.username })"
+                />
+                <Button variant="outline" size="sm" :disabled="!passwords[user.id]" @click="change(user, { password: passwords[user.id] })">
+                  {{ t('accounts.setPassword') }}
+                </Button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
 
       <fieldset class="flex flex-col gap-2 rounded-md border border-border p-3">
         <legend class="px-1 text-label">

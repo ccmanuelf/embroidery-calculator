@@ -213,3 +213,14 @@ What reviews changed. One entry per change a review made, in the same commit as 
   - Decision: "Yes", to the leader typing the heads they can run so the screen can say yes or no to the date. They go
     as the Calculate tab's "Heads compared, up to", the answer reads that row of the heads table, and the machine is
     listed only under "See how it's figured", with the other defaults.
+- **2026-12-24 — Every tab, not only the quick answer, fits a 360 px phone** (pull request on branch
+  `claude/phone-width-and-spanish`)
+  - Produced: the 360 px checks covered the quick answer's own controls only; on the other tabs and in the shared
+    header, the tabs were 26 px tall, the header buttons 36 to 42 px, the full planner had 13 px text and the app's
+    name was cut short.
+  - Wrong: on a phone those controls were too small to tap, some words too small to read, and the name did not show
+    whole.
+  - Caught by: the owner's final check on a Mac, measured at 360 px in both languages.
+  - Decision: "Yes, send the fixes". On a phone (700 px wide or less) every button, field, dropdown and tab is 44 px
+    tall, icon-only buttons 44 px wide, no text is under 14 px, and the name wraps instead of being cut short; wider
+    screens keep their sizes. A browser test opens every tab at 360 x 800 in English and Spanish and measures each.

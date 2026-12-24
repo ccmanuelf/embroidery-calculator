@@ -81,5 +81,5 @@ const cost = computed(() => (props.view?.shows_costs ? props.view.output.cost : 
 .v { font: 700 26px/1.15 var(--font-display); letter-spacing: -0.02em; margin-top: 4px; }
 .d { font-size: 13px; color: var(--muted-foreground); margin-top: 2px; }
 .lock { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--subtle-foreground); margin: 12px 0 0; }
-@container (max-width: 700px) { .panel { padding: 14px; border-radius: var(--radius); } }
+@container (max-width: 700px) { .panel { padding: 14px; border-radius: var(--radius); } .d { font-size: 14px; } }
 </style>

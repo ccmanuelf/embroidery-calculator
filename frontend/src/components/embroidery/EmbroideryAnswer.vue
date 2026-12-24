@@ -233,4 +233,6 @@ function seeTheMath() {
 .due.short { color: var(--warning); }
 .headline { margin: 0 0 4px; font-size: 16px; color: var(--muted-foreground); }
 .headline b { font: 800 30px/1 var(--font-display); color: var(--foreground); margin-right: 4px; }
+/* On a phone no word is under 14 px */
+@container (max-width: 700px) { .rate thead th { font-size: 14px; } }
 </style>

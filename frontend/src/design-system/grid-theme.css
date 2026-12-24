@@ -9,3 +9,5 @@
 .ds-status--warning { color: var(--warning); }
 .ds-status--danger { color: var(--destructive); }
 .ds-status--neutral { color: var(--muted-foreground); }
+/* On a phone (a container 700 px wide or less) the headers' words are 14 px, as the cells' are. */
+@container (max-width: 700px) { .ag-header-cell-text { font-size: 14px; } }

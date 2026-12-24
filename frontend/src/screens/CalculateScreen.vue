@@ -1184,5 +1184,9 @@ const oneRunNames = computed(() => Object.keys(view.value?.one_run_changes ?? {}
   .orow.pick { grid-template-columns: minmax(0, 1fr); }
   .orow.pick .obtn { justify-self: start; }
   .picked { display: block; overflow-wrap: anywhere; }
+  /* A phone's tap targets are 44 px tall and its words 14 px or more */
+  .f input:not([type="checkbox"]), .f select { height: 44px; }
+  .conf .obtn, .ptable select { min-height: 44px; }
+  .aside, .f .msg, .f .mark { font-size: 14px; }
 }
 </style>
