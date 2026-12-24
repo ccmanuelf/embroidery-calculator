@@ -74,7 +74,8 @@
   "who": {
     "solo": "Uso individual: usted es Administrador",
     "signedInAs": "{name}, {role}",
-    "signOut": "Cerrar sesión"
+    "signOut": "Cerrar sesión",
+    "demo": "Visitante de la demostración: usted es Usuario avanzado"
   },
   "roles": {
     "reader": "Lector",
@@ -269,7 +270,8 @@
     "typedOverPicture": "Escrito sobre el estimado",
     "typedOverEstimate": "{value} (estimado {estimate})",
     "metaSolo": "Calculado en esta computadora el {at}, versión de la configuración {version}",
-    "notRecorded": "no registrado"
+    "notRecorded": "no registrado",
+    "metaDemo": "Calculado en la demostración pública el {at}, versión de la configuración {version}"
   },
   "results": {
     "title": "Resultados guardados",
@@ -334,7 +336,8 @@
     "by": {
       "seed": "el archivo inicial",
       "upgrade": "una actualización de la aplicación",
-      "solo": "esta computadora"
+      "solo": "esta computadora",
+      "demo": "la demostración pública"
     },
     "notes": {
       "seed": "valores del archivo inicial",
@@ -344,7 +347,8 @@
       "upgrade_shift_hours": "se agrega la duración del turno: ritmo por turno y turnos para la orden",
       "upgrade_picture_estimate": "se agrega el estimado desde la imagen: densidades de puntada, anchos de trazo y mezcla",
       "upgrade_picture_seed": "estimado desde la imagen: la densidad de satín, alta, y el máximo de la mezcla toman los valores iniciales de hoy (90 y 80) donde aún tenían los del archivo inicial anterior (60 y 90)"
-    }
+    },
+    "demoReadOnly": "En la demostración pública esta configuración es solo para leer: cambie cualquier valor para su propio cálculo, en Configuración solo para este cálculo de la pestaña Calcular."
   },
   "accounts": {
     "title": "Cuentas",
@@ -426,7 +430,9 @@
     "low_above_high": "{field} debe ser al menos la densidad baja, {low}.",
     "line_not_narrower": "{field} debe ser más ancho que la línea corrida más ancha, {line} mm.",
     "blend_bands_overlap": "{field} es demasiado ancha: la mezcla de la línea corrida pasaría el inicio de la del satín ({line} mm y {satin} mm).",
-    "picture_size_too_small": "El tamaño es demasiado pequeño para medir las regiones del logo. Revise el ancho o el alto."
+    "picture_size_too_small": "El tamaño es demasiado pequeño para medir las regiones del logo. Revise el ancho o el alto.",
+    "demo_read_only": "En la demostración pública, los valores solo se cambian para su propio cálculo.",
+    "demo_no_accounts": "La demostración pública no tiene cuentas ni inicio de sesión."
   },
   "guide": {
     "title": "Guía"
@@ -555,5 +561,8 @@
     "undoFill": "Deshacer: regresar la orden que tenía la pestaña Calcular",
     "slimFits": "con {heads} {headWord}, llega a la fecha",
     "slimShort": "con {heads} {headWord}, faltan {short} h"
+  },
+  "demo": {
+    "line": "Demostración pública: no se guarda nada. Calcule y exporte cuantas veces quiera."
   }
 }

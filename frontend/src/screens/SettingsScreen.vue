@@ -13,7 +13,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { editableColumn, numberColumn } from '@/design-system/grid-theme.js'
 import { localStamp, versionBy, versionNote } from '@/lib/words'
-import { errorText, loadSettings, store } from '@/store'
+import { errorText, loadSettings, onDemo, store } from '@/store'
 
 const { t, locale } = useI18n()
 const s = computed(() => store.settings!)
@@ -146,7 +146,7 @@ async function save() {
         {{ t('settings.version', { version: s.version, by: savedBy(s), at: localStamp(s.saved_at, locale) }) }}
       </p>
       <p v-if="readOnly" class="text-body-compact" data-testid="settings-read-only">
-        {{ t('settings.readOnly') }}
+        {{ onDemo() ? t('settings.demoReadOnly') : t('settings.readOnly') }}
       </p>
     </div>
 

@@ -87,6 +87,36 @@ backend:
 | `EMBROIDERY_ALLOWED_HOSTS` | Host names the app answers to, comma-separated, besides the loopback ones. Any other name is refused. |
 | `EMBROIDERY_COOKIE_SECURE` | `1` when the page is served over HTTPS: the sign-in cookie is marked Secure and the browser is told to keep using HTTPS. |
 
+### Public demo
+
+With `EMBROIDERY_DEMO=1` the app runs as a public demo: every visitor gets solo use as PowerUser with no sign-in, each
+browser is its own anonymous visitor (a random id in an HttpOnly cookie, never shown) and sees only its own saved
+results and last inputs, settings and lists read only (a value can still be changed for one run), and the mode switch,
+sign-in and accounts are refused. Every screen says **Public demo: nothing is kept. Run and export as many times as
+you like.** With the variable unset the app behaves as above. On a host such as Render's free web services, which
+sleep after 15 idle minutes and lose their disk on sleep, restart and redeploy, nothing a visitor types is kept past
+that.
+
+| Variable | Value |
+|---|---|
+| `EMBROIDERY_DEMO` | `1` |
+| `EMBROIDERY_ALLOWED_HOSTS` | the demo's host name, for example `embroidery-calculator.onrender.com` |
+| `EMBROIDERY_COOKIE_SECURE` | `1` (the host serves HTTPS) |
+| `EMBROIDERY_DB` | optional; the database file's path |
+| `PYTHON_VERSION`, `NODE_VERSION` | `3.13.17`, and a Node version in `frontend/package.json`'s `engines` range |
+
+Build command:
+
+```sh
+cd frontend && npm ci && npm run build && cd ../backend && pip install -r requirements.txt
+```
+
+Start command (the host gives `$PORT` and serves HTTPS in front, sending `X-Forwarded-Proto`):
+
+```sh
+cd backend && python -m uvicorn --factory app.main:create_app --host 0.0.0.0 --port $PORT --forwarded-allow-ips '*'
+```
+
 ## Test
 
 ```sh

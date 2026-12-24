@@ -472,8 +472,11 @@ def local_time(stamp: str) -> str:
 
 
 def run_by(view: dict, lang: str) -> str:
-    """Who ran a result: the account's name, or in solo mode this computer, in the reader's language."""
-    return WORDS[lang]["solo_by"] if view["run_by"] == SOLO_USER else view["run_by"]
+    """Who ran a result: the account's name, or in solo mode this computer (the public demo, on the demo), in the
+    reader's language."""
+    if view["run_by"] != SOLO_USER:
+        return view["run_by"]
+    return WORDS[lang]["demo_by" if view.get("on_demo") else "solo_by"]
 
 
 def stored_name(result_id: int, name: str) -> str:
@@ -1668,7 +1671,9 @@ def pdf_report(view: dict, lang: str, units: str) -> report_kit.Report:
         math_steps.append(K.MathStep(step["title"], shown, [f.parts(lang) for f in step["formulas"]], step["note"]))
 
     # Solo mode has no accounts: the run was made by whoever uses this computer, so say that instead of a user name.
-    template = x["meta_solo"] if view["run_by"] == SOLO_USER else x["meta"]
+    # On the public demo the run was made there, not on the reader's computer.
+    solo = x["meta_demo"] if view.get("on_demo") else x["meta_solo"]
+    template = solo if view["run_by"] == SOLO_USER else x["meta"]
     meta = template.format(by=view["run_by"], at=local_time(view["run_at"]),
                             version=view["settings_version"], units=x["units_metric"] if units == "metric" else x["units_us"])
     words = K.Words(

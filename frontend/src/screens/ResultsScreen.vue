@@ -8,7 +8,7 @@ import DataGrid from '@/components/shared/DataGrid.vue'
 import { numberColumn } from '@/design-system/grid-theme.js'
 import { shownName } from '@/lib/embroidery'
 import { localStamp } from '@/lib/words'
-import { errorText } from '@/store'
+import { errorText, onDemo } from '@/store'
 
 // Saved results are add-only: this list opens them, and nothing here edits or deletes one.
 const emit = defineEmits<{ open: [id: number] }>()
@@ -29,7 +29,7 @@ onMounted(load)
 
 const columns = computed<ColDef[]>(() => [
   { field: 'name', headerName: t('results.name'), flex: 1, minWidth: 200, valueFormatter: p => shownName(p.value ?? '', p.data?.id, n => t('results.defaultName', { n })) },
-  { field: 'run_by', headerName: t('results.runBy'), valueFormatter: p => (p.value === 'solo' ? t('settings.by.solo') : p.value) },
+  { field: 'run_by', headerName: t('results.runBy'), valueFormatter: p => (p.value === 'solo' ? t(onDemo() ? 'settings.by.demo' : 'settings.by.solo') : p.value) },
   { field: 'run_at', headerName: t('results.runAt'), valueFormatter: p => localStamp(p.value, locale.value) },
   { field: 'settings_version', headerName: t('results.version'), ...numberColumn(0) },
   { field: 'quantity', headerName: t('results.quantity'), ...numberColumn(0) },

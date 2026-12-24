@@ -46,6 +46,17 @@ export function atLeast(wanted: Role): boolean {
   return mine !== null && RANK[mine] >= RANK[wanted]
 }
 
+/** True on the public demo: every visitor its own PowerUser, nothing shared saved, no accounts. */
+export function onDemo(): boolean {
+  return store.me?.demo === true
+}
+
+/** The Accounts tab, with the solo/team switch: Admin only, and never on the public demo, where nobody can lock the
+ * app. */
+export function showsAccounts(): boolean {
+  return atLeast('admin') && !onDemo()
+}
+
 export async function loadMe() {
   store.me = await api.me()
   store.settings = store.me.signed_in ? await api.settings() : null

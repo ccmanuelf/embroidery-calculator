@@ -5,7 +5,8 @@ export type Role = 'reader' | 'creator' | 'poweruser' | 'admin'
 export type Units = 'us' | 'metric'
 export type Lang = 'en' | 'es'
 
-export interface Me { mode: 'solo' | 'team', signed_in: boolean, username?: string, role?: Role }
+/** `demo` is true on the public demo only (EMBROIDERY_DEMO=1); the backend leaves it out otherwise. */
+export interface Me { mode: 'solo' | 'team', signed_in: boolean, username?: string, role?: Role, demo?: boolean }
 
 export interface SettingMeta {
   group: string

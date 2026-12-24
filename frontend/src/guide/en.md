@@ -281,6 +281,8 @@ The units switch, **yd, in** or **m, cm** (**yd** or **m** on a phone), shows le
 
 Solo use needs no sign-in: whoever opens the app is Admin. In solo use the app answers only the computer it runs on; opened from another one, it says to open the page there or switch to team mode.
 
+On the public demo, the top of every screen says **Public demo: nothing is kept. Run and export as many times as you like.** and the bar says **Public demo visitor: you are PowerUser**. There is no sign-in and no Accounts tab, and each browser sees only its own saved results and last inputs. Settings and lists read only, with **On the public demo these settings read only: change any value for your own run, under Settings for this run only on the Calculate tab.** A change for your own run is marked as on any other run. What you type goes to the demo's server, is kept only until that server sleeps or restarts, and is not shown to other visitors.
+
 An Admin can switch to team use in the **Accounts** tab. Then everyone signs in and has a role. Reader opens results: on Quick answer and Calculate a Reader sees **A Reader opens and reviews saved results in Saved results. Running a job takes a Creator account or above.** in place of the fields, and Settings and lists read only. Creator also runs Quick answer and Calculate and saves results. PowerUser also changes settings and lists, uses Settings for this run only, and sees rates and costs. Admin also has the Accounts tab: the people and the mode.
 
 ## Manage people and the mode

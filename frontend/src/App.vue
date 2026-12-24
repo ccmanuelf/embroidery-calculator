@@ -4,6 +4,7 @@ import { computed, nextTick, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { api } from '@/api'
 import AppShell from '@/components/shared/AppShell.vue'
+import DemoLine from '@/components/shared/DemoLine.vue'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import AccountsScreen from '@/screens/AccountsScreen.vue'
 import CalculateScreen from '@/screens/CalculateScreen.vue'
@@ -13,7 +14,7 @@ import ResultsScreen from '@/screens/ResultsScreen.vue'
 import SettingsScreen from '@/screens/SettingsScreen.vue'
 import SignInScreen from '@/screens/SignInScreen.vue'
 import SimpleScreen from '@/screens/SimpleScreen.vue'
-import { atLeast, errorText, loadMe, setUnits, store } from '@/store'
+import { errorText, loadMe, onDemo, setUnits, showsAccounts, store } from '@/store'
 
 const { t } = useI18n()
 // The quick answer is the first screen for every role (owner, Dec 23); the full planner is the Calculate tab.
@@ -64,6 +65,7 @@ onMounted(start)
         </button>
       </div>
     </template>
+    <DemoLine />
     <p v-if="failed" role="alert" class="shell-wrap pt-5 text-destructive">
       {{ failed }}
     </p>
@@ -76,11 +78,11 @@ onMounted(start)
             <TabsTrigger value="calculate">{{ t('tabs.calculate') }}</TabsTrigger>
             <TabsTrigger value="results">{{ t('tabs.results') }}</TabsTrigger>
             <TabsTrigger value="settings">{{ t('tabs.settings') }}</TabsTrigger>
-            <TabsTrigger v-if="atLeast('admin')" value="accounts">{{ t('tabs.accounts') }}</TabsTrigger>
+            <TabsTrigger v-if="showsAccounts()" value="accounts">{{ t('tabs.accounts') }}</TabsTrigger>
             <TabsTrigger value="guide">{{ t('tabs.guide') }}</TabsTrigger>
           </TabsList>
           <span class="who" data-testid="who">
-            {{ store.me.mode === 'solo' ? t('who.solo') : t('who.signedInAs', { name: store.me.username, role: t(`roles.${store.me.role}`) }) }}
+            {{ onDemo() ? t('who.demo') : store.me.mode === 'solo' ? t('who.solo') : t('who.signedInAs', { name: store.me.username, role: t(`roles.${store.me.role}`) }) }}
           </span>
           <button v-if="store.me.mode === 'team'" type="button" class="obtn" @click="signOut">{{ t('who.signOut') }}</button>
         </div>
@@ -99,7 +101,7 @@ onMounted(start)
         <TabsContent value="settings">
           <div class="shell-wrap pt-5"><SettingsScreen /></div>
         </TabsContent>
-        <TabsContent v-if="atLeast('admin')" value="accounts">
+        <TabsContent v-if="showsAccounts()" value="accounts">
           <div class="shell-wrap pt-5"><AccountsScreen @mode-changed="start" /></div>
         </TabsContent>
         <TabsContent value="guide">

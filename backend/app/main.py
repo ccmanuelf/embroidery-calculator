@@ -11,7 +11,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app import designfile, picture
 from app.api import router
-from app.auth import SignInLimiter, host_name
+from app.auth import VISITOR_COOKIE, SignInLimiter, host_name, visitor_id
 from app.db import make_sessionmaker
 
 FRONTEND_DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
@@ -43,6 +43,12 @@ def cookie_secure() -> bool:
     return os.environ.get("EMBROIDERY_COOKIE_SECURE", "") == "1"
 
 
+def demo_on() -> bool:
+    """Set EMBROIDERY_DEMO=1 for the public demo: every visitor solo, each browser its own PowerUser, nothing shared
+    saved, no accounts (SPEC, Public demo)."""
+    return os.environ.get("EMBROIDERY_DEMO", "") == "1"
+
+
 def create_app(frontend_dist: Path = FRONTEND_DIST, db_url: str | None = None) -> FastAPI:
     # No /docs, /redoc or /openapi.json: nothing in the page calls them (no orphans).
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
@@ -50,6 +56,7 @@ def create_app(frontend_dist: Path = FRONTEND_DIST, db_url: str | None = None) -
     app.state.limiter = SignInLimiter()
     app.state.allowed_hosts = allowed_hosts()
     app.state.cookie_secure = cookie_secure()
+    app.state.demo = demo_on()
 
     @app.middleware("http")
     async def guard(request: Request, call_next):
@@ -58,6 +65,9 @@ def create_app(frontend_dist: Path = FRONTEND_DIST, db_url: str | None = None) -
         host = request.headers.get("host")
         if host_name(host) not in app.state.allowed_hosts:
             return JSONResponse({"detail": {"error": "wrong_host"}}, status_code=400)
+        new_visitor = False
+        if app.state.demo:
+            request.state.visitor, new_visitor = visitor_id(request.cookies.get(VISITOR_COOKIE))
         # A page on another site cannot make the browser change anything here: a changing request
         # that names an origin must name this one.
         if request.method in UNSAFE and request.url.path.startswith("/api/"):
@@ -74,6 +84,10 @@ def create_app(frontend_dist: Path = FRONTEND_DIST, db_url: str | None = None) -
                           else picture.too_large() if is_picture else {"error": "too_large"})
                 return JSONResponse({"detail": detail}, status_code=413)
         response = await call_next(request)
+        if new_visitor:
+            # HttpOnly, so no script reads it; Lax, so following a link to the demo keeps the visitor's own runs.
+            response.set_cookie(VISITOR_COOKIE, request.state.visitor, httponly=True, samesite="lax",
+                                secure=app.state.cookie_secure or request.url.scheme == "https", path="/")
         for name, value in SECURITY_HEADERS.items():
             response.headers.setdefault(name, value)
         if app.state.cookie_secure:

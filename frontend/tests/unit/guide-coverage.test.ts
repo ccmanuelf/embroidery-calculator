@@ -37,7 +37,7 @@ const SECTIONS: Record<string, { en: string[], es: string[] }> = {
 // and message of the screens. A key whose words take a number or a name ({n}) is named by its words before it.
 const NAMED = [
   'tabs.simple', 'tabs.calculate', 'tabs.results', 'tabs.settings', 'tabs.accounts', 'tabs.guide',
-  'who.solo', 'who.signOut', 'shell.apiConnected', 'shell.apiUnreachable', 'shell.dark', 'shell.motion', 'units.usShort', 'units.metricShort',
+  'who.solo', 'who.demo', 'demo.line', 'settings.demoReadOnly', 'who.signOut', 'shell.apiConnected', 'shell.apiUnreachable', 'shell.dark', 'shell.motion', 'units.usShort', 'units.metricShort',
   'simple.question', 'simple.heads', 'simple.dueStep', 'simple.dueIn.1', 'simple.dueIn.3', 'simple.dueIn.7', 'simple.dueIn.14', 'simple.dueIn.28',
   'simple.pickDate', 'simple.label', 'simple.tileHead', 'simple.tileWeek', 'simple.dueFact', 'simple.available', 'simple.how', 'simple.hide',
   'simple.uses', 'simple.steps', 'simple.filled', 'simple.sampleBack',
