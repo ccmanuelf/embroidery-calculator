@@ -148,8 +148,8 @@ const change = (user: Account, what: { role?: Role, active?: boolean, password?:
                 />
               </td>
               <td class="py-1">
-                <!-- The label around the box is its 44 px tap target. -->
-                <label class="inline-flex size-11 cursor-pointer items-center justify-center">
+                <!-- On a phone, the label around the box is its 44 px tap target. -->
+                <label class="inline-flex cursor-pointer items-center @max-[700px]:size-11 @max-[700px]:justify-center">
                   <input
                     type="checkbox"
                     class="size-4"
@@ -162,7 +162,7 @@ const change = (user: Account, what: { role?: Role, active?: boolean, password?:
               <td class="flex gap-2 py-1">
                 <Input
                   v-model="passwords[user.id]"
-                  class="min-w-36"
+                  class="@max-[700px]:min-w-36"
                   type="password"
                   autocomplete="new-password"
                   :aria-label="t('accounts.newPassword', { name: user.username })"

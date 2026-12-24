@@ -221,5 +221,6 @@ What reviews changed. One entry per change a review made, in the same commit as 
     whole.
   - Caught by: the owner's final check on a Mac, measured at 360 px in both languages.
   - Decision: "Yes, send the fixes". On a phone (700 px wide or less) every button, field, dropdown and tab is 44 px
-    tall, icon-only buttons 44 px wide, no text is under 14 px, and the name wraps instead of being cut short; wider
-    screens keep their sizes. A browser test opens every tab at 360 x 800 in English and Spanish and measures each.
+    tall, outside the grids' cells, which keep their 32 px rows (visual standard rule 4); icon-only buttons are 44 px
+    wide, no text is under 14 px, and the name wraps instead of being cut short; wider screens keep their sizes.
+    A browser test opens every tab at 360 x 800 in English and Spanish and measures each.

@@ -25,7 +25,8 @@ const clean: Report = { overflow: 0, wide: [], tight: [], small: [], broken: [],
 // - anything inside a box that clips it sideways (a table's or a grid's own scroll box) counts as inside the screen
 //   when that box itself is, since what it hides is scrolled to, not cut off;
 // - a fixed bar (the slim answer bar, a toast) is placed against the screen, not in the page, and does not widen it;
-// - a hidden file field (sr-only, 1 px) is not visible: its button is the tap target.
+// - a hidden file field (sr-only, 1 px) is not visible: its button is the tap target;
+// - a grid's cells and in-cell editors keep the 32 px rows of visual standard rule 4, and are not opened here.
 async function measure(page: Page): Promise<Report> {
   return page.evaluate(() => {
     const vw = window.innerWidth
