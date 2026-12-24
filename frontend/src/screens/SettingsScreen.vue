@@ -163,7 +163,10 @@ async function save() {
             :disabled="readOnly"
             :options="(s.settings[name].choices ?? []).map(c => ({ value: c, label: words.choices[c] ?? c }))"
           />
-          <input v-else-if="s.settings[name].kind === 'bool'" :id="id" v-model="values[name]" type="checkbox" class="size-4" :disabled="readOnly">
+          <!-- On a phone, the label around the box is its 44 px tap target. -->
+          <label v-else-if="s.settings[name].kind === 'bool'" class="inline-flex cursor-pointer items-center @max-[700px]:size-11">
+            <input :id="id" v-model="values[name]" type="checkbox" class="size-4" :disabled="readOnly">
+          </label>
           <Input v-else :id="id" v-model="values[name] as string" :disabled="readOnly" inputmode="decimal" />
         </Field>
         <Field v-slot="{ id }" :label="t('settings.source')">

@@ -15,6 +15,7 @@ import { language } from '@/i18n'
 // The app bar of the calculator look: the app's name and a short line under it, then the controls every app has,
 // each a word beside its icon: the language, dark mode and the motion switch. On a phone the name keeps its own
 // line and the controls stay on one row under it: the icons and the line under the name step aside, the words stay.
+// There the name wraps rather than being cut short, and every control is 44 px tall (controls.css).
 defineProps<{ subtitle?: string }>()
 
 const { t } = useI18n()
@@ -39,7 +40,7 @@ watchEffect(() => {
         <div class="mr-auto flex min-w-0 items-center gap-3">
           <AppLogo />
           <div class="min-w-0">
-            <h1 class="truncate text-heading-compact">{{ t('app.title') }}</h1>
+            <h1 class="truncate text-heading-compact @max-[700px]:overflow-visible @max-[700px]:whitespace-normal">{{ t('app.title') }}</h1>
             <p v-if="subtitle" class="truncate text-label font-normal text-subtle-foreground @max-[700px]:hidden">{{ subtitle }}</p>
           </div>
           <!-- Always present, so a screen reader announces the words when they arrive: a live region that appears
@@ -90,3 +91,10 @@ watchEffect(() => {
     <Toaster :theme="isDark ? 'dark' : 'light'" />
   </div>
 </template>
+
+<style scoped>
+/* On a phone a toast's words are 14 px, not the toaster's own 13 px. */
+@container (max-width: 700px) {
+  :deep([data-sonner-toast][data-styled="true"]) { font-size: 14px; }
+}
+</style>
