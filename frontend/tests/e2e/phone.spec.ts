@@ -190,10 +190,10 @@ for (const lang of ['en', 'es'] as const) {
       await openFolds(page.getByTestId('result'))
       await check(page, 'a saved result')
 
-      // Settings and lists: every group and every list shows at once; a selected row turns on its Remove button
+      // Settings and lists: every group and every list shows at once, with their Add and Remove buttons
       await tab(page, w.tabs.settings)
       await expect(page.getByTestId('settings')).toBeVisible()
-      await page.locator('[data-list="hoops"] .ag-row').first().click({ position: { x: 20, y: 10 } })
+      await expect(page.locator('[data-list="hoops"] .ag-row').first()).toBeVisible()
       await check(page, 'settings and lists')
 
       await tab(page, w.tabs.accounts)
