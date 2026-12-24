@@ -262,3 +262,22 @@ What reviews changed. One entry per change a review made, in the same commit as 
     hint takes the whole row; fields with no hint keep two columns, and wider screens are unchanged. The phone browser
     test now measures every empty field's hint against its box, and in team mode's Accounts each dropdown's picked
     words with room for its arrow; both checks were pushed alone first and failed in CI on main's code.
+- **2026-12-24 — Every grey hint on the full planner shows whole at every width, and a long user name keeps clear of
+  its role on a phone** (pull request #28)
+  - Produced: pull request #27 gave a hinted field the whole row on a phone only. Wider, a number field's column could
+    still shrink to 9.5rem (152 px), 130 px between its paddings, so "Predeterminado: 21" (the heads to compare, 133
+    px) lost about 2.4 px of its last digit at 742, 906 and 1210 px, and "Calculated from the bobbin" (183 px), shown
+    before an order has a result, was cut at every width above a phone. In team mode's Accounts on a phone, a user's
+    name had no space after it, so a long name ran up against its role dropdown.
+  - Wrong: a default could read as another number, and a long name could not be told from its role.
+  - Caught by: the owner's last recheck on a Mac, in both languages.
+  - Decision: the owner's "Fix all three" (Dec 24). Settled by the agent: a number field is at least 10rem (160 px),
+    138 px between its paddings, enough for a two-digit default in Spanish; the full-row rule was not taken wider,
+    since it would put every optional field on its own row on a desktop. 10rem keeps four columns at 1280 px and
+    three at 1500 px and wider, as before; only between about 1209 and 1261 px, and at the narrow widths where four
+    columns sat at their minimum, a row holds one field less. The bobbin field, whose hint is longer than any column,
+    takes two columns. On a phone, a user's name cell keeps 8 px of padding on its right and wraps a long name; wider
+    screens are unchanged. A browser test measures every hint on the full planner at 742, 906, 1210 and 1280 px in
+    English and Spanish, on the sample and on an empty order, and the team mode Accounts test adds a long made-up name
+    and checks each name ends 8 px or more before its role; both were pushed alone first and failed in CI on main's
+    code.
