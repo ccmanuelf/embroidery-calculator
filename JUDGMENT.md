@@ -333,7 +333,7 @@ What reviews changed. One entry per change a review made, in the same commit as 
     still needed a swipe inside the table.
   - Wrong: a name a reader has to piece together from a few letters a line, and a field out of reach without a swipe.
   - Caught by: the owner's final recheck on their own computer.
-  - Decision: settled by the agent, at the owner's "Fix all four": at 700 px and under, each person's row stacks: the
+  - Decision: settled by the agent, at the owner's "Fix all four": under 700 px, each person's row stacks: the
     name on a line of its own (`overflow-wrap: break-word`, so it breaks at a hyphen first and inside a word only when
     one word is wider than the line), then the role and the active box, which shows its word there, then the password
     field under its heading and its button. Wider than that the table is unchanged. The phone test gains two names,
@@ -341,3 +341,21 @@ What reviews changed. One entry per change a review made, in the same commit as 
     than the line's width makes it, 8 px or more between a name and its role (beside it or above it), and no swipe
     inside the table. The guide's worked examples gain a browser check at 360 px and 1280 px, in both languages: no
     box wider than the screen or its contents, and its last line, the expected answer, whole.
+- **2026-12-24 — The Accounts table keeps its names, roles and gaps at every width** (pull request for the final
+  recheck's spots, the owner's "Fix all four")
+  - Produced: on a phone the active box showed the word "Active" ("Activa") while its name for a screen reader was
+    "Deactivate {name}" ("Desactivar a {name}"); the table, drawn as blocks and flex rows on a phone, relied on the
+    browser to keep its table roles; only the phone was tested in team mode, and at 1280 px the one-word long name
+    touched its role dropdown (0 px); the hyphenated test name fit one phone line, so its break-after-a-hyphen check
+    tested nothing.
+  - Wrong: a box whose spoken name does not start with the word it shows (WCAG 2.5.3, label in name); a stacked table
+    that some browsers (older Safari) read as plain blocks; a name drawn against the control beside it; a check that
+    passes without measuring anything.
+  - Caught by: the separate review of this pull request.
+  - Decision: settled by the agent: the box's name is "Active: {name}" ("Activa: {name}") at every width, its ticked
+    state saying on or off, and the two old names are gone (nothing else used them); the table, its row groups, rows,
+    column headings and cells carry their roles written out; the name cell keeps 12 px to its right at every width; the
+    hyphenated test name is long enough to wrap at 360 px, and the test says it wraps. A new browser test opens team
+    mode at 1280 px in English and Spanish: the headings drawn (not sr-only), each row a table row, the box's own word
+    hidden, every name 8 px or more left of its role, and each box found by its new name, ticked or not as the person
+    is active.

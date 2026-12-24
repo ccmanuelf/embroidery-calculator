@@ -144,8 +144,44 @@ async function cutDropdowns(scope: Locator): Promise<string[]> {
 
 // Two made-up user names longer than the phone's name column, with no space in them (Mac check, Dec 24: a long name ran
 // into its role dropdown): one with hyphens, where a line can break, and one with none, which must still wrap.
-const LONG_NAME = 'example-very-long-user-name-for-the-phone'
+// Long enough that the phone's line (about 310 px at 360 px) cannot hold it, so its break after a hyphen is tested
+const LONG_NAME = 'example-very-long-user-name-for-the-phone-with-hyphens-all-along'
 const LONG_NAME_UNBROKEN = 'exampleverylongusernamewithnohyphensatallforthephone'
+
+// Team mode's made-up accounts, drawn by the Accounts tests at 360 px and at 1280 px: short names, a long hyphenated one,
+// one long word, and one person not active.
+const TEAM_USERS = [
+  { id: 1, username: 'admin', role: 'admin', active: true },
+  { id: 2, username: 'line-leader', role: 'creator', active: true },
+  { id: 3, username: 'planner', role: 'poweruser', active: false },
+  { id: 4, username: LONG_NAME, role: 'reader', active: true },
+  { id: 5, username: LONG_NAME_UNBROKEN, role: 'reader', active: true },
+  { id: 6, username: 'sweepadmin', role: 'admin', active: true },
+  { id: 7, username: 'example-poweruser', role: 'poweruser', active: true },
+]
+
+// Team mode's Accounts screen, drawn from TEAM_USERS, so the shared database stays in solo mode for the other tests.
+async function openTeamAccounts(page: Page, lang: 'en' | 'es', tabLabel: string) {
+  await page.addInitScript(l => localStorage.setItem('language', l), lang)
+  await page.route('**/api/me', route => route.fulfill({ json: { mode: 'team', signed_in: true, username: 'admin', role: 'admin' } }))
+  await page.route('**/api/users', route => route.fulfill({ json: TEAM_USERS }))
+  await page.goto('/')
+  await tab(page, tabLabel)
+  await expect(page.getByTestId('users-table')).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+}
+
+// Each active box's name starts with the word a phone shows beside it ("Active", "Activa"; WCAG 2.5.3, label in name)
+// and names the person; whether it is ticked says on or off.
+async function expectActiveBoxes(page: Page, w: { accounts: { activeOf: string } }) {
+  for (const user of TEAM_USERS) {
+    const box = page.getByRole('checkbox', { name: w.accounts.activeOf.replace('{name}', user.username), exact: true })
+    if (user.active)
+      await expect(box).toBeChecked()
+    else
+      await expect(box).not.toBeChecked()
+  }
+}
 
 // In each row of the users table, the name's drawn words (every line, when it wraps) keep at least 8 px clear of the
 // role dropdown and never overlap it: 8 px or more to its left when the two sit side by side (wider than a phone), or
@@ -357,22 +393,7 @@ for (const lang of ['en', 'es'] as const) {
     })
 
     test('Accounts in team mode fits the phone too', async ({ page }) => {
-      // Team mode's own screen, drawn from made-up accounts, so the shared database stays in solo mode for the other
-      // tests
-      await page.addInitScript(l => localStorage.setItem('language', l), lang)
-      await page.route('**/api/me', route => route.fulfill({ json: { mode: 'team', signed_in: true, username: 'admin', role: 'admin' } }))
-      await page.route('**/api/users', route => route.fulfill({ json: [
-        { id: 1, username: 'admin', role: 'admin', active: true },
-        { id: 2, username: 'line-leader', role: 'creator', active: true },
-        { id: 3, username: 'planner', role: 'poweruser', active: false },
-        { id: 4, username: LONG_NAME, role: 'reader', active: true },
-        { id: 5, username: LONG_NAME_UNBROKEN, role: 'reader', active: true },
-        { id: 6, username: 'sweepadmin', role: 'admin', active: true },
-        { id: 7, username: 'example-poweruser', role: 'poweruser', active: true },
-      ] }))
-      await page.goto('/')
-      await tab(page, w.tabs.accounts)
-      await expect(page.getByTestId('users-table')).toBeVisible()
+      await openTeamAccounts(page, lang, w.tabs.accounts)
       await check(page, 'accounts, team mode')
       // Each user's role (seven users) and the new account's role show whole, in the language's own words
       const accounts = page.getByTestId('accounts')
@@ -394,12 +415,42 @@ for (const lang of ['en', 'es'] as const) {
         expect.soft(drawn.find(d => d.name === short)?.lines, `accounts, team mode: "${short}" on one line`).toEqual([short])
       const hyphenated = drawn.find(d => d.name === LONG_NAME)!
       expect.soft(hyphenated.lines.join(''), 'accounts, team mode: the hyphenated name, every letter drawn').toBe(LONG_NAME)
+      expect.soft(hyphenated.lines.length, `accounts, team mode: the hyphenated name wraps on a phone (${hyphenated.lines.join(' | ')})`).toBeGreaterThan(1)
       expect.soft(hyphenated.lines.slice(0, -1).filter(line => !line.endsWith('-')), `accounts, team mode: the hyphenated name breaks only after a hyphen (${hyphenated.lines.join(' | ')})`).toEqual([])
       const unbroken = drawn.find(d => d.name === LONG_NAME_UNBROKEN)!
       expect.soft(unbroken.lines.length, `accounts, team mode: the long word on no more lines than it needs (${unbroken.lines.join(' | ')})`).toBeLessThanOrEqual(unbroken.most)
       // The table itself needs no swipe either: the password field and its button are in reach (Mac check, Dec 24)
       expect.soft(await page.getByTestId('users-table').evaluate(el => el.scrollWidth - el.clientWidth), 'accounts, team mode: no sideways scroll inside the table').toBeLessThanOrEqual(0)
+      await expectActiveBoxes(page, w)
     })
+  })
+}
+
+// Wider than a phone, team mode's users table stays a table (review of the final recheck's pull request, Dec 24): the
+// column headings show (not moved into the rows), each person's row is drawn as a table row, the active box's own word
+// is hidden (its column heading says it), and every name keeps 8 px or more to the left of its role dropdown, the
+// side-by-side case of nameGaps.
+for (const lang of ['en', 'es'] as const) {
+  const w = words(lang)
+  test(`at 1280 px in ${lang}, Accounts in team mode keeps its table`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await openTeamAccounts(page, lang, w.tabs.accounts)
+    const table = page.getByTestId('users-table')
+    await expect(table.locator('thead tr')).toBeVisible()
+    // sr-only would leave the headings 1 px wide, placed absolutely and clipped to nothing: visible to Playwright, not to
+    // a reader
+    expect(await table.locator('thead').evaluate((el) => {
+      const box = el.getBoundingClientRect()
+      const style = getComputedStyle(el)
+      return { position: style.position, clipped: style.clip !== 'auto' && style.clip !== '', wide: box.width > 100, tall: box.height > 10 }
+    }), `1280 px in ${lang}: the column headings drawn, not sr-only`).toEqual({ position: 'static', clipped: false, wide: true, tall: true })
+    expect(await table.locator('thead th').allInnerTexts()).toEqual([w.signIn.username, w.accounts.role, w.accounts.active, w.signIn.password])
+    const rows = table.locator('tbody tr')
+    await expect(rows).toHaveCount(TEAM_USERS.length)
+    expect(await rows.evaluateAll(all => all.map(row => getComputedStyle(row).display)), `1280 px in ${lang}: each row drawn as a table row`).toEqual(TEAM_USERS.map(() => 'table-row'))
+    expect(await table.locator('label span').evaluateAll(all => all.map(span => getComputedStyle(span).display)), `1280 px in ${lang}: the active box's own word hidden`).toEqual(TEAM_USERS.map(() => 'none'))
+    expect.soft(await nameGaps(table), `1280 px in ${lang}: every name keeps 8 px or more to the left of its role`).toEqual([])
+    await expectActiveBoxes(page, w)
   })
 }
 
