@@ -154,7 +154,7 @@ export async function gridBoxes(grid: Locator) {
   return grid.evaluate((root) => {
     const box = (el: Element) => el.getBoundingClientRect()
     const header = root.querySelector('.ag-header-row-column')!
-    const rows = [...root.querySelectorAll('.ag-center-cols-container .ag-row')]
+    const rows = [...root.querySelectorAll('.ag-row[row-index]')]
       .map(row => ({ index: Number(row.getAttribute('row-index')), top: box(row).top, height: box(row).height }))
       .sort((a, b) => a.index - b.index)
     const cells = [...root.querySelectorAll('.ag-header-cell')].map(cell => box(cell).height)
