@@ -8,7 +8,8 @@ A browser calculator that turns an embroidery job (stitch count, colors, trims, 
 estimates of needle thread, bobbin thread, backing and topping and machine run time, per piece and per order, for BOM
 usage or capacity planning (`SPEC.md`). Settings live in one SQLite file, versioned on every save; results are saved
 add-only and export as CSV, XLSX, PDF and a JSON hand-off file. Solo mode (no sign-in, Admin) or team mode (four
-roles); only PowerUser and Admin see rates and costs. Every rate and cost in the repository is a placeholder: real
+roles), and a public demo build, off by default (`EMBROIDERY_DEMO=1`, README › *Public demo*); only PowerUser and
+Admin see rates and costs. Every rate and cost in the repository is a placeholder: real
 values never enter it. The thread math in `backend/app/threadmath.py` is a marked copy of the thread consumption
 calculator's, never edited on its own.
 
@@ -398,7 +399,8 @@ answers D4 in the SPEC; changes go to the master in the owner's foundation repos
   for PDF; pytest and httpx for tests. Pinned in `backend/requirements*.txt`, compiled from the `.in` files.
 - Page: the web starter from the owner's foundation repository (Vue 3, Vite, Tailwind, shadcn-vue, AG Grid Community,
   vue-i18n en and es, Vitest, Playwright) and its visual standard.
-- Ports 8712 (backend) and 5712 (page); the backend listens on 127.0.0.1 only.
+- Ports 8712 (backend) and 5712 (page); the backend listens on 127.0.0.1 only, except the public demo build (demo
+  switch, README › *Public demo*), which binds 0.0.0.0 behind its host's HTTPS proxy.
 
 ## Commands
 
@@ -409,7 +411,8 @@ From the repository's top, after the README's Install section:
 - Browser tests: `npm run test:browser-install` once, then `npm run test:e2e` (they start the backend on a throwaway
   database). Where Playwright's download host is blocked, they run only in CI.
 - Run: `npm run build`, then `npm run backend`, and open http://127.0.0.1:8712.
-- Deploy: none; it runs on the user's machine.
+- Deploy: it runs locally, on the user's machine, by default; a public demo build (demo switch, README › *Public
+  demo*) runs on a free hosted web service and keeps nothing past a sleep or restart.
 
 CI is per app: this template ships no workflow. Each app adds its own GitHub Actions workflow, which runs the check
 command and the step below, with its first push; the branch rule on `main` then requires the check that workflow

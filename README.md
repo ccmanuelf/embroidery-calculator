@@ -16,7 +16,8 @@ The public demo: https://embroidery-calculator.onrender.com
 
 It opens on a sample order, its design taken from a published textile study, so an answer shows before you type
 anything. The free host sleeps after a quiet spell, and the first open after that takes about a minute. Nothing is
-kept past a sleep or a restart, and each browser sees its own runs and no one else's.
+kept past a sleep or a restart, and each browser sees its own runs and no one else's. Under the demo's first line, a
+second one says so: **What you type goes to this demo's server; other visitors don't see it.**
 
 ### What you get
 
@@ -124,7 +125,8 @@ With `EMBROIDERY_DEMO=1` the app runs as a public demo: every visitor gets solo 
 browser is its own anonymous visitor (a random id in an HttpOnly cookie, never shown on screen or in an export) and sees only its own saved
 results and last inputs, settings and lists read only (a value can still be changed for one run), and the mode switch,
 sign-in and accounts are refused. Every screen says **Public demo: nothing is kept. Run and export as many times as
-you like.** With the variable unset the app behaves as above. On a host such as Render's free web services, which
+you like.** and, under it, **What you type goes to this demo's server; other visitors don't see it.** With the
+variable unset the app behaves as above. On a host such as Render's free web services, which
 sleep after 15 idle minutes and lose their disk on sleep, restart and redeploy, nothing a visitor types is kept past
 that.
 
@@ -229,7 +231,8 @@ La demostración pública: https://embroidery-calculator.onrender.com
 Abre con una orden de muestra, con el diseño de un estudio textil publicado, así que usted ve una respuesta antes
 de escribir nada. El servidor gratuito se duerme tras un rato sin uso, y la primera apertura después tarda cerca de
 un minuto. Nada se guarda después de que el servidor se duerme o se reinicia, y cada navegador ve sus propios
-cálculos y no los de otros.
+cálculos y no los de otros. Bajo la primera línea de la demostración, una segunda lo dice: **Lo que escriba se
+envía al servidor de esta demostración; otros visitantes no lo ven.**
 
 ### Qué obtiene
 
