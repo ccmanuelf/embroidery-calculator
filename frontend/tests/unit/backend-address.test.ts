@@ -22,9 +22,12 @@ afterAll(() => {
 })
 
 const ports = readPorts()
+// The browser tests start two backends from the same build: the app as it runs on main, then the public demo.
+type Server = { url: string, command: string, reuseExistingServer: boolean, env: Record<string, string> }
+const [main, demo] = playwrightConfig.webServer as Server[]
 
 it('the dev proxy and the browser tests reach the backend on BACKEND_PORT, started the way the README starts it', () => {
-  const { url, command, reuseExistingServer } = playwrightConfig.webServer as { url: string, command: string, reuseExistingServer: boolean }
+  const { url, command, reuseExistingServer } = main!
   const addresses = {
     proxy: new URL((viteConfig.server?.proxy?.['/api'] as { target: string }).target),
     waitedOn: new URL(url),
@@ -36,6 +39,20 @@ it('the dev proxy and the browser tests reach the backend on BACKEND_PORT, start
   expect(reuseExistingServer).toBe(false)
   for (const [name, address] of Object.entries(addresses))
     expect(`${address.hostname}:${address.port}`, name).toBe(`127.0.0.1:${ports.backend}`)
+})
+
+it('the public demo\'s browser tests reach a second backend, the demo, on its own port and database', () => {
+  expect(demo!.command).toBe('npm run backend')
+  expect(demo!.reuseExistingServer).toBe(false)
+  expect(demo!.env.EMBROIDERY_DEMO).toBe('1')
+  expect(main!.env.EMBROIDERY_DEMO).toBe('')
+  const address = new URL(demo!.url)
+  expect(address.hostname).toBe('127.0.0.1')
+  expect(Number(address.port)).not.toBe(ports.backend)
+  expect(Number(address.port)).not.toBe(ports.frontend)
+  expect(demo!.env.BACKEND_PORT).toBe(address.port)
+  expect(demo!.env.EMBROIDERY_DB).not.toBe(main!.env.EMBROIDERY_DB)
+  expect(dirname(demo!.env.EMBROIDERY_DB!)).toBe(normalize(named.folder))
 })
 
 it('npm run dev serves the page on FRONTEND_PORT, and stops rather than move to another port', () => {
@@ -58,7 +75,7 @@ it('neither config writes a port number: both take it from ports.js', () => {
 })
 
 it('loading the browser tests\' config here makes no folder', () => {
-  const database = (playwrightConfig.webServer as { env: Record<string, string> }).env.EMBROIDERY_DB
+  const database = main!.env.EMBROIDERY_DB!
   expect(dirname(database)).toBe(normalize(named.folder))
   expect(existsSync(named.folder)).toBe(false)
 })

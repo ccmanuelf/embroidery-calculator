@@ -213,7 +213,7 @@ WORDS = {
         "due_date": "Due date", "hours_available": "Machine hours to the due date",
         "hours_spare": "Hours to spare (short when below 0)", "heads_due": "Heads to finish by the due date",
         "people_due": "People to finish by the due date", "person": "person",
-        "not_recorded": "not recorded", "solo_by": "this computer",
+        "not_recorded": "not recorded", "solo_by": "this computer", "demo_by": "the public demo",
     },
     "es": {
         "title": "Calculadora de bordado: resultado guardado",
@@ -274,7 +274,7 @@ WORDS = {
         "due_date": "Fecha de entrega", "hours_available": "Horas de máquina a la fecha de entrega",
         "hours_spare": "Horas de sobra (faltan si es menor que 0)", "heads_due": "Cabezas para terminar a la fecha",
         "people_due": "Personas para terminar a la fecha", "person": "persona",
-        "not_recorded": "no registrado", "solo_by": "esta computadora",
+        "not_recorded": "no registrado", "solo_by": "esta computadora", "demo_by": "la demostración pública",
     },
 }
 
@@ -443,6 +443,7 @@ SECTIONS = {
                       "full tables are at the end.",
         "meta": "Run by {by} on {at} · settings version {version} · {units}",
         "meta_solo": "Run on this computer on {at} · settings version {version} · {units}",
+        "meta_demo": "Run on the public demo on {at} · settings version {version} · {units}",
         "units_us": "yards and inches", "units_metric": "metric",
         "capacity": "Capacity", "cycle": "Cycle time", "materials": "Materials", "cost": "Cost",
         "q_capacity": "How many pieces a week can {machine} make of this design, and how long does the {quantity}-piece "
@@ -592,6 +593,7 @@ SECTIONS = {
                       "cálculo detrás de cada número y las tablas completas van al final.",
         "meta": "Calculado por {by} el {at} · versión de configuración {version} · {units}",
         "meta_solo": "Calculado en esta computadora el {at} · versión de configuración {version} · {units}",
+        "meta_demo": "Calculado en la demostración pública el {at} · versión de configuración {version} · {units}",
         "units_us": "yardas y pulgadas", "units_metric": "métrico",
         "capacity": "Capacidad", "cycle": "Tiempo de ciclo", "materials": "Materiales", "cost": "Costo",
         "q_capacity": "¿Cuántas piezas a la semana puede hacer {machine} de este diseño, y cuánto tarda la orden de "

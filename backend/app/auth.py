@@ -2,12 +2,14 @@
 
 Solo: no sign-in; whoever opens the page is the one Admin.
 Team: sign-in with a name and password; four roles.
+Public demo (EMBROIDERY_DEMO=1): solo for every visitor, each browser its own anonymous PowerUser, no accounts.
 """
 
 from __future__ import annotations
 
 import hashlib
 import hmac
+import re
 import secrets
 import threading
 import time
@@ -26,6 +28,9 @@ COOKIE = "emb_session"
 SESSION_HOURS = 12
 MIN_PASSWORD = 10
 SOLO_USER = "solo"
+# The public demo's anonymous visitor: a random id in this cookie, never shown on screen or in an export.
+VISITOR_COOKIE = "emb_visitor"
+_VISITOR_ID = re.compile(r"[A-Za-z0-9_-]{22,43}")
 
 _SCRYPT = {"n": 2**14, "r": 8, "p": 1, "dklen": 32}
 
@@ -125,8 +130,13 @@ class SignInLimiter:
 
 
 class Caller:
-    def __init__(self, username: str, role: str, user_id: int | None = None):
-        self.username, self.role, self.user_id = username, role, user_id
+    def __init__(self, username: str, role: str, user_id: int | None = None, visitor: str | None = None):
+        self.username, self.role, self.user_id, self.visitor = username, role, user_id, visitor
+
+    @property
+    def owner(self) -> str:
+        """Whose last inputs these are: the account's name, or on the public demo this visitor's own key."""
+        return f"visitor:{self.visitor}" if self.visitor else self.username
 
     def at_least(self, role: str) -> bool:
         return RANK[self.role] >= RANK[role]
@@ -164,7 +174,35 @@ def from_this_computer(request: Request) -> bool:
     return address in LOOPBACK_ADDRESSES and host_name(request.headers.get("host")) in LOOPBACK_NAMES
 
 
+def on_demo(request: Request) -> bool:
+    return bool(getattr(request.app.state, "demo", False))
+
+
+def cookie_is_secure(request: Request) -> bool:
+    """Every cookie the app sets is Secure when EMBROIDERY_COOKIE_SECURE=1 or the request came over HTTPS."""
+    return bool(request.app.state.cookie_secure) or request.url.scheme == "https"
+
+
+def visitor_id(cookie: str | None) -> tuple[str, bool]:
+    """The visitor's id from its cookie, or a new random one (True when new)."""
+    if cookie and _VISITOR_ID.fullmatch(cookie):
+        return cookie, False
+    return secrets.token_urlsafe(24), True
+
+
+def not_on_demo(code: str):
+    """Refuses a route on the public demo: nobody can lock the app or change what every visitor shares."""
+    def check(request: Request) -> None:
+        if on_demo(request):
+            raise HTTPException(403, detail={"error": code})
+
+    return check
+
+
 def current_caller(request: Request, db: Session = Depends(get_db)) -> Caller:
+    if on_demo(request):
+        # Solo for every visitor, whatever mode the store holds; each browser is its own PowerUser.
+        return Caller(SOLO_USER, "poweruser", visitor=request.state.visitor)
     if mode(db) == "solo":
         if not from_this_computer(request):
             raise HTTPException(403, detail={"error": "solo_this_computer"})

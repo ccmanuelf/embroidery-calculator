@@ -74,7 +74,8 @@
   "who": {
     "solo": "Solo use: you are Admin",
     "signedInAs": "{name}, {role}",
-    "signOut": "Sign out"
+    "signOut": "Sign out",
+    "demo": "Public demo visitor: you are PowerUser"
   },
   "roles": {
     "reader": "Reader",
@@ -269,7 +270,8 @@
     "typedOverPicture": "Typed over the estimate",
     "typedOverEstimate": "{value} (estimate {estimate})",
     "metaSolo": "Run on this computer on {at}, settings version {version}",
-    "notRecorded": "not recorded"
+    "notRecorded": "not recorded",
+    "metaDemo": "Run on the public demo on {at}, settings version {version}"
   },
   "results": {
     "title": "Saved results",
@@ -284,7 +286,8 @@
     "oneRun": "One-run changes",
     "yes": "Yes",
     "open": "Open {name}",
-    "addOnly": "Saved results are never edited or deleted. Run again to make a new one."
+    "addOnly": "Saved results are never edited or deleted. Run again to make a new one.",
+    "demoAddOnly": "On the public demo your saved results are kept for this visit only, until the demo's server sleeps or restarts, and nothing here edits or deletes one. Run again to make a new one."
   },
   "settings": {
     "title": "Settings",
@@ -334,7 +337,8 @@
     "by": {
       "seed": "the seed file",
       "upgrade": "an update of the app",
-      "solo": "this computer"
+      "solo": "this computer",
+      "demo": "the public demo"
     },
     "notes": {
       "seed": "defaults from the seed file",
@@ -344,7 +348,8 @@
       "upgrade_shift_hours": "shift length added: rate per shift and shifts for the order",
       "upgrade_picture_estimate": "picture estimate added: stitch densities, stroke widths and blend",
       "upgrade_picture_seed": "picture estimate: satin density, high, and the blend's maximum take today's seed values (90 and 80) where they still had the earlier seed's (60 and 90)"
-    }
+    },
+    "demoReadOnly": "On the public demo these settings read only: change any value for your own run, under Settings for this run only on the Calculate tab."
   },
   "accounts": {
     "title": "Accounts",
@@ -426,7 +431,9 @@
     "low_above_high": "{field} must be at least the low density, {low}.",
     "line_not_narrower": "{field} must be wider than the widest running line, {line} mm.",
     "blend_bands_overlap": "{field} is too wide: the running line's blend would pass the satin's start ({line} mm and {satin} mm).",
-    "picture_size_too_small": "The size is too small to measure the logo's regions. Check the width or height."
+    "picture_size_too_small": "The size is too small to measure the logo's regions. Check the width or height.",
+    "demo_read_only": "On the public demo, values can be changed for your own run only.",
+    "demo_no_accounts": "The public demo has no accounts or sign-in."
   },
   "guide": {
     "title": "Guide"
@@ -555,5 +562,8 @@
     "undoFill": "Undo: put back the order the Calculate tab held",
     "slimFits": "with {heads} {headWord}, makes the date",
     "slimShort": "with {heads} {headWord}, {short} h short"
+  },
+  "demo": {
+    "line": "Public demo: nothing is kept. Run and export as many times as you like."
   }
 }

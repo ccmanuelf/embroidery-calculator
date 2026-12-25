@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from app import auth, calc, designfile, exports, mathview, picture, record
 from app.labels import screen_labels
-from app.auth import Caller, current_caller, get_db, require
+from app.auth import Caller, current_caller, get_db, not_on_demo, require
 from app.db import (AppState, LastInputs, Result, SettingsVersion, User, latest_settings, now, stamp,
                     version_codes)
 from app.defaults import cost_settings, seed_settings
@@ -94,10 +94,17 @@ def result_view(r: Result, caller: Caller) -> dict:
         "settings_values": {k: v for k, v in values.items() if k not in hidden},
         "one_run_changes": {k: v for k, v in r.one_run_changes.items() if k not in hidden},
         "shows_costs": caller.sees_costs,
+        # A run a public demo visitor made says so in the page and the reports, not "this computer" (exports.run_by):
+        # the row's own visitor tells it, whoever reads it.
+        **({"on_demo": True} if r.visitor else {}),
     }
 
 
 # ---------------------------------------------------------------- who and mode
+
+# On the public demo nobody can lock the app or sign in, and no visitor saves what every visitor shares.
+NO_ACCOUNTS = [Depends(not_on_demo("demo_no_accounts"))]
+SHARED_READ_ONLY = [Depends(not_on_demo("demo_read_only"))]
 
 @router.get("/health")
 def health() -> dict:
@@ -111,6 +118,9 @@ def me(request: Request, db: Session = Depends(get_db)) -> dict:
         caller = current_caller(request, db)
     except HTTPException:
         return {"mode": current_mode, "signed_in": False}
+    if caller.visitor:
+        # The public demo is solo for everyone, whatever mode the store holds; the page shows the demo line.
+        return {"mode": "solo", "signed_in": True, "username": caller.username, "role": caller.role, "demo": True}
     return {"mode": current_mode, "signed_in": True, "username": caller.username, "role": caller.role}
 
 
@@ -120,12 +130,11 @@ class SignIn(BaseModel):
 
 
 def _set_cookie(response: Response, request: Request, token: str) -> None:
-    secure = request.app.state.cookie_secure or request.url.scheme == "https"
     response.set_cookie(auth.COOKIE, token, httponly=True, samesite="strict",
-                        secure=secure, max_age=auth.SESSION_HOURS * 3600, path="/")
+                        secure=auth.cookie_is_secure(request), max_age=auth.SESSION_HOURS * 3600, path="/")
 
 
-@router.post("/session")
+@router.post("/session", dependencies=NO_ACCOUNTS)
 def sign_in(body: SignIn, request: Request, response: Response, db: Session = Depends(get_db)) -> dict:
     if auth.mode(db) != "team":
         _bad("solo_mode", "mode")
@@ -143,7 +152,7 @@ def sign_in(body: SignIn, request: Request, response: Response, db: Session = De
     return {"username": user.username, "role": user.role}
 
 
-@router.delete("/session")
+@router.delete("/session", dependencies=NO_ACCOUNTS)
 def sign_out(request: Request, response: Response, db: Session = Depends(get_db)) -> dict:
     auth.end_session(db, request.cookies.get(auth.COOKIE))
     response.delete_cookie(auth.COOKIE, path="/")
@@ -156,7 +165,7 @@ class ModeChange(BaseModel):
     password: str | None = Field(default=None, max_length=256)
 
 
-@router.post("/mode")
+@router.post("/mode", dependencies=NO_ACCOUNTS)
 def change_mode(body: ModeChange, response: Response, request: Request, db: Session = Depends(get_db),
                 caller: Caller = Depends(require("admin"))) -> dict:
     state = db.get(AppState, 1)
@@ -202,7 +211,9 @@ def get_settings(db: Session = Depends(get_db), caller: Caller = Depends(current
     return {
         "version": current.version, **{k: v for k, v in _saved(current).items() if k.startswith("saved_by")},
         "saved_at": stamp(current.saved_at),
-        "settings": metas, "lists": current.lists, "read_only": not caller.at_least("poweruser"),
+        "settings": metas, "lists": current.lists,
+        # On the public demo every value reads, and changes for one run only: nothing shared is saved.
+        "read_only": bool(caller.visitor) or not caller.at_least("poweruser"),
         "shows_costs": caller.sees_costs, "source_tags": list(SOURCE_TAGS),
         "legal_max_hours": calc.legal_weekly_hours(current.settings["plan_year"]["value"]),
         "labels": screen_labels(caller.sees_costs, set() if caller.sees_costs else cost_settings()),
@@ -217,7 +228,7 @@ class SettingsSave(BaseModel):
     note: str = Field(default="", max_length=200)
 
 
-@router.put("/settings")
+@router.put("/settings", dependencies=SHARED_READ_ONLY)
 def save_settings(body: SettingsSave, db: Session = Depends(get_db),
                   caller: Caller = Depends(require("poweruser"))) -> dict:
     current = _latest(db)
@@ -408,7 +419,7 @@ def _run(body: Run, db: Session, caller: Caller) -> Result:
         name=body.name.strip(),
         inputs=output["inputs_used"], output=output, settings_version=current.version,
         settings_used={"values": values, "metas": metas, "lists": current.lists},
-        one_run_changes=one_run, run_by=caller.username, run_at=now())
+        one_run_changes=one_run, run_by=caller.username, run_at=now(), visitor=caller.visitor)
 
 
 def _shown(view: dict, lang: str, units: str) -> dict:
@@ -435,9 +446,9 @@ def run_calculation(body: Run, lang: str = Query("en", pattern="^(en|es)$"),
     result = _run(body, db, caller)
     # An unnamed result keeps no name: the page and the reports read it as "Order <its number>" in their language.
     db.add(result)
-    last = db.get(LastInputs, caller.username)
+    last = db.get(LastInputs, caller.owner)
     if last is None:
-        db.add(LastInputs(username=caller.username, inputs=body.inputs))
+        db.add(LastInputs(username=caller.owner, inputs=body.inputs))
     else:
         last.inputs = body.inputs
     db.commit()
@@ -446,7 +457,7 @@ def run_calculation(body: Run, lang: str = Query("en", pattern="^(en|es)$"),
 
 @router.get("/last-inputs")
 def last_inputs(db: Session = Depends(get_db), caller: Caller = Depends(current_caller)) -> dict:
-    last = db.get(LastInputs, caller.username)
+    last = db.get(LastInputs, caller.owner)
     inputs = dict(last.inputs) if last else None
     outdated = False
     if inputs and inputs.get("picture"):
@@ -463,15 +474,20 @@ def last_inputs(db: Session = Depends(get_db), caller: Caller = Depends(current_
 
 @router.get("/results")
 def list_results(db: Session = Depends(get_db), caller: Caller = Depends(current_caller)) -> list[dict]:
-    rows = db.scalars(select(Result).order_by(Result.id.desc()).limit(500))
+    query = select(Result)
+    if caller.visitor:
+        # On the public demo each visitor lists only their own runs.
+        query = query.where(Result.visitor == caller.visitor)
+    rows = db.scalars(query.order_by(Result.id.desc()).limit(500))
     return [{"id": r.id, "name": exports.stored_name(r.id, r.name), "run_by": r.run_by, "run_at": stamp(r.run_at),
              "settings_version": r.settings_version, "quantity": r.inputs["quantity"],
              "stitches": r.inputs["stitches"], "one_run": bool(r.one_run_changes)} for r in rows]
 
 
-def _get_result(db: Session, result_id: int) -> Result:
+def _get_result(db: Session, result_id: int, caller: Caller) -> Result:
     r = db.get(Result, result_id)
-    if r is None:
+    # On the public demo another visitor's run is answered as no such result.
+    if r is None or (caller.visitor and r.visitor != caller.visitor):
         raise HTTPException(404, detail={"error": "no_such_result"})
     return r
 
@@ -480,7 +496,7 @@ def _get_result(db: Session, result_id: int) -> Result:
 def get_result(result_id: int, lang: str = Query("en", pattern="^(en|es)$"),
                units: str = Query("us", pattern="^(us|metric)$"),
                db: Session = Depends(get_db), caller: Caller = Depends(current_caller)) -> dict:
-    return _shown(result_view(_get_result(db, result_id), caller), lang, units)
+    return _shown(result_view(_get_result(db, result_id, caller), caller), lang, units)
 
 
 @router.get("/results/{result_id}/export/{fmt}")
@@ -488,7 +504,7 @@ def export_result(result_id: int, fmt: str, lang: str = Query("en", pattern="^(e
                   units: str = Query("us", pattern="^(us|metric)$"),
                   purpose: str = Query("bom", pattern="^(bom|crp)$"),
                   db: Session = Depends(get_db), caller: Caller = Depends(current_caller)) -> Response:
-    view = result_view(_get_result(db, result_id), caller)
+    view = result_view(_get_result(db, result_id, caller), caller)
     if fmt == "json":
         body = exports.handoff(view, purpose)
         return Response(exports.json_bytes(body), media_type="application/json",
@@ -525,12 +541,12 @@ def _user_row(u: User) -> dict:
     return {"id": u.id, "username": u.username, "role": u.role, "active": u.active}
 
 
-@router.get("/users")
+@router.get("/users", dependencies=NO_ACCOUNTS)
 def list_users(db: Session = Depends(get_db), caller: Caller = Depends(require("admin"))) -> list[dict]:
     return [_user_row(u) for u in db.scalars(select(User).order_by(User.username))]
 
 
-@router.post("/users")
+@router.post("/users", dependencies=NO_ACCOUNTS)
 def add_user(body: NewUser, db: Session = Depends(get_db), caller: Caller = Depends(require("admin"))) -> dict:
     if body.role not in auth.ROLES:
         _bad("not_a_choice", "role", choices=list(auth.ROLES))
@@ -547,7 +563,7 @@ def add_user(body: NewUser, db: Session = Depends(get_db), caller: Caller = Depe
     return _user_row(user)
 
 
-@router.patch("/users/{user_id}")
+@router.patch("/users/{user_id}", dependencies=NO_ACCOUNTS)
 def change_user(user_id: int, body: UserChange, db: Session = Depends(get_db),
                 caller: Caller = Depends(require("admin"))) -> dict:
     user = db.get(User, user_id)

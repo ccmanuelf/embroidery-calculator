@@ -122,6 +122,9 @@ class Result(Base):
     one_run_changes: Mapped[dict] = mapped_column(JSON)
     run_by: Mapped[str] = mapped_column(String(64))
     run_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    # The public demo's visitor who ran it (never shown); None for a run outside the demo. Added Dec 24: a database
+    # made before then gets the column at start, None on every row it holds.
+    visitor: Mapped[str | None] = mapped_column(String(64), nullable=True, default=None)
 
 
 class LastInputs(Base):
@@ -152,6 +155,7 @@ def make_sessionmaker(url: str | None = None) -> sessionmaker:
     engine = create_engine(url, connect_args={"check_same_thread": False} if url.startswith("sqlite") else {})
     Base.metadata.create_all(engine)
     add_by_app_column(engine)
+    add_visitor_column(engine)
     factory = sessionmaker(engine, expire_on_commit=False)
     with factory() as db:
         first_run(db)
@@ -164,6 +168,14 @@ def add_by_app_column(engine) -> None:
         return
     with engine.begin() as conn:
         conn.execute(text("ALTER TABLE settings_versions ADD COLUMN by_app BOOLEAN NOT NULL DEFAULT FALSE"))
+
+
+def add_visitor_column(engine) -> None:
+    """A database made before Dec 24 gets results.visitor, empty on every row; no stored value changes."""
+    if "visitor" in {c["name"] for c in inspect(engine).get_columns("results")}:
+        return
+    with engine.begin() as conn:
+        conn.execute(text("ALTER TABLE results ADD COLUMN visitor VARCHAR(64)"))
 
 
 def first_run(db: Session) -> None:
