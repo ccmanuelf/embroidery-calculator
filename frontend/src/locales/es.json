@@ -564,6 +564,7 @@
     "slimShort": "con {heads} {headWord}, faltan {short} h"
   },
   "demo": {
-    "line": "Demostración pública: no se guarda nada. Calcule y exporte cuantas veces quiera."
+    "line": "Demostración pública: no se guarda nada. Calcule y exporte cuantas veces quiera.",
+    "sent": "Lo que escriba se envía al servidor de esta demostración; otros visitantes no lo ven."
   }
 }

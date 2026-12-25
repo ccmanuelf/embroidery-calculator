@@ -18,8 +18,9 @@ import { showsAccounts, store } from '@/store'
 // The parts a saved result shows below its line are the same on the demo; stubbed so the line is read alone.
 vi.mock('@/components/calc/CalcLayout.vue', () => ({ default: { render: () => null } }))
 
-// The public demo (EMBROIDERY_DEMO=1): the line at the top of every screen says nothing is kept, in the page's
-// language, only while the backend's /api/me says demo; the Accounts tab, which holds the solo/team switch, is hidden.
+// The public demo (EMBROIDERY_DEMO=1): the lines at the top of every screen say nothing is kept and that what a visitor
+// types goes to the demo's server, in the page's language, only while the backend's /api/me says demo; the Accounts
+// tab, which holds the solo/team switch, is hidden.
 
 const mounted: VueApp[] = []
 
@@ -41,22 +42,29 @@ function render() {
 }
 
 const line = (host: HTMLElement) => host.querySelector('[data-testid="demo-line"]')?.textContent?.trim() ?? null
+const sent = (host: HTMLElement) => host.querySelector('[data-testid="demo-sent"]')?.textContent?.trim() ?? null
 
 describe('the public demo', () => {
-  it('shows its line in English and in Spanish only when the backend says demo', async () => {
+  it('shows its two lines in English and in Spanish only when the backend says demo', async () => {
     store.me = { mode: 'solo', signed_in: true, username: 'solo', role: 'poweruser', demo: true }
     const host = render()
     expect(line(host)).toBe('Public demo: nothing is kept. Run and export as many times as you like.')
+    expect(sent(host)).toBe('What you type goes to this demo\'s server; other visitors don\'t see it.')
     i18n.global.locale.value = 'es'
     await nextTick()
     expect(line(host)).toBe('Demostración pública: no se guarda nada. Calcule y exporte cuantas veces quiera.')
+    expect(sent(host)).toBe('Lo que escriba se envía al servidor de esta demostración; otros visitantes no lo ven.')
   })
 
-  it('shows no line when the demo is off', () => {
+  it('shows neither line when the demo is off', () => {
     store.me = { mode: 'solo', signed_in: true, username: 'solo', role: 'admin' }
-    expect(line(render())).toBeNull()
+    const solo = render()
+    expect(line(solo)).toBeNull()
+    expect(sent(solo)).toBeNull()
     store.me = { mode: 'solo', signed_in: true, username: 'solo', role: 'poweruser', demo: false }
-    expect(line(render())).toBeNull()
+    const off = render()
+    expect(line(off)).toBeNull()
+    expect(sent(off)).toBeNull()
   })
 
   it('hides the Accounts tab and its mode switch on the demo, even for an Admin', () => {
@@ -131,6 +139,7 @@ describe('the public demo on the page', () => {
       const m = lang === 'en' ? en : es
       expect(text(host, 'who')).toBe(m.who.demo)
       expect(text(host, 'demo-line')).toBe(m.demo.line)
+      expect(text(host, 'demo-sent')).toBe(m.demo.sent)
       expect(tabs(host)).not.toContain(m.tabs.accounts)
       expect(tabs(host)).toEqual([m.tabs.simple, m.tabs.calculate, m.tabs.results, m.tabs.settings, m.tabs.guide])
     })
@@ -141,6 +150,7 @@ describe('the public demo on the page', () => {
     const host = await mountScreen(App)
     expect(text(host, 'who')).toBe(en.who.solo)
     expect(text(host, 'demo-line')).toBeNull()
+    expect(text(host, 'demo-sent')).toBeNull()
     expect(tabs(host)).toContain(en.tabs.accounts)
   })
 

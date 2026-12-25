@@ -564,6 +564,7 @@
     "slimShort": "with {heads} {headWord}, {short} h short"
   },
   "demo": {
-    "line": "Public demo: nothing is kept. Run and export as many times as you like."
+    "line": "Public demo: nothing is kept. Run and export as many times as you like.",
+    "sent": "What you type goes to this demo's server; other visitors don't see it."
   }
 }
