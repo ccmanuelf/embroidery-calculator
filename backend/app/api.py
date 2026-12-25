@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app import auth, calc, designfile, exports, mathview, picture, record
+from app import auth, calc, designfile, exports, limits, mathview, picture, record
 from app.labels import screen_labels
 from app.auth import Caller, current_caller, get_db, not_on_demo, require
 from app.db import (AppState, LastInputs, Result, SettingsVersion, User, latest_settings, now, stamp,
@@ -105,6 +105,8 @@ def result_view(r: Result, caller: Caller) -> dict:
 # On the public demo nobody can lock the app or sign in, and no visitor saves what every visitor shares.
 NO_ACCOUNTS = [Depends(not_on_demo("demo_no_accounts"))]
 SHARED_READ_ONLY = [Depends(not_on_demo("demo_read_only"))]
+# On the public demo a client makes at most 60 of these a minute: calculate, preview, read a file or picture, export.
+RATE_LIMITED = [Depends(limits.rate_limited)]
 
 @router.get("/health")
 def health() -> dict:
@@ -297,7 +299,7 @@ def _saved(v: SettingsVersion) -> dict:
 
 # ---------------------------------------------------------------- the logo's design file
 
-@router.post("/design-file")
+@router.post("/design-file", dependencies=RATE_LIMITED)
 async def read_design_file(request: Request, name: str = Query("", max_length=255),
                            caller: Caller = Depends(require("creator"))) -> dict:
     """Reads a DST file the page sends as the request body and answers the logo's inputs. The bytes are read in memory
@@ -310,15 +312,17 @@ async def read_design_file(request: Request, name: str = Query("", max_length=25
             raise HTTPException(413, detail=designfile.too_large())
         chunks.append(chunk)
     try:
-        # A large file takes a moment to decode; it runs off the event loop so the page's other calls go on.
-        return await run_in_threadpool(designfile.read_dst, b"".join(chunks), name)
+        # A large file takes a moment to decode; it runs off the event loop so the page's other calls go on, and on the
+        # demo two at a time.
+        return await run_in_threadpool(limits.one_at_a_time, auth.on_demo(request), designfile.read_dst,
+                                       b"".join(chunks), name)
     except designfile.DesignFileError as err:
         _bad(err.code, "design_file", **err.params)
 
 
 # ---------------------------------------------------------------- the logo's picture
 
-@router.post("/picture")
+@router.post("/picture", dependencies=RATE_LIMITED)
 async def read_logo_picture(request: Request, name: str = Query("", max_length=255),
                             caller: Caller = Depends(require("creator"))) -> dict:
     """Reads a JPEG or PNG picture of the logo, sent as the request body, and answers its color regions in pixels. The
@@ -330,8 +334,11 @@ async def read_logo_picture(request: Request, name: str = Query("", max_length=2
             raise HTTPException(413, detail=picture.too_large())
         chunks.append(chunk)
     try:
-        # Decoding and measuring a large picture takes a moment; it runs off the event loop.
-        return await run_in_threadpool(picture.read_picture, b"".join(chunks), name)
+        # Decoding and measuring a large picture takes a moment; it runs off the event loop, and on the demo two at a
+        # time, each at most DEMO_MAX_PIXELS (refused past that, never shrunk).
+        demo = auth.on_demo(request)
+        most = picture.DEMO_MAX_PIXELS if demo else picture.MAX_PIXELS
+        return await run_in_threadpool(limits.one_at_a_time, demo, picture.read_picture, b"".join(chunks), name, most)
     except picture.PictureError as err:
         _bad(err.code, "picture", **err.params)
 
@@ -341,7 +348,7 @@ class PictureEstimate(BaseModel):
     one_run: dict = Field(default_factory=dict)
 
 
-@router.post("/picture/estimate")
+@router.post("/picture/estimate", dependencies=RATE_LIMITED)
 def estimate_picture(body: PictureEstimate, db: Session = Depends(get_db),
                      caller: Caller = Depends(require("creator"))) -> dict:
     """The stitch range for a picture already read, at the size and region types the page sends, with the settings a
@@ -431,7 +438,7 @@ def _shown(view: dict, lang: str, units: str) -> dict:
     return view
 
 
-@router.post("/preview")
+@router.post("/preview", dependencies=RATE_LIMITED)
 def preview(body: Run, lang: str = Query("en", pattern="^(en|es)$"),
             units: str = Query("us", pattern="^(us|metric)$"),
             db: Session = Depends(get_db), caller: Caller = Depends(require("creator"))) -> dict:
@@ -439,20 +446,54 @@ def preview(body: Run, lang: str = Query("en", pattern="^(en|es)$"),
     return _shown(result_view(_run(body, db, caller), caller), lang, units)
 
 
-@router.post("/calculate")
+@router.post("/calculate", dependencies=RATE_LIMITED)
 def run_calculation(body: Run, lang: str = Query("en", pattern="^(en|es)$"),
                     units: str = Query("us", pattern="^(us|metric)$"),
                     db: Session = Depends(get_db), caller: Caller = Depends(require("creator"))) -> dict:
     result = _run(body, db, caller)
     # An unnamed result keeps no name: the page and the reports read it as "Order <its number>" in their language.
     db.add(result)
+    kept = _kept_inputs(body.inputs, result.output)
     last = db.get(LastInputs, caller.owner)
     if last is None:
-        db.add(LastInputs(username=caller.owner, inputs=body.inputs))
+        last = LastInputs(username=caller.owner, inputs=kept)
+        db.add(last)
     else:
-        last.inputs = body.inputs
+        last.inputs = kept
+    limits.touch(last)
+    if caller.visitor:
+        # The demo keeps each visitor's newest runs and a bounded store (app.limits); off the demo this route deletes nothing.
+        db.flush()
+        limits.prune_demo_store(db, caller.visitor)
     db.commit()
     return _shown(result_view(result, caller), lang, units)
+
+
+# The parts of a job the run reads as a whole (the color rows, the design file, the picture): kept as the run used them.
+WHOLE_INPUTS = ("stitches_per_color", "design_file", "picture")
+
+
+def _kept_inputs(sent: dict, output: dict) -> dict:
+    """The inputs kept for the next job: the keys the person sent, each as the run read it (security audit, Dec 25),
+    so nothing the run did not read is stored. A value typed as text stays text ("4" comes back "4", as typed); an
+    empty one stays empty, so its default is still named as one. A value the run did not use (heads per operator
+    with the operator model off) is kept only as the whole number it would be read as."""
+    used = output["inputs_used"]
+    kept = {}
+    for key, value in sent.items():
+        if value is None or value == "":
+            kept[key] = value
+        elif key in WHOLE_INPUTS or isinstance(value, bool):
+            kept[key] = used[key]
+        elif used.get(key) is not None:
+            kept[key] = str(used[key]) if isinstance(value, str) else used[key]
+        else:
+            try:
+                number = calc._require_int({key: value}, key, 1)
+            except calc.InputError:
+                continue
+            kept[key] = str(number) if isinstance(value, str) else number
+    return kept
 
 
 @router.get("/last-inputs")
@@ -499,7 +540,7 @@ def get_result(result_id: int, lang: str = Query("en", pattern="^(en|es)$"),
     return _shown(result_view(_get_result(db, result_id, caller), caller), lang, units)
 
 
-@router.get("/results/{result_id}/export/{fmt}")
+@router.get("/results/{result_id}/export/{fmt}", dependencies=RATE_LIMITED)
 def export_result(result_id: int, fmt: str, lang: str = Query("en", pattern="^(en|es)$"),
                   units: str = Query("us", pattern="^(us|metric)$"),
                   purpose: str = Query("bom", pattern="^(bom|crp)$"),

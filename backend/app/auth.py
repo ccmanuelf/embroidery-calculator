@@ -166,10 +166,16 @@ def host_name(netloc: str | None) -> str | None:
 
 LOOPBACK_ADDRESSES = ("127.0.0.1", "::1")
 LOOPBACK_NAMES = ("127.0.0.1", "localhost", "::1")
+# Headers a proxy in front of the app adds; the page's own calls (frontend/src/api.ts) set none of them. A request
+# that carries one came through a proxy, whose address and host names the request's own words could have set.
+FORWARDED_HEADERS = ("x-forwarded-for", "x-forwarded-proto", "x-forwarded-host", "forwarded")
 
 
 def from_this_computer(request: Request) -> bool:
-    """Solo mode trusts whoever opens the page, so it only answers the computer it runs on."""
+    """Solo mode trusts whoever opens the page, so it only answers the computer it runs on. A request that came
+    through a proxy is never taken as this computer's (security audit, Dec 25), whatever address it names."""
+    if any(name in request.headers for name in FORWARDED_HEADERS):
+        return False
     address = request.client.host if request.client else ""
     return address in LOOPBACK_ADDRESSES and host_name(request.headers.get("host")) in LOOPBACK_NAMES
 
@@ -179,8 +185,9 @@ def on_demo(request: Request) -> bool:
 
 
 def cookie_is_secure(request: Request) -> bool:
-    """Every cookie the app sets is Secure when EMBROIDERY_COOKIE_SECURE=1 or the request came over HTTPS."""
-    return bool(request.app.state.cookie_secure) or request.url.scheme == "https"
+    """Every cookie the app sets is Secure on the public demo (served over HTTPS, whatever the proxy says), when
+    EMBROIDERY_COOKIE_SECURE=1, or when the request came over HTTPS."""
+    return on_demo(request) or bool(request.app.state.cookie_secure) or request.url.scheme == "https"
 
 
 def visitor_id(cookie: str | None) -> tuple[str, bool]:

@@ -33,6 +33,10 @@ from app import designfile, mathview
 # The largest picture the app takes, as bytes and as pixels: far past a logo's artwork, and small enough to read fast.
 MAX_BYTES = 8_000_000
 MAX_PIXELS = 40_000_000
+# The public demo takes at most this many: a flat-colored picture of 40 MP is a few KB as a file but about 480 MB once
+# decoded, more than the demo's server has (security audit, Dec 25). A larger one is refused, never shrunk, so a
+# picture the demo reads gives the same estimate as anywhere else.
+DEMO_MAX_PIXELS = 12_000_000
 # The picture is measured at no more than this many pixels on its longer side (shrunk by averaging, never enlarged).
 WORK_SIDE = 1200
 # Colors the picture is first reduced to, then the regions kept: a color under MIN_SHARE of the logo's pixels, or
@@ -83,7 +87,7 @@ def _distance(a, b) -> float:
     return sum((x - y) ** 2 for x, y in zip(a[:3], b[:3])) ** 0.5
 
 
-def _open(data: bytes, name: str) -> Image.Image:
+def _open(data: bytes, name: str, max_pixels: int = MAX_PIXELS) -> Image.Image:
     if not data:
         raise PictureError("empty_file")
     if len(data) > MAX_BYTES:
@@ -98,8 +102,8 @@ def _open(data: bytes, name: str) -> Image.Image:
     except (UnidentifiedImageError, OSError):
         raise PictureError("not_a_picture") from None
     # Checked from the header, before the pixels are decoded.
-    if image.width * image.height > MAX_PIXELS:
-        raise PictureError("too_many_pixels", maximum_mp=MAX_PIXELS // 1_000_000)
+    if image.width * image.height > max_pixels:
+        raise PictureError("too_many_pixels", maximum_mp=max_pixels // 1_000_000)
     try:
         image.load()
     except (OSError, SyntaxError, ValueError, Image.DecompressionBombError):
@@ -119,11 +123,12 @@ def _colors_and_alpha(image: Image.Image) -> tuple[Image.Image, Image.Image | No
     return rgb, alpha
 
 
-def read_picture(data: bytes, name: str | None = None) -> dict:
+def read_picture(data: bytes, name: str | None = None, max_pixels: int = MAX_PIXELS) -> dict:
     """The logo's color regions, measured in pixels, from a JPEG or PNG picture's bytes. Raises PictureError when
-    the bytes are not such a picture or it shows no logo apart from its background."""
+    the bytes are not such a picture, it has more than max_pixels pixels, or it shows no logo apart from its
+    background."""
     shown_name = designfile.clean_name(name)
-    image = _open(data, shown_name)
+    image = _open(data, shown_name, max_pixels)
     fmt = image.format
     source_size = image.size
     rgb, alpha = _colors_and_alpha(image)

@@ -287,7 +287,7 @@
     "yes": "Sí",
     "open": "Abrir {name}",
     "addOnly": "Los resultados guardados nunca se editan ni se borran. Vuelva a calcular para hacer uno nuevo.",
-    "demoAddOnly": "En la demostración pública sus resultados guardados duran solo esta visita, hasta que el servidor de la demostración se duerme o se reinicia, y nada aquí edita ni borra uno. Vuelva a calcular para hacer uno nuevo."
+    "demoAddOnly": "En la demostración pública sus resultados guardados duran solo esta visita, hasta que el servidor de la demostración se duerme o se reinicia; la demostración guarda sus últimos 50 cálculos, y nada aquí edita uno. Vuelva a calcular para hacer uno nuevo."
   },
   "settings": {
     "title": "Configuración",
@@ -400,6 +400,7 @@
     "sign_in_needed": "Inicie sesión de nuevo.",
     "wrong_sign_in": "El usuario y la contraseña no coinciden.",
     "too_many_tries": "Demasiados intentos. Espere 15 minutos y vuelva a intentarlo.",
+    "too_many_requests": "Demasiadas solicitudes: la demostración pública acepta {per_minute} por minuto de cada visitante. Espere un minuto y vuelva a intentarlo.",
     "solo_mode": "La aplicación corre en modo individual: no se necesita iniciar sesión.",
     "wrong_origin": "La solicitud vino de otro sitio y se rechazó.",
     "wrong_host": "La aplicación no responde a esa dirección.",
