@@ -8,16 +8,19 @@
 embroidery order: the heads and people the order takes to be ready by its due date, the pieces one head makes in a
 shift, and the hours to spare or short. Behind it sits the full planner, for planners, engineers and costing staff:
 needle thread, bobbin thread, backing and topping to buy, and machine run time, per piece and per order. It is written
-for any embroidery shop, and every value a calculation uses can be changed to match your own floor.
+for any embroidery shop, and every rate, time and allowance under *Settings and lists* can be changed to match your
+own floor.
 
 ### Try it online
 
-The public demo: https://embroidery-calculator.onrender.com
+The public demo will be at https://embroidery-calculator.onrender.com once it is online.
 
-It opens on a sample order, its design taken from a published textile study, so an answer shows before you type
-anything. The free host sleeps after a quiet spell, and the first open after that takes about a minute. Nothing is
-kept past a sleep or a restart, and each browser sees its own runs and no one else's. Under the demo's first line, a
-second one says so: **What you type goes to this demo's server; other visitors don't see it.**
+On a browser's first visit it will open on a sample order, its design taken from a published textile study, so an
+answer shows before you type anything; later visits open on that browser's last inputs. Each browser sees its own runs
+and no one else's. The free host sleeps after a quiet spell, and the first open after that takes about a minute; its
+disk is wiped, so runs are lost at a sleep, a restart or a redeploy. The demo's first line reads **Public demo:
+nothing is kept. Run and export as many times as you like.**, and a second line under it reads **What you type goes to
+this demo's server; other visitors don't see it.**
 
 ### What you get
 
@@ -39,7 +42,7 @@ second one says so: **What you type goes to this demo's server; other visitors d
 
 - **Every result shows its math.** *See the math* opens each result as a named formula, every group in parentheses, then
   the same formula with this run's numbers in it, so anyone can redo it by hand.
-- **Every setting shows its source** (default, entered, measured, estimated and the like), and a result names the inputs
+- **Every setting shows its source** (such as default, estimated, table or entered), and a result names the inputs
   that took a default and lists the settings it used.
 - **Published methods, checked.** The calculations follow published embroidery practice and were checked against
   published studies and long floor experience. The in-app *Guide* explains each method with a worked example, and each
@@ -51,14 +54,14 @@ second one says so: **What you type goes to this demo's server; other visitors d
 ### For developers
 
 To run it on your computer, see *Install*, *Run* and *Test* below. Each output feeds **BOM usage** (material
-quantities) or **capacity planning** (machine hours, pieces per week and the people the machines need). Only the stitch
-count, colors and quantity are needed; every other input has a default. A DST file is read by
-[pyembroidery](https://github.com/EmbroidePy/pyembroidery) and a picture by [Pillow](https://python-pillow.org), both
-in memory, and neither file is kept; a DST file's records carry no thread colors, so colors counts the blocks of
-stitches between its color stops. A head makes a piece no faster than the machine sews it or the operator serves it,
-whichever is slower; the handling time and the heads one operator tends are each shop's settings, and the operator
-model can be switched off. The formulas and a worked example for each are in the app's Guide tab and in
-[SPEC.md](SPEC.md).
+quantities) or **capacity planning** (machine hours, pieces per week and the people the machines need). On the
+*Calculate* tab only the stitch count, colors and quantity are needed; every other input there has a default. A DST
+file is read by [pyembroidery](https://github.com/EmbroidePy/pyembroidery) and a picture by
+[Pillow](https://python-pillow.org), both in memory, and neither file is kept; a DST file's records carry no thread
+colors, so colors counts the blocks of stitches between its color stops. A head makes a piece no faster than the
+machine sews it or the operator serves it, whichever is slower; the handling time and the heads one operator tends
+are each shop's settings, and the operator model can be switched off. The formulas and a worked example for each
+are in the app's Guide tab and in [SPEC.md](SPEC.md).
 
 #### Install
 
@@ -127,8 +130,8 @@ results and last inputs, settings and lists read only (a value can still be chan
 sign-in and accounts are refused. Every screen says **Public demo: nothing is kept. Run and export as many times as
 you like.** and, under it, **What you type goes to this demo's server; other visitors don't see it.** With the
 variable unset the app behaves as above. On a host such as Render's free web services, which
-sleep after 15 idle minutes and lose their disk on sleep, restart and redeploy, nothing a visitor types is kept past
-that.
+sleep after 15 idle minutes and wipe their disk on sleep, restart and redeploy, a visitor's runs are lost at any of
+those.
 
 | Variable | Value |
 |---|---|
@@ -206,7 +209,8 @@ changes. Embroidery thread has its own list here, separate from sewing thread.
 - Fonts: Archivo and Source Sans 3, SIL Open Font License 1.1 (the licence texts are beside the fonts, in
   `backend/app/fonts/`).
 - Icons: Tabler Icons, MIT License. Phosphor Icons, MIT License, is installed as the fallback set for an icon Tabler
-  lacks.
+  lacks. Lucide (`@lucide/vue`), ISC License, draws the menu check marks and arrows and the notice icons that come with
+  the page's component kit.
 
 The page's footer reads "Made by Manuel Campos for the manufacturing industry" ("Hecho por Manuel Campos para la
 industria manufacturera" in Spanish), and each PDF page's footer gives the same line beside its page number.
@@ -221,18 +225,20 @@ MIT, see [LICENSE](LICENSE). Author: Manuel Campos, built with Claude Code.
 enfrente una orden de bordado: las cabezas y personas que toma tener la orden lista para su fecha de entrega, las
 piezas que hace una cabeza por turno, y las horas de sobra o las que faltan. Detrás está el planeador completo, para
 planeadores, ingenieros y personal de costos: hilo de aguja, hilo de bobina, entretela y cubridor a comprar, y tiempo
-de máquina, por pieza y por orden. Está hecha para cualquier taller de bordado, y cada valor que usa un cálculo se
-puede cambiar para que coincida con su propio piso.
+de máquina, por pieza y por orden. Está hecha para cualquier taller de bordado, y cada tarifa, tiempo y tolerancia en
+*Configuración y listas* se puede cambiar para que coincida con su propio piso.
 
 ### Pruébela en línea
 
-La demostración pública: https://embroidery-calculator.onrender.com
+La demostración pública estará en https://embroidery-calculator.onrender.com cuando esté en línea.
 
-Abre con una orden de muestra, con el diseño de un estudio textil publicado, así que usted ve una respuesta antes
-de escribir nada. El servidor gratuito se duerme tras un rato sin uso, y la primera apertura después tarda cerca de
-un minuto. Nada se guarda después de que el servidor se duerme o se reinicia, y cada navegador ve sus propios
-cálculos y no los de otros. Bajo la primera línea de la demostración, una segunda lo dice: **Lo que escriba se
-envía al servidor de esta demostración; otros visitantes no lo ven.**
+En la primera visita de un navegador abrirá con una orden de muestra, con el diseño de un estudio textil publicado,
+así que usted verá una respuesta antes de escribir nada; las visitas siguientes abren con los últimos datos de ese
+navegador. Cada navegador ve sus propios cálculos y no los de otros. El servidor gratuito se duerme tras un rato sin
+uso, y la primera apertura después tarda cerca de un minuto; su disco se borra, así que los cálculos se pierden cuando
+se duerme, se reinicia o se vuelve a desplegar. La primera línea de la demostración dice **Demostración pública: no se
+guarda nada. Calcule y exporte cuantas veces quiera.**, y una segunda línea debajo dice **Lo que escriba se envía al
+servidor de esta demostración; otros visitantes no lo ven.**
 
 ### Qué obtiene
 
@@ -255,7 +261,7 @@ envía al servidor de esta demostración; otros visitantes no lo ven.**
 
 - **Cada resultado muestra su cálculo.** *Ver el cálculo* abre cada resultado como una fórmula con nombre, cada grupo
   entre paréntesis, y luego la misma fórmula con los números de esta corrida, para que cualquiera la rehaga a mano.
-- **Cada ajuste muestra su origen** (predeterminado, escrito, medido, estimado y otros), y un resultado nombra los datos
+- **Cada ajuste muestra su origen** (como inicial, estimado, tabla o capturado), y un resultado nombra los datos
   que tomaron un valor predeterminado y lista los ajustes que usó.
 - **Métodos publicados, revisados.** Los cálculos siguen la práctica publicada del bordado y se revisaron contra
   estudios publicados y una larga experiencia en piso. La *Guía* dentro de la aplicación explica cada método con un

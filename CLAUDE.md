@@ -400,7 +400,7 @@ answers D4 in the SPEC; changes go to the master in the owner's foundation repos
 - Page: the web starter from the owner's foundation repository (Vue 3, Vite, Tailwind, shadcn-vue, AG Grid Community,
   vue-i18n en and es, Vitest, Playwright) and its visual standard.
 - Ports 8712 (backend) and 5712 (page); the backend listens on 127.0.0.1 only, except the public demo build (demo
-  switch, README › *Public demo*), which binds 0.0.0.0 behind its host's HTTPS proxy.
+  switch, README › *Public demo*), whose start command binds 0.0.0.0 behind its host's HTTPS proxy.
 
 ## Commands
 
@@ -412,7 +412,7 @@ From the repository's top, after the README's Install section:
   database). Where Playwright's download host is blocked, they run only in CI.
 - Run: `npm run build`, then `npm run backend`, and open http://127.0.0.1:8712.
 - Deploy: it runs locally, on the user's machine, by default; a public demo build (demo switch, README › *Public
-  demo*) runs on a free hosted web service and keeps nothing past a sleep or restart.
+  demo*) runs on a free hosted web service, whose disk is wiped, so its runs are lost at a sleep, restart or redeploy.
 
 CI is per app: this template ships no workflow. Each app adds its own GitHub Actions workflow, which runs the check
 command and the step below, with its first push; the branch rule on `main` then requires the check that workflow
