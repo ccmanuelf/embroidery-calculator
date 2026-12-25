@@ -13,9 +13,9 @@ own floor.
 
 ### Try it online
 
-The public demo will be at https://embroidery-calculator.onrender.com once it is online.
+The public demo is live at https://embroidery-calculator.onrender.com.
 
-On a browser's first visit it will open on a sample order, its design taken from a published textile study, so an
+On a browser's first visit it opens on a sample order, its design taken from a published textile study, so an
 answer shows before you type anything; later visits open on that browser's last inputs. Each browser sees its own runs
 and no one else's. The free host sleeps after a quiet spell, and the first open after that takes about a minute; its
 disk is wiped, so runs are lost at a sleep, a restart or a redeploy. The demo's first line reads **Public demo:
@@ -23,6 +23,8 @@ nothing is kept. Run and export as many times as you like.**, and a second line 
 this demo's server; other visitors don't see it.** The demo keeps up to your last 50 runs (and at most 5,000 in all),
 takes at most 60 calculations, file or picture reads and exports and 300 live previews a minute from each visitor,
 and refuses a picture over 12 million pixels.
+
+![The "Quick answer" screen of the public demo, with its sample order](docs/screenshots/demo-quick-answer-en.png)
 
 ### What you get
 
@@ -238,9 +240,9 @@ de máquina, por pieza y por orden. Está hecha para cualquier taller de bordado
 
 ### Pruébela en línea
 
-La demostración pública estará en https://embroidery-calculator.onrender.com cuando esté en línea.
+La demostración pública está en línea en https://embroidery-calculator.onrender.com.
 
-En la primera visita de un navegador abrirá con una orden de muestra, con el diseño de un estudio textil publicado,
+En la primera visita de un navegador abre con una orden de muestra, con el diseño de un estudio textil publicado,
 así que usted verá una respuesta antes de escribir nada; las visitas siguientes abren con los últimos datos de ese
 navegador. Cada navegador ve sus propios cálculos y no los de otros. El servidor gratuito se duerme tras un rato sin
 uso, y la primera apertura después tarda cerca de un minuto; su disco se borra, así que los cálculos se pierden cuando
@@ -249,6 +251,8 @@ guarda nada. Calcule y exporte cuantas veces quiera.**, y una segunda línea deb
 servidor de esta demostración; otros visitantes no lo ven.** La demostración guarda hasta sus últimos 50 cálculos (y
 como máximo 5,000 en total), acepta como máximo 60 cálculos, lecturas de archivo o imagen y exportaciones y 300 vistas
 previas por minuto de cada visitante, y no acepta una imagen de más de 12 millones de píxeles.
+
+![La pantalla "Respuesta rápida" de la demostración pública, con su orden de muestra](docs/screenshots/demo-quick-answer-es.png)
 
 ### Qué obtiene
 
