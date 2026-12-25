@@ -286,7 +286,8 @@
     "oneRun": "One-run changes",
     "yes": "Yes",
     "open": "Open {name}",
-    "addOnly": "Saved results are never edited or deleted. Run again to make a new one."
+    "addOnly": "Saved results are never edited or deleted. Run again to make a new one.",
+    "demoAddOnly": "On the public demo your saved results are kept for this visit only, until the demo's server sleeps or restarts, and nothing here edits or deletes one. Run again to make a new one."
   },
   "settings": {
     "title": "Settings",

@@ -178,6 +178,11 @@ def on_demo(request: Request) -> bool:
     return bool(getattr(request.app.state, "demo", False))
 
 
+def cookie_is_secure(request: Request) -> bool:
+    """Every cookie the app sets is Secure when EMBROIDERY_COOKIE_SECURE=1 or the request came over HTTPS."""
+    return bool(request.app.state.cookie_secure) or request.url.scheme == "https"
+
+
 def visitor_id(cookie: str | None) -> tuple[str, bool]:
     """The visitor's id from its cookie, or a new random one (True when new)."""
     if cookie and _VISITOR_ID.fullmatch(cookie):

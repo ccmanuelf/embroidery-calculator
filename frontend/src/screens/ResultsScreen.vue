@@ -10,7 +10,8 @@ import { shownName } from '@/lib/embroidery'
 import { localStamp } from '@/lib/words'
 import { errorText, onDemo } from '@/store'
 
-// Saved results are add-only: this list opens them, and nothing here edits or deletes one.
+// Saved results are add-only: this list opens them, and nothing here edits or deletes one. On the public demo the list
+// is this browser's own runs, so "Run by" reads the public demo.
 const emit = defineEmits<{ open: [id: number] }>()
 const { t, locale } = useI18n()
 const rows = ref<ResultRow[]>([])
@@ -48,8 +49,8 @@ function select(id: string | number | null) {
     <h2 class="text-heading-4">
       {{ t('results.title') }}
     </h2>
-    <p class="text-body-compact text-muted-foreground">
-      {{ t('results.addOnly') }}
+    <p class="text-body-compact text-muted-foreground" data-testid="results-add-only">
+      {{ onDemo() ? t('results.demoAddOnly') : t('results.addOnly') }}
     </p>
     <p v-if="problem" role="alert" class="text-destructive">
       {{ problem }}

@@ -94,8 +94,9 @@ def result_view(r: Result, caller: Caller) -> dict:
         "settings_values": {k: v for k, v in values.items() if k not in hidden},
         "one_run_changes": {k: v for k, v in r.one_run_changes.items() if k not in hidden},
         "shows_costs": caller.sees_costs,
-        # On the public demo the reports say the run was made there, not on "this computer" (exports.run_by).
-        **({"on_demo": True} if caller.visitor else {}),
+        # A run a public demo visitor made says so in the page and the reports, not "this computer" (exports.run_by):
+        # the row's own visitor tells it, whoever reads it.
+        **({"on_demo": True} if r.visitor else {}),
     }
 
 
@@ -129,9 +130,8 @@ class SignIn(BaseModel):
 
 
 def _set_cookie(response: Response, request: Request, token: str) -> None:
-    secure = request.app.state.cookie_secure or request.url.scheme == "https"
     response.set_cookie(auth.COOKIE, token, httponly=True, samesite="strict",
-                        secure=secure, max_age=auth.SESSION_HOURS * 3600, path="/")
+                        secure=auth.cookie_is_secure(request), max_age=auth.SESSION_HOURS * 3600, path="/")
 
 
 @router.post("/session", dependencies=NO_ACCOUNTS)

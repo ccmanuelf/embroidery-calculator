@@ -52,7 +52,8 @@ npm run build
 npm run backend
 ```
 
-Open http://127.0.0.1:8712. The backend serves the built page and listens on 127.0.0.1 only.
+Open http://127.0.0.1:8712. The backend serves the built page and listens on 127.0.0.1 only (the public demo's start
+command binds 0.0.0.0 behind the host's HTTPS proxy: *Public demo* below).
 
 To work on the page with live reload, run `npm run backend` in one terminal and `npm run dev` in another, then open
 http://127.0.0.1:5712; the page sends its `/api` calls to the backend.
@@ -65,9 +66,10 @@ The saved data is one SQLite file, `backend/data/embroidery.sqlite`, made on fir
 
 ### Solo and team modes
 
-The app starts in **solo** mode: no sign-in, and whoever opens the page is Admin. So it listens on 127.0.0.1 only, and
-in solo mode the app itself refuses any request that does not come from this computer by a loopback name
-(`127.0.0.1` or `localhost`). An Admin can switch to **team** mode on the *Accounts* tab, which adds sign-in and the
+The app starts in **solo** mode: no sign-in, and whoever opens the page is Admin. So it listens on 127.0.0.1 only
+(the public demo's start command binds 0.0.0.0 behind the host's HTTPS proxy: *Public demo* below), and in solo mode
+the app itself refuses any request that does not come from this computer by a loopback name (`127.0.0.1` or
+`localhost`). An Admin can switch to **team** mode on the *Accounts* tab, which adds sign-in and the
 four roles:
 
 | Role | Can |
@@ -90,7 +92,7 @@ backend:
 ### Public demo
 
 With `EMBROIDERY_DEMO=1` the app runs as a public demo: every visitor gets solo use as PowerUser with no sign-in, each
-browser is its own anonymous visitor (a random id in an HttpOnly cookie, never shown) and sees only its own saved
+browser is its own anonymous visitor (a random id in an HttpOnly cookie, never shown on screen or in an export) and sees only its own saved
 results and last inputs, settings and lists read only (a value can still be changed for one run), and the mode switch,
 sign-in and accounts are refused. Every screen says **Public demo: nothing is kept. Run and export as many times as
 you like.** With the variable unset the app behaves as above. On a host such as Render's free web services, which

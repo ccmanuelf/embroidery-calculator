@@ -15,14 +15,18 @@ from app.main import create_app
 
 @pytest.fixture(scope="session", autouse=True)
 def _own_database(tmp_path_factory: pytest.TempPathFactory) -> Iterator[None]:
-    """No test touches the real settings store: each run gets a database file of its own."""
+    """No test touches the real settings store: each run gets a database file of its own. A shell with the public
+    demo's switch exported cannot turn the suite into the demo: the tests that want it set it themselves."""
     before = os.environ.get("EMBROIDERY_DB")
+    demo_before = os.environ.pop("EMBROIDERY_DEMO", None)
     os.environ["EMBROIDERY_DB"] = str(tmp_path_factory.mktemp("db") / "test.sqlite")
     yield
     if before is None:
         os.environ.pop("EMBROIDERY_DB", None)
     else:
         os.environ["EMBROIDERY_DB"] = before
+    if demo_before is not None:
+        os.environ["EMBROIDERY_DEMO"] = demo_before
 
 
 @pytest.fixture(scope="module")

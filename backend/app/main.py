@@ -11,7 +11,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app import designfile, picture
 from app.api import router
-from app.auth import VISITOR_COOKIE, SignInLimiter, host_name, visitor_id
+from app.auth import VISITOR_COOKIE, SignInLimiter, cookie_is_secure, host_name, visitor_id
 from app.db import make_sessionmaker
 
 FRONTEND_DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
@@ -87,7 +87,7 @@ def create_app(frontend_dist: Path = FRONTEND_DIST, db_url: str | None = None) -
         if new_visitor:
             # HttpOnly, so no script reads it; Lax, so following a link to the demo keeps the visitor's own runs.
             response.set_cookie(VISITOR_COOKIE, request.state.visitor, httponly=True, samesite="lax",
-                                secure=app.state.cookie_secure or request.url.scheme == "https", path="/")
+                                secure=cookie_is_secure(request), path="/")
         for name, value in SECURITY_HEADERS.items():
             response.headers.setdefault(name, value)
         if app.state.cookie_secure:

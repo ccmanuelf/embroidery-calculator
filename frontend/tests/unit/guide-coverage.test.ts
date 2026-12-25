@@ -52,7 +52,7 @@ const NAMED = [
   'calc.guide.name', 'calc.guide.short', 'calc.guide.on', 'calc.guide.off', 'calc.undo',
   'defaults.title', 'materials.locked', 'result.settingsUsed', 'result.exports', 'result.language', 'result.purpose', 'result.bom', 'result.crp',
   'result.handoff', 'result.fromFile', 'result.fromPicture', 'result.typedOverFile', 'result.typedOverPicture',
-  'results.addOnly', 'results.name', 'results.runBy', 'results.runAt', 'results.version', 'results.quantity', 'results.stitches',
+  'results.addOnly', 'results.demoAddOnly', 'settings.by.demo', 'results.name', 'results.runBy', 'results.runAt', 'results.version', 'results.quantity', 'results.stitches',
   'results.oneRun', 'results.yes', 'grid.noRows',
   'settings.source', 'settings.estimated', 'settings.lists', 'settings.listNames.thread_items', 'settings.listNames.hoops',
   'settings.listNames.machines', 'settings.listNames.bobbins', 'settings.note', 'settings.save', 'settings.nothingChanged',

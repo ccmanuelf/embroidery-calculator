@@ -286,7 +286,8 @@
     "oneRun": "Cambios de un cálculo",
     "yes": "Sí",
     "open": "Abrir {name}",
-    "addOnly": "Los resultados guardados nunca se editan ni se borran. Vuelva a calcular para hacer uno nuevo."
+    "addOnly": "Los resultados guardados nunca se editan ni se borran. Vuelva a calcular para hacer uno nuevo.",
+    "demoAddOnly": "En la demostración pública sus resultados guardados duran solo esta visita, hasta que el servidor de la demostración se duerme o se reinicia, y nada aquí edita ni borra uno. Vuelva a calcular para hacer uno nuevo."
   },
   "settings": {
     "title": "Configuración",

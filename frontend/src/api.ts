@@ -175,6 +175,8 @@ export interface ResultView {
   output: Record<string, any>
   one_run_changes: Record<string, unknown>
   shows_costs: boolean
+  /** True when a public demo visitor made this run (the backend reads it from the stored row); left out otherwise. */
+  on_demo?: boolean
   // The settings this result used, each marked when it was changed for this run only or is still an estimate.
   settings?: { name: string, one_run: boolean, estimated: boolean }[]
   shown?: Shown
