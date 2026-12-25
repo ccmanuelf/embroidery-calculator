@@ -20,9 +20,9 @@ answer shows before you type anything; later visits open on that browser's last 
 and no one else's. The free host sleeps after a quiet spell, and the first open after that takes about a minute; its
 disk is wiped, so runs are lost at a sleep, a restart or a redeploy. The demo's first line reads **Public demo:
 nothing is kept. Run and export as many times as you like.**, and a second line under it reads **What you type goes to
-this demo's server; other visitors don't see it.** The demo keeps your last 50 runs (and at most 5,000 in all), takes
-at most 60 calculations, previews, file or picture reads and exports a minute from each visitor, and refuses a picture
-over 12 million pixels.
+this demo's server; other visitors don't see it.** The demo keeps up to your last 50 runs (and at most 5,000 in all),
+takes at most 60 calculations, file or picture reads and exports and 300 live previews a minute from each visitor,
+and refuses a picture over 12 million pixels.
 
 ### What you get
 
@@ -135,9 +135,10 @@ variable unset the app behaves as above. On a host such as Render's free web ser
 sleep after 15 idle minutes and wipe their disk on sleep, restart and redeploy, a visitor's runs are lost at any of
 those.
 
-The demo's limits keep one visitor from taking it down for everyone: the demo keeps your last 50 runs (and at most
-5,000 runs in all), takes at most 60 calculations, previews, file or picture reads and exports a minute from each
-visitor, and refuses a picture over 12 million pixels. Here as everywhere, a body sent without a length is held to the
+The demo's limits keep one visitor from taking it down for everyone: the demo keeps up to your last 50 runs (and at
+most 5,000 runs in all), takes at most 60 calculations, file or picture reads and exports and 300 live previews a
+minute from each visitor, runs two file or picture reads and PDF or XLSX exports at a time (the others wait, unread),
+and refuses a picture over 12 million pixels. Here as everywhere, a body sent without a length is held to the
 same size limit as one that states it.
 
 | Variable | Value |
@@ -245,9 +246,9 @@ navegador. Cada navegador ve sus propios cálculos y no los de otros. El servido
 uso, y la primera apertura después tarda cerca de un minuto; su disco se borra, así que los cálculos se pierden cuando
 se duerme, se reinicia o se vuelve a desplegar. La primera línea de la demostración dice **Demostración pública: no se
 guarda nada. Calcule y exporte cuantas veces quiera.**, y una segunda línea debajo dice **Lo que escriba se envía al
-servidor de esta demostración; otros visitantes no lo ven.** La demostración guarda sus últimos 50 cálculos (y como
-máximo 5,000 en total), acepta como máximo 60 cálculos, vistas previas, lecturas de archivo o imagen y exportaciones
-por minuto de cada visitante, y no acepta una imagen de más de 12 millones de píxeles.
+servidor de esta demostración; otros visitantes no lo ven.** La demostración guarda hasta sus últimos 50 cálculos (y
+como máximo 5,000 en total), acepta como máximo 60 cálculos, lecturas de archivo o imagen y exportaciones y 300 vistas
+previas por minuto de cada visitante, y no acepta una imagen de más de 12 millones de píxeles.
 
 ### Qué obtiene
 

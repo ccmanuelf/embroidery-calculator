@@ -5,7 +5,6 @@ from __future__ import annotations
 import math
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
-from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -107,6 +106,7 @@ NO_ACCOUNTS = [Depends(not_on_demo("demo_no_accounts"))]
 SHARED_READ_ONLY = [Depends(not_on_demo("demo_read_only"))]
 # On the public demo a client makes at most 60 of these a minute: calculate, preview, read a file or picture, export.
 RATE_LIMITED = [Depends(limits.rate_limited)]
+PREVIEW_LIMITED = [Depends(limits.preview_rate_limited)]
 
 @router.get("/health")
 def health() -> dict:
@@ -305,19 +305,19 @@ async def read_design_file(request: Request, name: str = Query("", max_length=25
     """Reads a DST file the page sends as the request body and answers the logo's inputs. The bytes are read in memory
     and this route writes no file and no database row; the file name comes back as text. A body that states a length
     over the limit is refused before this route (app.main); one that does not is counted here as it arrives."""
-    chunks, total = [], 0
-    async for chunk in request.stream():
-        total += len(chunk)
-        if total > designfile.MAX_BYTES:
-            raise HTTPException(413, detail=designfile.too_large())
-        chunks.append(chunk)
-    try:
-        # A large file takes a moment to decode; it runs off the event loop so the page's other calls go on, and on the
-        # demo two at a time.
-        return await run_in_threadpool(limits.one_at_a_time, auth.on_demo(request), designfile.read_dst,
-                                       b"".join(chunks), name)
-    except designfile.DesignFileError as err:
-        _bad(err.code, "design_file", **err.params)
+    # On the demo two at a time, the body read only once this request has its place (app.limits); a large file takes
+    # a moment to decode, so it runs off the event loop and the page's other calls go on.
+    async with limits.heavy_slot(auth.on_demo(request)) as run:
+        chunks, total = [], 0
+        async for chunk in request.stream():
+            total += len(chunk)
+            if total > designfile.MAX_BYTES:
+                raise HTTPException(413, detail=designfile.too_large())
+            chunks.append(chunk)
+        try:
+            return await run(designfile.read_dst, b"".join(chunks), name)
+        except designfile.DesignFileError as err:
+            _bad(err.code, "design_file", **err.params)
 
 
 # ---------------------------------------------------------------- the logo's picture
@@ -327,20 +327,22 @@ async def read_logo_picture(request: Request, name: str = Query("", max_length=2
                             caller: Caller = Depends(require("creator"))) -> dict:
     """Reads a JPEG or PNG picture of the logo, sent as the request body, and answers its color regions in pixels. The
     bytes are read in memory and this route writes no file and no database row; the file name comes back as text."""
-    chunks, total = [], 0
-    async for chunk in request.stream():
-        total += len(chunk)
-        if total > picture.MAX_BYTES:
-            raise HTTPException(413, detail=picture.too_large())
-        chunks.append(chunk)
-    try:
-        # Decoding and measuring a large picture takes a moment; it runs off the event loop, and on the demo two at a
-        # time, each at most DEMO_MAX_PIXELS (refused past that, never shrunk).
-        demo = auth.on_demo(request)
-        most = picture.DEMO_MAX_PIXELS if demo else picture.MAX_PIXELS
-        return await run_in_threadpool(limits.one_at_a_time, demo, picture.read_picture, b"".join(chunks), name, most)
-    except picture.PictureError as err:
-        _bad(err.code, "picture", **err.params)
+    # Decoding and measuring a large picture takes a moment; it runs off the event loop, and on the demo two at a time,
+    # the body read only once this request has its place (app.limits), each at most DEMO_MAX_PIXELS (refused past
+    # that, never shrunk).
+    demo = auth.on_demo(request)
+    most = picture.DEMO_MAX_PIXELS if demo else picture.MAX_PIXELS
+    async with limits.heavy_slot(demo) as run:
+        chunks, total = [], 0
+        async for chunk in request.stream():
+            total += len(chunk)
+            if total > picture.MAX_BYTES:
+                raise HTTPException(413, detail=picture.too_large())
+            chunks.append(chunk)
+        try:
+            return await run(picture.read_picture, b"".join(chunks), name, most)
+        except picture.PictureError as err:
+            _bad(err.code, "picture", **err.params)
 
 
 class PictureEstimate(BaseModel):
@@ -438,7 +440,7 @@ def _shown(view: dict, lang: str, units: str) -> dict:
     return view
 
 
-@router.post("/preview", dependencies=RATE_LIMITED)
+@router.post("/preview", dependencies=PREVIEW_LIMITED)
 def preview(body: Run, lang: str = Query("en", pattern="^(en|es)$"),
             units: str = Query("us", pattern="^(us|metric)$"),
             db: Session = Depends(get_db), caller: Caller = Depends(require("creator"))) -> dict:
@@ -541,10 +543,17 @@ def get_result(result_id: int, lang: str = Query("en", pattern="^(en|es)$"),
 
 
 @router.get("/results/{result_id}/export/{fmt}", dependencies=RATE_LIMITED)
-def export_result(result_id: int, fmt: str, lang: str = Query("en", pattern="^(en|es)$"),
-                  units: str = Query("us", pattern="^(us|metric)$"),
-                  purpose: str = Query("bom", pattern="^(bom|crp)$"),
-                  db: Session = Depends(get_db), caller: Caller = Depends(current_caller)) -> Response:
+async def export_result(request: Request, result_id: int, fmt: str, lang: str = Query("en", pattern="^(en|es)$"),
+                        units: str = Query("us", pattern="^(us|metric)$"),
+                        purpose: str = Query("bom", pattern="^(bom|crp)$"),
+                        db: Session = Depends(get_db), caller: Caller = Depends(current_caller)) -> Response:
+    # A PDF or XLSX takes memory and a moment to build: on the demo two at a time (app.limits). Every export is built
+    # off the event loop, as before.
+    async with limits.heavy_slot(auth.on_demo(request) and fmt in ("pdf", "xlsx")) as run:
+        return await run(_export, result_id, fmt, lang, units, purpose, db, caller)
+
+
+def _export(result_id: int, fmt: str, lang: str, units: str, purpose: str, db: Session, caller: Caller) -> Response:
     view = result_view(_get_result(db, result_id, caller), caller)
     if fmt == "json":
         body = exports.handoff(view, purpose)

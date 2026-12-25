@@ -195,7 +195,8 @@ def test_on_the_demo_each_visitor_keeps_their_newest_runs_and_the_demo_a_bounded
 
 def test_the_real_caps_are_the_documented_ones():
     assert (limits.DEMO_RUNS_PER_VISITOR, limits.DEMO_RUNS_TOTAL, limits.DEMO_LAST_INPUTS_TOTAL) == (50, 5000, 5000)
-    assert (limits.DEMO_REQUESTS_PER_MINUTE, limits.DEMO_HEAVY_AT_ONCE, picture.DEMO_MAX_PIXELS) == (60, 2, 12_000_000)
+    assert (limits.DEMO_REQUESTS_PER_MINUTE, limits.DEMO_PREVIEWS_PER_MINUTE, limits.DEMO_HEAVY_AT_ONCE,
+            picture.DEMO_MAX_PIXELS) == (60, 300, 2, 12_000_000)
 
 
 def test_off_the_demo_no_saved_result_is_deleted(app, monkeypatch):
@@ -233,6 +234,7 @@ RATED = [("POST", "/api/calculate", {"json": {"inputs": JOB}}), ("POST", "/api/p
 @pytest.mark.parametrize(("method", "path", "kwargs"), RATED)
 def test_on_the_demo_a_client_past_its_requests_a_minute_gets_429(demo, method, path, kwargs):
     demo.state.rate_limiter = RateLimiter(limit=2)
+    demo.state.preview_limiter = RateLimiter(limit=2)
     a = visitor(demo)
     for _ in range(2):
         assert a.request(method, path, **kwargs).status_code != 429
@@ -244,7 +246,7 @@ def test_on_the_demo_a_client_past_its_requests_a_minute_gets_429(demo, method, 
 
 
 def test_the_client_is_the_last_forwarded_address(demo):
-    demo.state.rate_limiter = RateLimiter(limit=1)
+    demo.state.preview_limiter = RateLimiter(limit=1)
     a = visitor(demo)
     body = {"inputs": JOB}
     assert a.post("/api/preview", json=body, headers={"X-Forwarded-For": "1.1.1.1, 192.0.2.5"}).status_code == 200
@@ -255,7 +257,7 @@ def test_the_client_is_the_last_forwarded_address(demo):
 
 
 def test_off_the_demo_nothing_is_rate_limited(app):
-    app.state.rate_limiter = RateLimiter(limit=1)
+    app.state.rate_limiter = app.state.preview_limiter = RateLimiter(limit=1)
     c = local(app)
     assert [c.post("/api/preview", json={"inputs": JOB}).status_code for _ in range(3)] == [200, 200, 200]
 
@@ -300,7 +302,152 @@ def test_off_the_demo_without_the_cookie_switch_no_hsts(app):
 
 def test_the_demo_line_names_the_kept_runs():
     root = Path(__file__).resolve().parents[2]
-    for lang, words in (("en", "the demo keeps your last 50 runs"), ("es", "la demostración guarda sus últimos 50 cálculos")):
+    for lang, words in (("en", "the demo keeps up to your last 50 runs"), ("es", "la demostración guarda hasta sus últimos 50 cálculos")):
         messages = json.loads((root / "frontend" / "src" / "locales" / f"{lang}.json").read_text(encoding="utf-8"))
         assert words in messages["results"]["demoAddOnly"]
         assert "too_many_requests" in messages["errors"]
+
+
+# ---------------------------------------------------------------- review findings (Dec 25)
+
+def test_previews_have_their_own_budget_of_300_a_minute_and_saving_keeps_its_60(demo):
+    a = visitor(demo)
+    body = {"inputs": JOB}
+    answers = [a.post("/api/preview", json=body).status_code for _ in range(300)]
+    assert answers == [200] * 300
+    # 300 previews used none of the 60 a minute that saving, running and exporting share.
+    saved = a.post("/api/calculate", json=body)
+    assert saved.status_code == 200, saved.text
+    assert a.get(f"/api/results/{saved.json()['id']}/export/csv").status_code == 200
+    r = a.post("/api/preview", json=body)
+    assert r.status_code == 429
+    assert r.json()["detail"] == {"error": "too_many_requests", "params": {"per_minute": 300}}
+
+
+def test_a_new_client_when_the_rate_table_is_full_is_told_the_demo_is_busy(demo):
+    demo.state.rate_limiter = RateLimiter(limit=60, max_keys=1)
+    assert visitor(demo, address="203.0.113.1").post("/api/calculate", json={"inputs": JOB}).status_code == 200
+    r = visitor(demo, address="203.0.113.2").post("/api/calculate", json={"inputs": JOB})
+    assert r.status_code == 429
+    assert r.json()["detail"] == {"error": "demo_busy"}
+    root = Path(__file__).resolve().parents[2]
+    words = {"en": "The demo is busy; please try again in a minute.",
+             "es": "La demostración está ocupada; por favor, vuelva a intentarlo en un minuto."}
+    for lang, line in words.items():
+        messages = json.loads((root / "frontend" / "src" / "locales" / f"{lang}.json").read_text(encoding="utf-8"))
+        assert messages["errors"]["demo_busy"] == line
+
+
+def test_on_the_demo_pdf_and_xlsx_exports_run_two_at_a_time(demo, monkeypatch):
+    from app import exports
+    running, most, lock = [0], [0], threading.Lock()
+
+    def slow(*args):
+        with lock:
+            running[0] += 1
+            most[0] = max(most[0], running[0])
+        time.sleep(0.3)
+        with lock:
+            running[0] -= 1
+        return b"x"
+
+    monkeypatch.setattr(exports, "to_pdf", slow)
+    monkeypatch.setattr(exports, "to_xlsx", slow)
+    jobs = []
+    for n, fmt in enumerate(("pdf", "xlsx") * 3):
+        client = visitor(demo, address=f"203.0.113.{20 + n}")
+        rid = client.post("/api/calculate", json={"inputs": JOB}).json()["id"]
+        jobs.append((client, f"/api/results/{rid}/export/{fmt}"))
+    answers = []
+    threads = [threading.Thread(target=lambda c=c, p=p: answers.append(c.get(p).status_code)) for c, p in jobs]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert answers == [200] * 6
+    assert most[0] == 2
+
+
+def _post(port: int, path: str, body: bytes, out: list, timeout: float = 30) -> None:
+    connection = http.client.HTTPConnection("127.0.0.1", port, timeout=timeout)
+    try:
+        connection.request("POST", path, body=body, headers={"Content-Type": "application/octet-stream"})
+        out.append(connection.getresponse().status)
+    finally:
+        connection.close()
+
+
+def test_on_the_demo_a_waiting_upload_is_not_read_and_holds_no_worker_thread(monkeypatch, tmp_path):
+    """Two uploads hold the demo's two places; a third waits on the event loop with its body unread, and a route that
+    needs a worker thread (/api/me) still answers, on a server whose pool has only three threads."""
+    import anyio.to_thread
+    import uvicorn
+    from starlette.requests import Request
+
+    monkeypatch.setenv("EMBROIDERY_DEMO", "1")
+    demo_app = create_app(_dist(tmp_path), db_url=f"sqlite:///{tmp_path / 'demo.sqlite'}")
+    inside, release, lock = [], threading.Event(), threading.Lock()
+
+    def held(data, name, *rest):
+        with lock:
+            inside.append(name)
+        release.wait(20)
+        return {"name": name}
+
+    monkeypatch.setattr(picture, "read_picture", held)
+    read = []
+    real_stream = Request.stream
+
+    def stream(self):
+        read.append(self.query_params.get("name"))
+        return real_stream(self)
+
+    monkeypatch.setattr(Request, "stream", stream)
+
+    async def small_pool(scope, receive, send):
+        anyio.to_thread.current_default_thread_limiter().total_tokens = 3
+        await demo_app(scope, receive, send)
+
+    listener = socket_listener()
+    port = listener.getsockname()[1]
+    running = uvicorn.Server(uvicorn.Config(small_pool, log_level="warning", lifespan="off"))
+    server = threading.Thread(target=running.run, kwargs={"sockets": [listener]}, daemon=True)
+    server.start()
+    statuses, threads = [], []
+    try:
+        deadline = time.monotonic() + 10
+        while not running.started and time.monotonic() < deadline:
+            time.sleep(0.01)
+        for name in ("a.png", "b.png"):
+            threads.append(threading.Thread(target=_post, args=(port, f"/api/picture?name={name}", b"x" * 1000,
+                                                                statuses)))
+            threads[-1].start()
+        deadline = time.monotonic() + 10
+        while len(inside) < 2 and time.monotonic() < deadline:
+            time.sleep(0.01)
+        assert sorted(inside) == ["a.png", "b.png"]
+        threads.append(threading.Thread(target=_post, args=(port, "/api/picture?name=c.png", b"x" * 1000, statuses)))
+        threads[-1].start()
+        time.sleep(0.5)
+        me = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+        me.request("GET", "/api/me")
+        assert me.getresponse().status == 200  # the third upload holds no worker thread while it waits
+        me.close()
+        assert "c.png" not in read  # its body waits, unread, until a place frees
+        release.set()
+        for t in threads:
+            t.join(20)
+        assert statuses == [200, 200, 200]
+        assert "c.png" in read and "c.png" in inside
+    finally:
+        release.set()
+        running.should_exit = True
+        server.join(timeout=10)
+        listener.close()
+
+
+def socket_listener():
+    import socket
+    listener = socket.socket()
+    listener.bind(("127.0.0.1", 0))
+    return listener

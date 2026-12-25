@@ -1,9 +1,10 @@
 """What keeps one visitor of the public demo from taking it down for everyone (security audit, Dec 25).
 
 The demo is one small free web service, with little memory and CPU, open to anyone. On the demo only:
-- a request that calculates, previews, reads a logo's file or picture, or exports is counted per client, 60 a minute
-  (RateLimiter), and refused past that with 429;
-- reading a picture or a design file runs at most two at a time (HEAVY), so a burst waits instead of stacking memory;
+- a request that calculates, reads a logo's file or picture, or exports is counted per client, 60 a minute, and a
+  preview on a budget of its own, 300 a minute (RateLimiter), each refused past that with 429;
+- reading a picture or a design file, and a PDF or XLSX export, run at most two at a time (heavy_slot): a request
+  waits for its place on the event loop, its body still unread and holding no worker thread;
 - a picture over DEMO_MAX_PIXELS is refused from its header (app.picture), and the saved runs are capped
   (prune_demo_store).
 Everywhere: a request body is counted as it arrives (BodyLimit), so a body sent without a length is held to the same
@@ -15,9 +16,12 @@ from __future__ import annotations
 import threading
 import time
 from collections import deque
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
 
+import anyio
 from fastapi import HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
@@ -29,18 +33,47 @@ DEMO_RUNS_PER_VISITOR = 50
 DEMO_RUNS_TOTAL = 5000
 DEMO_LAST_INPUTS_TOTAL = 5000
 DEMO_REQUESTS_PER_MINUTE = 60
+DEMO_PREVIEWS_PER_MINUTE = 300
 DEMO_HEAVY_AT_ONCE = 2
 
-# Two reads of a picture or a design file at a time on the demo; the rest wait their turn.
+# Two heavy jobs at a time on the demo; the rest wait their turn. A threading semaphore, so one place is shared by
+# every event loop and freed by the worker thread that ran the job.
 HEAVY = threading.BoundedSemaphore(DEMO_HEAVY_AT_ONCE)
+HEAVY_POLL_S = 0.02
+
+# Why a client is refused: past its own requests a minute, or a new client while the rate table is full.
+TOO_MANY = "too_many_requests"
+BUSY = "demo_busy"
 
 
-def one_at_a_time(demo: bool, work: Callable, *args):
-    """Runs work(*args); on the demo, only while it holds one of HEAVY's places."""
+@asynccontextmanager
+async def heavy_slot(demo: bool) -> AsyncIterator[Callable]:
+    """Yields run(work, *args), which runs work in a worker thread. On the demo the block is entered only once one of
+    HEAVY's places is free: the request waits on the event loop (no worker thread, its body not read yet). The place
+    is freed by the thread when the work ends, or on leaving the block if no work started, so a request cancelled
+    while its work still runs never lets a third job in beside it."""
     if not demo:
-        return work(*args)
-    with HEAVY:
-        return work(*args)
+        yield run_in_threadpool
+        return
+    while not HEAVY.acquire(blocking=False):
+        await anyio.sleep(HEAVY_POLL_S)
+    started = [False]
+
+    def owned(work: Callable, *args):
+        started[0] = True
+        try:
+            return work(*args)
+        finally:
+            HEAVY.release()
+
+    async def run(work: Callable, *args):
+        return await run_in_threadpool(owned, work, *args)
+
+    try:
+        yield run
+    finally:
+        if not started[0]:
+            HEAVY.release()
 
 
 def client_key(request: Request) -> str:
@@ -73,6 +106,10 @@ class RateLimiter:
             del self._hits[key]
 
     def allow(self, key: str) -> bool:
+        return self.check(key) is None
+
+    def check(self, key: str) -> str | None:
+        """Counts the request and answers None, or why it is refused (TOO_MANY or BUSY) without counting it."""
         with self._lock:
             stamp = self.clock()
             cutoff = stamp - self.window
@@ -82,24 +119,34 @@ class RateLimiter:
             hits = self._hits.get(key)
             if hits is None:
                 if len(self._hits) >= self.max_keys:
-                    return False
+                    return BUSY
                 hits = self._hits[key] = deque()
             while hits and hits[0] <= cutoff:
                 hits.popleft()
             if len(hits) >= self.limit:
-                return False
+                return TOO_MANY
             hits.append(stamp)
-            return True
+            return None
+
+
+def _held_to(request: Request, limiter: RateLimiter) -> None:
+    if not getattr(request.app.state, "demo", False):
+        return
+    refusal = limiter.check(client_key(request))
+    if refusal is None:
+        return
+    detail = {"error": BUSY} if refusal == BUSY else {"error": TOO_MANY, "params": {"per_minute": limiter.limit}}
+    raise HTTPException(429, detail=detail, headers={"Retry-After": str(int(limiter.window))})
 
 
 def rate_limited(request: Request) -> None:
     """A route's dependency: on the demo, refuses a client past its requests a minute with 429."""
-    if not getattr(request.app.state, "demo", False):
-        return
-    limiter: RateLimiter = request.app.state.rate_limiter
-    if not limiter.allow(client_key(request)):
-        raise HTTPException(429, detail={"error": "too_many_requests", "params": {"per_minute": limiter.limit}},
-                            headers={"Retry-After": str(int(limiter.window))})
+    _held_to(request, request.app.state.rate_limiter)
+
+
+def preview_rate_limited(request: Request) -> None:
+    """The live preview's dependency: the same, on a budget of its own, so typing quickly never uses up saving's."""
+    _held_to(request, request.app.state.preview_limiter)
 
 
 def prune_demo_store(db: Session, visitor: str) -> None:

@@ -68,6 +68,7 @@ def create_app(frontend_dist: Path = FRONTEND_DIST, db_url: str | None = None) -
     app.state.cookie_secure = cookie_secure()
     app.state.demo = demo_on()
     app.state.rate_limiter = limits.RateLimiter()
+    app.state.preview_limiter = limits.RateLimiter(limit=limits.DEMO_PREVIEWS_PER_MINUTE)
     # Added before the guard below, so it runs inside it: a body sent without a length is counted as it arrives.
     app.add_middleware(limits.BodyLimit, limit_for=body_limit)
 
