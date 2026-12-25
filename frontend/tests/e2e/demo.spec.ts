@@ -1,6 +1,10 @@
 import type { Browser, Page } from '@playwright/test'
+import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
-import en from '../../src/locales/en.json'
+
+// The page's own English words, read as the other browser tests read their files (Playwright loads specs as ES
+// modules, where a JSON import needs an import attribute).
+const en = JSON.parse(readFileSync(new URL('../../src/locales/en.json', import.meta.url), 'utf8'))
 
 // The public demo (EMBROIDERY_DEMO=1, SPEC AC23) through the real page and the real backend, started as the demo by
 // playwright.config.ts: two browsers are two visitors, each with its own cookie, and neither sees the other's run.
