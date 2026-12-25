@@ -76,10 +76,10 @@ def test_times_carry_their_offset_and_the_reports_print_them_with_their_zone(app
 
 def test_the_reports_print_a_time_in_this_computers_zone_with_its_offset(monkeypatch):
     # A fixed zone that is not UTC, so the test does not check the conversion against itself: 16:05 UTC on Dec 22 is
-    # 10:05 in Matamoros (UTC-06:00, no daylight time in December) and 01:05 the next day in Tokyo.
+    # 10:05 in Monterrey (UTC-06:00, no daylight time in December) and 01:05 the next day in Tokyo.
     import time
     try:
-        monkeypatch.setenv("TZ", "America/Matamoros")
+        monkeypatch.setenv("TZ", "America/Monterrey")
         time.tzset()
         assert exports.local_time("2026-12-22T16:05:00+00:00") == "2026-12-22 10:05 UTC-06:00"
         # A time stored by an older version without an offset was stored in UTC

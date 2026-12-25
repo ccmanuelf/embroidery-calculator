@@ -48,9 +48,9 @@ describe('the sample\'s note', () => {
 
 describe('times on the page', () => {
   it('show a time the API returns with its offset in the reader\'s own zone', () => {
-    // 16:05 UTC is 10:05 in Matamoros (UTC-06:00); a stamp without an offset would read as 16:05 local time.
-    expect(localStamp('2026-12-22T16:05:00+00:00', 'en', 'America/Matamoros')).toBe('12/22/2026, 10:05:00 AM')
-    expect(localStamp('2026-12-22T16:05:00+00:00', 'es', 'America/Matamoros')).toBe('22/12/2026, 10:05:00')
+    // 16:05 UTC is 10:05 in Monterrey (UTC-06:00); a stamp without an offset would read as 16:05 local time.
+    expect(localStamp('2026-12-22T16:05:00+00:00', 'en', 'America/Monterrey')).toBe('12/22/2026, 10:05:00 AM')
+    expect(localStamp('2026-12-22T16:05:00+00:00', 'es', 'America/Monterrey')).toBe('22/12/2026, 10:05:00')
     expect(localStamp('2026-12-22T16:05:00+00:00', 'en', 'Asia/Tokyo')).toBe('12/23/2026, 1:05:00 AM')
   })
 })
