@@ -61,7 +61,7 @@ def test_two_visitors_never_see_each_others_runs(demo):
         assert a.get(f"/api/results/{rid}/export/{fmt}").status_code == 200
 
 
-def test_the_visitor_cookie_is_http_only_lax_and_secure_on_https_and_its_id_never_shows(demo):
+def test_the_visitor_cookie_is_http_only_lax_and_secure_and_its_id_never_shows(demo):
     a = visitor(demo)
     first = a.get("/api/me")
     cookie = first.headers["set-cookie"]
@@ -86,8 +86,9 @@ def test_the_visitor_cookie_is_http_only_lax_and_secure_on_https_and_its_id_neve
     junk = visitor(demo)
     junk.cookies.set("emb_visitor", "x")
     assert junk.get("/api/me").headers["set-cookie"].startswith("emb_visitor=")
+    # On the demo it is Secure even over plain HTTP: the demo's host serves HTTPS (security audit, Dec 25).
     plain = visitor(demo, host="127.0.0.1", scheme="http")
-    assert "Secure" not in plain.get("/api/me").headers["set-cookie"]
+    assert "Secure" in plain.get("/api/me").headers["set-cookie"]
 
 
 def test_the_visitor_cookie_is_secure_over_http_too_when_the_cookie_switch_says_so(monkeypatch, tmp_path):
@@ -194,6 +195,8 @@ def test_a_store_made_before_the_visitor_column_gets_it_and_opens(tmp_path):
     create_app(_dist(tmp_path), db_url=f"sqlite:///{path}")
     engine = create_engine(f"sqlite:///{path}")
     with engine.begin() as conn:
+        # A store from before the column had no index on it either (Dec 25).
+        conn.execute(text("DROP INDEX ix_results_visitor"))
         conn.execute(text("ALTER TABLE results DROP COLUMN visitor"))
     assert "visitor" not in {c["name"] for c in inspect(engine).get_columns("results")}
     reopened = create_app(_dist(tmp_path), db_url=f"sqlite:///{path}")

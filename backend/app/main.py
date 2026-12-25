@@ -9,7 +9,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from app import designfile, picture
+from app import designfile, limits, picture
 from app.api import router
 from app.auth import VISITOR_COOKIE, SignInLimiter, cookie_is_secure, host_name, visitor_id
 from app.db import make_sessionmaker
@@ -49,6 +49,16 @@ def demo_on() -> bool:
     return os.environ.get("EMBROIDERY_DEMO", "") == "1"
 
 
+def body_limit(path: str) -> tuple[int, dict]:
+    """A request body's limit and the refusal past it: a logo's picture may be larger than any other request, and a
+    design file or picture too big says so in the words of the file, not of a request."""
+    if path == "/api/picture":
+        return picture.MAX_BYTES, picture.too_large()
+    if path == "/api/design-file":
+        return designfile.MAX_BYTES, designfile.too_large()
+    return MAX_BODY_BYTES, {"error": "too_large"}
+
+
 def create_app(frontend_dist: Path = FRONTEND_DIST, db_url: str | None = None) -> FastAPI:
     # No /docs, /redoc or /openapi.json: nothing in the page calls them (no orphans).
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
@@ -57,6 +67,10 @@ def create_app(frontend_dist: Path = FRONTEND_DIST, db_url: str | None = None) -
     app.state.allowed_hosts = allowed_hosts()
     app.state.cookie_secure = cookie_secure()
     app.state.demo = demo_on()
+    app.state.rate_limiter = limits.RateLimiter()
+    app.state.preview_limiter = limits.RateLimiter(limit=limits.DEMO_PREVIEWS_PER_MINUTE)
+    # Added before the guard below, so it runs inside it: a body sent without a length is counted as it arrives.
+    app.add_middleware(limits.BodyLimit, limit_for=body_limit)
 
     @app.middleware("http")
     async def guard(request: Request, call_next):
@@ -75,13 +89,8 @@ def create_app(frontend_dist: Path = FRONTEND_DIST, db_url: str | None = None) -
             if origin and urlsplit(origin).netloc != host:
                 return JSONResponse({"detail": {"error": "wrong_origin"}}, status_code=403)
             length = request.headers.get("content-length")
-            # A logo's picture may be larger than any other request; the rest keep the general limit.
-            is_picture = request.url.path == "/api/picture"
-            limit = picture.MAX_BYTES if is_picture else MAX_BODY_BYTES
+            limit, detail = body_limit(request.url.path)
             if length and (not length.isdigit() or int(length) > limit):
-                # A design file or picture too big says so in the words of the file, not of a request.
-                detail = (designfile.too_large() if request.url.path == "/api/design-file"
-                          else picture.too_large() if is_picture else {"error": "too_large"})
                 return JSONResponse({"detail": detail}, status_code=413)
         response = await call_next(request)
         if new_visitor:
@@ -90,7 +99,9 @@ def create_app(frontend_dist: Path = FRONTEND_DIST, db_url: str | None = None) -
                                 secure=cookie_is_secure(request), path="/")
         for name, value in SECURITY_HEADERS.items():
             response.headers.setdefault(name, value)
-        if app.state.cookie_secure:
+        # The demo's host serves it over HTTPS (README › Public demo), so it says so on every answer, whatever the proxy
+        # sends.
+        if app.state.cookie_secure or app.state.demo:
             response.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
         if request.url.path.startswith("/api/"):
             response.headers.setdefault("Cache-Control", "no-store")

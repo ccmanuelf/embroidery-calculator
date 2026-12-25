@@ -287,7 +287,7 @@
     "yes": "Yes",
     "open": "Open {name}",
     "addOnly": "Saved results are never edited or deleted. Run again to make a new one.",
-    "demoAddOnly": "On the public demo your saved results are kept for this visit only, until the demo's server sleeps or restarts, and nothing here edits or deletes one. Run again to make a new one."
+    "demoAddOnly": "On the public demo your saved results are kept for this visit only, until the demo's server sleeps or restarts; the demo keeps up to your last 50 runs, and nothing here edits one. Run again to make a new one."
   },
   "settings": {
     "title": "Settings",
@@ -400,6 +400,8 @@
     "sign_in_needed": "Please sign in again.",
     "wrong_sign_in": "That user name and password do not match.",
     "too_many_tries": "Too many tries. Wait 15 minutes and try again.",
+    "too_many_requests": "Too many requests: the public demo takes {per_minute} a minute from each visitor. Wait a minute and try again.",
+    "demo_busy": "The demo is busy; please try again in a minute.",
     "solo_mode": "The app runs in solo mode: no sign-in is needed.",
     "wrong_origin": "The request came from another site and was refused.",
     "wrong_host": "The app does not answer to that address.",

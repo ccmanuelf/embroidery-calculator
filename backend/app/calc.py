@@ -67,6 +67,8 @@ MAX_DUE_DAYS = 3660
 # The logo inputs a design file can fill (SPEC, *Reading a DST file*), and the size it carries besides.
 DESIGN_FILE_NUMBERS = ("stitches", "colors", "trims")
 DESIGN_FILE_SIZES = ("width_mm", "height_mm")
+# What a stitches-per-color row holds: its stitches and its thread item.
+COLOR_ROW_KEYS = {"stitches", "thread_item_id"}
 # Inputs that take a default when left empty (SPEC 2): everything but stitches, colors and quantity.
 DEFAULTED_INPUTS = ("trims", "logos", "pieces_per_hoop", "layers", "hoop_id", "topping", "thread_item_id",
                     "machine_id", "bobbin_id", "compare_heads", "heads_per_operator")
@@ -388,6 +390,10 @@ def calculate(inputs: dict, settings: dict, lists: dict, today: date | None = No
     if per_color:
         total = 0
         for i, row in enumerate(per_color, start=1):
+            # A row holds its stitches and its thread item, nothing else, so nothing extra is kept with the run.
+            extra = sorted(set(row) - COLOR_ROW_KEYS)
+            if extra:
+                raise InputError("unknown_input", f"stitches_per_color.{i}.{extra[0]}")
             row_stitches = _require_int(row, "stitches", 1)
             item = _find(threads, row.get("thread_item_id") or threads[0]["id"], f"stitches_per_color.{i}.thread_item_id")
             total += row_stitches

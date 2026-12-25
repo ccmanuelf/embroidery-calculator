@@ -124,13 +124,16 @@ class Result(Base):
     run_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     # The public demo's visitor who ran it (never shown); None for a run outside the demo. Added Dec 24: a database
     # made before then gets the column at start, None on every row it holds.
-    visitor: Mapped[str | None] = mapped_column(String(64), nullable=True, default=None)
+    visitor: Mapped[str | None] = mapped_column(String(64), nullable=True, default=None, index=True)
 
 
 class LastInputs(Base):
     __tablename__ = "last_inputs"
     username: Mapped[str] = mapped_column(String(64), primary_key=True)
     inputs: Mapped[dict] = mapped_column(JSON)
+    # When these inputs were last saved, so the public demo can let the oldest go first (app.limits). Added Dec 25: a
+    # database made before then gets the column at start, empty on every row it holds.
+    saved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, default=None)
 
 
 class ResultIsAddOnly(RuntimeError):
@@ -156,6 +159,7 @@ def make_sessionmaker(url: str | None = None) -> sessionmaker:
     Base.metadata.create_all(engine)
     add_by_app_column(engine)
     add_visitor_column(engine)
+    add_demo_limit_columns(engine)
     factory = sessionmaker(engine, expire_on_commit=False)
     with factory() as db:
         first_run(db)
@@ -176,6 +180,17 @@ def add_visitor_column(engine) -> None:
         return
     with engine.begin() as conn:
         conn.execute(text("ALTER TABLE results ADD COLUMN visitor VARCHAR(64)"))
+
+
+def add_demo_limit_columns(engine) -> None:
+    """A database made before Dec 25 gets last_inputs.saved_at, empty on every row, and the index on results.visitor
+    the demo's caps read by; no stored value changes."""
+    found = inspect(engine)
+    with engine.begin() as conn:
+        if "saved_at" not in {c["name"] for c in found.get_columns("last_inputs")}:
+            conn.execute(text("ALTER TABLE last_inputs ADD COLUMN saved_at DATETIME"))
+        if not any(ix["column_names"] == ["visitor"] for ix in found.get_indexes("results")):
+            conn.execute(text("CREATE INDEX ix_results_visitor ON results (visitor)"))
 
 
 def first_run(db: Session) -> None:
