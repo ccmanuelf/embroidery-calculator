@@ -137,3 +137,13 @@ def test_the_xlsx_stored_values_round_by_the_one_rule():
     assert exports._xl_round(0.1249999999995, 2) == mathview.rounded(0.1249999999995, 2) == 0.12
     assert exports._xl_round(-0.1249999999995, 2) == -0.12
     assert exports._xl_round(22.985, 2) == 22.99 and exports._xl_round(55 / 8, 2) == 6.88
+
+
+def test_the_grams_lines_divide_by_metres_per_kilometre():
+    # Tex is grams per 1,000 m, so metres × tex ÷ 1,000 gives grams; the 1,000 is metres per kilometre, not mm per m
+    # (the Jan 1 audit).
+    for lang, name in (("en", "(m per km; tex is g per km))"), ("es", "(m por km; el tex es g por km))")):
+        b = mathview.build(view_for({}, {}), lang, "us")
+        for code in ("needle_g_order", "bobbin_g_order"):
+            f = next(f for s in b.steps for f in s["formulas"] if f.code == code)
+            assert mathview.as_text(f.parts(lang)["formula"]).endswith(name), (lang, code)

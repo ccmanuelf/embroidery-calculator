@@ -428,7 +428,7 @@
     "no_logo": "La imagen no muestra nada aparte de su fondo.",
     "not_a_picture_estimate": "{field} no es válida. Lea la imagen de nuevo.",
     "picture_size_needed": "Escriba el ancho o el alto del logo para estimar sus puntadas.",
-    "picture_size_too_big": "El logo mide más de {maximum} mm, más de lo que esta app acepta. Revise el tamaño.",
+    "picture_size_too_big": "El logo mide más de {maximum} mm, más de lo que admite esta aplicación. Revise el tamaño.",
     "one_logo_source": "Un trabajo usa un solo origen del logo: un archivo de diseño o una imagen.",
     "low_above_high": "{field} debe ser al menos la densidad baja, {low}.",
     "line_not_narrower": "{field} debe ser más ancho que la línea corrida más ancha, {line} mm.",
