@@ -262,7 +262,7 @@ N = {
     "pct": ("Percent", "Por ciento"),
     "one": ("One", "Uno"),
     "m_per_yd": ("m per yd", "m por yd"),
-    "g_per_kg_m": ("1,000 m per tex", "1,000 m por tex"),
+    "m_per_km": ("m per km; tex is g per km", "m por km; el tex es g por km"),
     "g_per_lb": ("g per lb", "g por lb"),
     "needle_m_piece": ("Needle thread per piece (m)", "Hilo de aguja por pieza (m)"),
     "needle_m_order": ("Needle thread per order (m)", "Hilo de aguja por orden (m)"),
@@ -525,6 +525,7 @@ def build(view: dict, lang: str, units: str) -> Builder:
     stitches = b.q("stitches", iu["stitches"], 0, src="input:stitches")
     needle_mm = b.q("needle_mm", values["needle_mm_per_stitch"], src="setting:needle_mm_per_stitch")
     MM, PCT, ONE = C("mm_per_m", 1000), C("pct", 100), C("one", 1)
+    KM = C("m_per_km", 1000)
 
     # 0. The stitch count estimated from the logo's picture, when one was used (app.picture.estimate).
     if out.get("picture") and iu.get("picture"):
@@ -546,7 +547,7 @@ def build(view: dict, lang: str, units: str) -> Builder:
         if us:
             fs.append(b.f("needle_yd_order", div(order.result, C("m_per_yd", tm.METERS_PER_YARD)), 1, "yd",
                           tm.yards_from_meters(item["per_order_m"]), sfx, cs))
-        grams = b.f("needle_g_order", div(mul(order.result, b.q("tex", item["tex"], None, sfx, cs, src="list")), MM), 1, "g",
+        grams = b.f("needle_g_order", div(mul(order.result, b.q("tex", item["tex"], None, sfx, cs, src="list")), KM), 1, "g",
                     item["per_order_g"], sfx, cs)
         pounds = b.f("needle_lb_order", div(grams.result, C("g_per_lb", tm.GRAMS_PER_POUND)), 2, "lb",
                      item["per_order_lb"], sfx, cs)
@@ -588,7 +589,7 @@ def build(view: dict, lang: str, units: str) -> Builder:
     if us:
         fs.append(b.f("bobbin_yd_order", div(border.result, C("m_per_yd", tm.METERS_PER_YARD)), 2, "yd",
                       tm.yards_from_meters(bo["per_order_m"])))
-    bgrams = b.f("bobbin_g_order", div(mul(border.result, b.q("bobbin_tex", bo["tex"], src="setting:bobbin_tex")), MM), 1, "g", bo["per_order_g"])
+    bgrams = b.f("bobbin_g_order", div(mul(border.result, b.q("bobbin_tex", bo["tex"], src="setting:bobbin_tex")), KM), 1, "g", bo["per_order_g"])
     blen = b.q("bobbin_len", bo["length_m"], src="list")
     bexact = b.f("bobbins_exact", div(border.result, blen), 6, "bobbins", bo["per_order_each_exact"])
     bup = b.f("bobbins_up", round_up(bexact.result), 0, "bobbins", bo["per_order_each_up"])
