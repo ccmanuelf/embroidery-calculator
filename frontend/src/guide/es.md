@@ -27,10 +27,10 @@ Cantidad de la orden (piezas): 2100
 Cabezas que puede correr (1 a 24): 12
 Máquina (la de la muestra): Máquina 4
 ¿Para cuándo es?: En 1 semana
-=> Cabezas para llegar a la fecha: 8 cabezas de este tipo y 2 personas
-=> Piezas por turno, por cabeza: 48.0
-=> Piezas por semana, sus cabezas: 3,312.0
-=> La orden toma, con 12 cabezas: 29.17 horas de máquina
+=> Cabezas para llegar a la fecha: 10 cabezas de este tipo y 3 personas
+=> Piezas por turno, por cabeza: 38.6
+=> Piezas por semana, sus cabezas: 2,663.8
+=> La orden toma, con 12 cabezas: 36.51 horas de máquina
 => Horas de máquina hasta la fecha de entrega: 46.00 h
 ```
 
@@ -130,7 +130,7 @@ El ritmo va primero: piezas por hora de una cabeza, el número grande, y luego p
 
 **Personas y cabezas** da las personas que necesita la máquina, personas enteras, junto a sus cabezas, luego qué limita el ritmo y cuánto espera una cabeza a su operador (Operadores y personas, abajo). La capacidad se expresa en piezas; cada reducción es un ajuste con nombre, aplicado una sola vez, nunca una pila de porcentajes.
 
-**Materiales a comprar** está junto a la respuesta: conos de hilo de aguja, bobinas, y entretela y cubridor en hojas o rollos. Cada uno muestra primero el número entero a comprar y debajo la cifra exacta. El Usuario avanzado y el Administrador también ven el costo del hilo; el Creador y el Lector ven en su lugar **Las tarifas y los costos los ven el Usuario avanzado y el Administrador.** Antes de que la orden tenga respuesta, el panel dice que lo que hay que comprar aparece ahí cuando la tenga.
+**Materiales a comprar** está junto a la respuesta: conos de hilo de aguja, bobinas, y entretela y cubridor en hojas o rollos. Cada uno muestra primero el número entero a comprar y debajo la cifra exacta. Sin puntadas por color, cada color necesita de todos modos su propio cono, así que los conos a comprar son al menos uno por color, y el recuadro lo dice. El Usuario avanzado y el Administrador también ven el costo del hilo; el Creador y el Lector ven en su lugar **Las tarifas y los costos los ven el Usuario avanzado y el Administrador.** Antes de que la orden tenga respuesta, el panel dice que lo que hay que comprar aparece ahí cuando la tenga.
 
 **Ver el cálculo** abre el cálculo detrás de cada número. Cada resultado es una fórmula con nombre y cada grupo entre paréntesis, y luego la misma fórmula con los números de esta corrida, para que cualquiera la rehaga a mano. Cada resultado se muestra con los decimales que usa la respuesta, redondeado hacia arriba desde la mitad, así que el cálculo termina en el mismo número de la respuesta; una línea de números escribe sus valores con los decimales de más que pida rehacerla a mano.
 
@@ -154,12 +154,12 @@ Bastidor: Bastidor 1
 Máquina: Máquina 2
 Bobina: Tipo L
 => Hilo de aguja: Hilo de bordado 1 (Color 1, tex 27), longitud, Por pieza: 78.74 yd
-=> Conos a comprar, Por orden: 22 conos
+=> Conos a comprar, al menos uno por color, Por orden: 22 conos
 => Hilo de bobina (Tipo L), bobinas a comprar, Por orden: 450 piezas
 => Entretela, hojas a comprar, Por orden: 1575 piezas
-=> Ciclo (Máquina 2, 6 cabezas), Por periodo: 13.67 min
-=> Minutos de máquina, Por orden: 3,416.7 min
-=> Piezas por semana, Por periodo: 1,211.7 piezas
+=> Ciclo (Máquina 2, 6 cabezas), Por periodo: 17.83 min
+=> Minutos de máquina, Por orden: 4,473.3 min
+=> Piezas por semana, Por periodo: 928.6 piezas
 ```
 
 ## Operadores y personas
@@ -168,23 +168,23 @@ Una cabeza hace una pieza no más rápido de lo que la máquina la borda o el op
 
 Las cabezas por operador se fijan para cada orden en Cabezas por operador; vacío, toma el ajuste. El tiempo de manejo viene como estimado: tómelo en su propio piso y fíjelo en Configuración y listas, o apague el modelo de operador para ver la máquina sola. Una cabeza más lenta para el operador no cuesta producción mientras el operador fija el ritmo. Cada fila de Cabezas comparadas conserva el embastado de la máquina elegida.
 
-Un logo chico en una máquina de una cabeza, con los 2.5 minutos de manejo y las 4 cabezas por operador predeterminados: la cabeza borda en 2.7 minutos, pero el operador la atiende cada 10.
+Un logo chico en una máquina de una cabeza, con los 2.5 minutos de manejo y las 4 cabezas por operador predeterminados: la cabeza borda en 3.6 minutos, pero el operador la atiende cada 10.
 
 ```example
 Cantidad de la orden (piezas): 1000
 Puntadas por logo: 2000
 Colores: 3
 Máquina: Máquina 1
-=> Ciclo (Máquina 1, 1 cabeza), Por periodo: 2.73 min
+=> Ciclo (Máquina 1, 1 cabeza), Por periodo: 3.57 min
 => Minutos por cabeza por pieza (limitado por el operador), Por pieza: 10.000 min
-=> Minutos de máquina, Por orden: 10,000.0 min
+=> Minutos de máquina, Por orden: 10,015.0 min
 => Piezas por turno, por cabeza, Por periodo: 48.0 piezas
 => Piezas por turno, por operador, Por periodo: 192.0 piezas
-=> Espera de la cabeza por pieza, Por pieza: 4.77 min
+=> Espera de la cabeza por pieza, Por pieza: 3.93 min
 => Piezas por operador por semana, Por periodo: 1,104.0 piezas
 ```
 
-Aquí la cabeza borda 5.23 minutos, con el manejo incluido, y luego espera 4.77 a su operador. Con menos cabezas en la máquina de las que atiende un operador, se toma que el operador atiende las demás en otras máquinas: una cabeza a 4 cabezas por operador recibe la cuarta parte de un operador, y el resultado aún muestra una persona entera.
+Aquí la cabeza borda 6.07 minutos, con el manejo incluido, y luego espera 3.93 a su operador. Con menos cabezas en la máquina de las que atiende un operador, se toma que el operador atiende las demás en otras máquinas: una cabeza a 4 cabezas por operador recibe la cuarta parte de un operador, y el resultado aún muestra una persona entera.
 
 ## Tome el tiempo de su propio manejo
 
@@ -200,15 +200,15 @@ Escriba un día en **Fecha de entrega (opcional)**, desde mañana hasta 3,660 d�
 
 horas que quedan = ((días que quedan) ÷ 7) × (horas de máquina por semana)
 
-La orden alcanza cuando sus horas de máquina no pasan de las horas que quedan; la respuesta da las horas de sobra, o cuántas faltan. También da las cabezas del tipo de esta máquina que terminarían a tiempo, y las personas que necesitan a sus cabezas por operador:
+La orden alcanza cuando sus horas de máquina, con la preparación incluida, no pasan de las horas que quedan; la respuesta da las horas de sobra, o cuántas faltan. También da las cabezas del tipo de esta máquina que terminarían a tiempo, y las personas que necesitan a sus cabezas por operador. La preparación sale primero del tiempo que queda:
 
-cabezas para terminar = redondeo hacia arriba de (((minutos por cabeza por pieza) × (cantidad de la orden)) ÷ ((horas que quedan) × 60))
+cabezas para terminar = redondeo hacia arriba de (((minutos por cabeza por pieza) × (cantidad de la orden)) ÷ (((horas que quedan) × 60) − (preparación por orden)))
 
 personas para terminar = redondeo hacia arriba de ((cabezas para terminar) ÷ (cabezas por operador))
 
 Esas cabezas pueden estar en más de una máquina.
 
-El logo chico otra vez, con entrega en 14 días: 92 horas de máquina contra las 166.67 que toma.
+El logo chico otra vez, con entrega en 14 días: 92 horas de máquina contra las 166.92 que toma, con sus 15 minutos de preparación incluidos.
 
 ```example
 Cantidad de la orden (piezas): 1000
@@ -216,7 +216,7 @@ Puntadas por logo: 2000
 Colores: 3
 Máquina: Máquina 1
 Fecha de entrega (opcional): en 14 días
-=> Horas de sobra (faltan si es menor que 0), Por orden: -74.67 h
+=> Horas de sobra (faltan si es menor que 0), Por orden: -74.92 h
 => Cabezas para terminar a la fecha, Por orden: 2 cabezas
 => Personas para terminar a la fecha, Por orden: 1 persona
 ```
@@ -231,7 +231,7 @@ Fecha de entrega (opcional): en 14 días
 
 **Cubridor**: **Presentación del cubridor**, con **Largo de la hoja de cubridor** y **Ancho de la hoja de cubridor** o **Ancho del rollo de cubridor** y **Largo del rollo de cubridor**; **Gramaje del cubridor**; y **Desperdicio de cubridor**. El cubridor se usa solo cuando una orden marca Cubridor. Se corta a la medida de la entretela, el bastidor más el margen de corte de cada lado, en una capa; la regla de dos capas es solo de la entretela.
 
-**Tiempo de máquina**: los segundos de un **Cambio de color**, un **Corte de hilo** y un **Cambio de bastidor**, y tres eventos que puede activar, cada uno con su tiempo: **Evento de cambio de bobina**, un cambio cada vez que una bobina se acaba, con **Tiempo de cambio de bobina**; **Evento de rotura de hilo**, una rotura cada cierto número de puntadas (**Rotura de hilo cada**), con **Tiempo de rotura de hilo**; y **Evento de cambio de cono**, con **Tiempo de cambio de cono**. Cada máquina de la lista tiene sus cabezas, de 1 a 24, y su velocidad en puntadas por minuto, hasta 2,000.
+**Tiempo de máquina**: **Velocidad media de trabajo (% de la velocidad fijada)**, 75% de inicio: una máquina promedia menos que la velocidad a la que se fija (arranques, puntadas lentas, paros cortos), así que la costura va a la velocidad de la máquina × este porcentaje, y solo la costura; **Preparación por orden**, 15 minutos de inicio, para cargar el diseño, enhebrar y la primera prueba, sumada una vez a los minutos de máquina de la orden. Los dos son estimados: mídalos en su piso. Luego los segundos de un **Cambio de color**, un **Corte de hilo** y un **Cambio de bastidor**, y tres eventos que puede activar, cada uno con su tiempo: **Evento de cambio de bobina**, un cambio cada vez que una bobina se acaba, con **Tiempo de cambio de bobina**; **Evento de rotura de hilo**, una rotura cada cierto número de puntadas (**Rotura de hilo cada**), con **Tiempo de rotura de hilo**; y **Evento de cambio de cono**, con **Tiempo de cambio de cono**. Los tres vienen apagados, porque la velocidad media de trabajo ya cubre los paros comunes; encendidos, cuentan cada cabeza de la máquina, porque una rotura en cualquier cabeza para la máquina y la bobina de cada cabeza se acaba en el mismo ciclo. Un bastidor con más de una pieza borda las puntadas y los cortes de cada pieza; solo el cambio de bastidor y los cambios de color se comparten. Cada máquina de la lista tiene sus cabezas, de 1 a 24, y su velocidad en puntadas por minuto, hasta 2,000.
 
 **Operadores**: **Modelo de operador**, encendido o apagado; **Manejo por pieza**; **Cabezas por operador**, de 1 a 100, el valor predeterminado de Cabezas por operador de la orden; y **Cabeza sencilla embastada en** la máquina o en bastidores de repuesto. Una máquina de varias cabezas se toma como embastada en bastidores de repuesto mientras borda, así que solo se detiene para el cambio de bastidor. Otro taller fija aquí su propio tiempo de manejo y sus cabezas por operador.
 

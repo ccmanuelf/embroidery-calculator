@@ -51,7 +51,10 @@ as they were. A Creator can change only the everyday inputs.
 
 ### S5 — Exports and the hand-off file
 Given a saved result, when it is exported as CSV, XLSX or PDF, then each is a copy of that saved result; a Creator's or
-Reader's export carries no rate or cost. The JSON hand-off file carries quantities and minutes only, for anyone.
+Reader's export carries no rate or cost. The JSON hand-off file carries quantities and minutes only, for anyone. Its
+work lines are the machine's minutes for the pieces, the operators' minutes for the pieces (operator model on), and
+from Jan 1 the setup per order on "Set up" lines of their own, counted once per order (driver "orders", source
+"estimated"), for the machine and for the operators; a line's minutes are its count times its minutes per unit.
 
 ### S6 — Errors
 - A missing required input (stitch count, colors, quantity) stops with a message that names it, never a 0.
@@ -71,7 +74,7 @@ hour then a shift, per head, per operator, then the whole job; then the time to 
 weeks); then the people and heads needed. The inputs follow the order a job arrives: the logo (stitches, colors),
 the order (quantity, due date), the floor (machine, its speed, heads per operator). The PDF and the XLSX open in the
 same order, with the logo and order details after the people and the math at the end. For the S7 small logo: 6 an
-hour and 48 a shift per head, 24 and 192 per operator; the head waits 4.77 min a piece for its operator.
+hour and 48 a shift per head, 24 and 192 per operator; the head waits 3.93 min a piece for its operator.
 
 The app carries its own mark (【M】 Dec 22, "Everywhere"), one of a family of four, one per calculator, each in its own
 color: an embroidery hoop seen at an angle with two cross-stitches and a needle, on a violet tile
@@ -79,8 +82,8 @@ color: an embroidery hoop seen at an angle with two cross-stitches and a needle,
 browser tab's icon. The app's name always shows beside or near it, so screen readers skip the mark.
 
 ### S9 — A due date (【M】 Dec 20, "One and two")
-Given the S7 small logo of 1,000 pieces due in 14 days, then the answer says it is 74.67 h short (92 machine hours
-against 166.67) and that 2 heads of this kind and 1 person would finish it by then. A due date of today or earlier
+Given the S7 small logo of 1,000 pieces due in 14 days, then the answer says it is 74.92 h short (92 machine hours
+against 166.92, the 15 min setup included) and that 2 heads of this kind and 1 person would finish it by then. A due date of today or earlier
 stops with a message that names it.
 
 ### S10 — A logo read from its DST file (【M】 Dec 20)
@@ -122,10 +125,11 @@ numbers, and zero, part heads or more than 24 are refused in the Calculate tab's
 Every other input takes the Calculate tab's default from Settings and lists; the sample keeps its 21-head machine (one
 head's pace) and made-up product, as on the Calculate tab, and its heads are that machine's own 21. No machine is named
 in the answer; the machine the run takes is listed under "See how it's figured" with the other defaults. A new visitor
-meets the sample due in one week, with the sample note: yes, with 21 heads the order is ready with 29.33 h to spare,
-16.67 machine hours against the 46.00 to the date, if it starts today at 46.0 machine hours a week; 8 heads of this
-kind and 2 people make the date; 48.0 pieces a shift per head and 5,796.0 a week on the 21 heads. Due tomorrow, the
-answer says the 21 heads are 10.10 h short and that 54 heads and 14 people, starting the order today at 46.0 machine
+meets the sample due in one week, with the sample note: yes, with 21 heads the order is ready with 25.03 h to spare,
+20.97 machine hours (the 15 min setup included, at the 75% average running speed, Jan 1) against the 46.00 to the
+date, if it starts today at 46.0 machine hours a week; 10 heads of this kind and 3 people make the date; 38.6 pieces a
+shift per head and 4,661.7 a week on the 21 heads. Due tomorrow, the answer says the 21 heads are 14.40 h short and
+that 69 heads and 18 people, starting the order today at 46.0 machine
 hours a week, would make it, or a later date. "See how it's figured" (closed at first) lists the settings used and the
 Calculate tab's own steps for one head's pace, the heads compared, the rate per head and the due date, with this
 order's numbers (the formulas of the listed machine's own heads left out), and ends with "Open the full planner", which
@@ -186,7 +190,7 @@ estimated and flagged until verified. Lengths show in yards and inches by defaul
 | Colors | Everyday | required | Design file |
 | Trims | Everyday | 0 | Wilcom runtime settings |
 | Logos per piece | Everyday | 1 | Default |
-| Pieces per hoop | Everyday | 1 | Default: gang hooping divides machine time |
+| Pieces per hoop | Everyday | 1 | Default. Gang hooping shares the hoop change and the color changes among the pieces in the hoop; every piece is still sewn and trimmed in full (audit Jan 1, 【M】 "Act"; color changes once per hoop 【C】 Jan 1) |
 | Order quantity | Everyday | required | |
 | Thread item (from the thread list) | Everyday | first item | |
 | Hoop (from the hoop list) | Everyday | first hoop | The user's own hoop list |
@@ -215,8 +219,10 @@ estimated and flagged until verified. Lengths show in yards and inches by defaul
 | Basis weight | Configurator | blank (grams only when given) | 1 oz/yd² = 33.906 g/m² |
 | Stabilizer waste | Configurator | 5% (0 to 20%) | Placeholder |
 | Speed (per machine) | Configurator | 800 spm; 450 for an older machine; at most 2,000 | Estimate; the ceiling refuses a mistyped speed by name (【C】 Dec 20) |
+| Average running speed | Configurator | 75% of the machine's set speed, estimated (1 to 100) | 【M】 Jan 1. A machine averages less than its set speed (starts, slow stitches, short stops); the one named reduction, applied once to the sewing. ASI's 7,500-stitch, 6-color job takes about 13 min at 800, speed variation, trims and color changes included (https://members.asicentral.com/news/how-to/may-2017/is-it-time-to-buy-a-multi-head-machine/, retrieved 2027-01-01); 75% meets it with the app's own 5 color changes, 6 trims assumed and one hoop change (13.78 min) |
+| Setup per order | Configurator | 15 min, estimated | 【M】 Jan 1. Design load, threading, first sew-out, once per order; ASI, same article: the operator spends 15 minutes on setup |
 | Color change, trim, hoop change | Configurator | 7 s, 5 s, 12 s | Estimate |
-| Bobbin change, thread break, cone change (optional) | Configurator | 60 s each time a bobbin runs out; 90 s every 20,000 st; 105 s | Estimate; bobbin interval 【M】 Dec 17 |
+| Bobbin change, thread break, cone change (optional) | Configurator | 60 s each time a bobbin runs out; 90 s every 20,000 st; 105 s; all off | Estimate; bobbin interval 【M】 Dec 17. Counted on every head of the machine when on, and off by default since the running speed covers ordinary stops 【M】 Jan 1 |
 | Heads per operator | Everyday, optional | the setting below (4) | How many heads one operator tends on this job; a staffing choice the planner changes per job 【M】 Dec 20 |
 | Operator model | Configurator | on | The model 【M】 Dec 20; on by default 【C】 Dec 20, a proposal; off shows the machine alone |
 | Operator handling per piece | Configurator | 2.5 min, estimated | Hooping, loading, unloading, trimming, checking, folding; an estimate each shop times on its own floor 【M】 Dec 20 |
@@ -241,14 +247,21 @@ shown in yards and inches unless the metric switch is on (1 yd = 0.9144 m, 1 in 
   mm per stitch and the bobbin thread waste.
 - Grams = meters x tex / 1,000; pounds = grams / 453.59237.
 - Cones per order = order needle meters / the thread item's cone length, rounded up, exact shown beside it; counted per color when
-  stitches per color are given, each color needing at least one cone.
+  stitches per color are given, each color needing at least one cone. With no stitches per color, the cones to buy (the
+  tile, the cost on cones to buy, the hand-off file) are the larger of the rounded-up cones and the colors, labelled
+  "at least one per color" 【M】 Jan 1.
 - Bobbins per piece = bobbin meters / bobbin length; per order = per piece x quantity, exact and rounded up.
 - Cut size = hoop + 2 x margin each way; backing pieces per garment = layers x logos / pieces per hoop.
 - Pre-cut sheets per order = pieces per garment x quantity x (1 + waste); a cut bigger than the sheet stops.
 - Roll: across = whole cut widths that fit the roll (both orientations tried, the better kept); roll length per
   piece = cut length / across; per order = that x pieces per garment x quantity x (1 + waste).
-- Cycle (min) = stitches / speed + ((colors - 1) x color change + trims x trim + hoop change) / 60, plus optional
-  events; machine minutes per piece = cycle x logos / (heads x pieces per hoop).
+- One cycle is one hoop on every head. Stitches per cycle = stitches x pieces per hoop; average running speed = set
+  speed x running speed % / 100. Cycle (min) = stitches per cycle / average running speed + ((colors - 1) x color
+  change + trims x pieces per hoop x trim + hoop change) / 60, plus optional events; machine minutes per piece =
+  cycle x logos / (heads x pieces per hoop). Optional events per cycle, when on, count every head: bobbin changes =
+  stitches per cycle / stitches a bobbin lasts x heads; thread breaks = stitches per cycle x heads / stitches between
+  breaks; cone changes = cones per logo x pieces per hoop x heads.
+- Machine minutes per order = machine minutes per piece x quantity + setup per order.
 - Operator model (【M】 Dec 20; on by default, 【C】 a proposal). With it on, the hoop change leaves the cycle of a single head hooped
   on the machine, because its hooping is in the handling time (no double counting); a machine hooped on spare frames
   keeps the hoop change as its frame change (【C】 a proposal). Then, per head:
@@ -259,18 +272,19 @@ shown in yards and inches unless the metric switch is on (1 yd = 0.9144 m, 1 in 
   Operators on the machine = heads / heads per operator; people needed = that rounded up; pieces per operator hour =
   60 / head minutes per piece x heads per operator; operator hours per order = machine hours per order x operators.
 - Capacity: pieces per machine hour = 60 / machine minutes per piece; pieces per week = that x machine hours per
-  week. No blended pool of hours; any reduction would be one named setting, and there is none.
+  week. No blended pool of hours; the one reduction is a named setting on speed, the average running speed.
 - Rate (【M】 Dec 20): pieces an hour per head = 60 / head minutes per piece (with the operator model off, cycle x
   logos / pieces per hoop); per operator = pieces per operator hour; whole job = pieces per machine hour. Each per
   shift = per hour x shift length. Shifts for the order = machine hours per order / shift length.
 - Head waiting per piece = head minutes per piece − machine side (0 when the machine sets the pace).
 - Due date (【M】 Dec 20): machine hours to the due date = days from today x machine hours per week / 7; hours to
   spare = those − machine hours per order (short when below 0). Heads to finish by then = head minutes per piece x
-  quantity / (hours to the due date x 60), rounded up, of the picked machine's kind, on as many machines as it takes
+  quantity / (hours to the due date x 60 − setup per order), rounded up (a setup that does not fit before the date
+  stops the run with a message, 【C】 Jan 1, the agent's), of the picked machine's kind, on as many machines as it takes
   (【C】 Dec 20); people = those heads / heads per operator, rounded up, with the operator model on.
 - Heads compared: for 1 head up to the heads the person picks (1 to 24; left empty, the picked machine's own heads),
   machine minutes per piece = cycle x logos / (heads x pieces per hoop), with
-  pieces per machine hour, pieces per week, machine hours for the order and weeks for the order, using the picked
+  pieces per machine hour, pieces per week, machine hours for the order (setup included) and weeks for the order, using the picked
   machine's speed. With the operator model on, every row keeps the head minutes per piece (minutes per piece = head
   minutes / heads) and adds the operators those heads need (heads / heads per operator). Every row keeps the picked
   machine's hooping (on the machine or on frames), since the table compares heads of that machine's kind.
@@ -439,34 +453,40 @@ For the size typed, with every step rounded as the math view shows it:
 ## Known-answer checks
 
 Inputs: one logo of 10,000 stitches, 5 colors, 6 trims, 1,500 pieces, 1 piece per hoop, all thread defaults, hoop
-5.5 x 5.5 in, 1 in margin, 1 layer on 10 x 12 in sheets, 5% stabilizer waste, 800 spm, 6 heads, no optional events.
+5.5 x 5.5 in, 1 in margin, 1 layer on 10 x 12 in sheets, 5% stabilizer waste, 800 spm set at the 75% average running
+speed (600), 15 min setup per order, 6 heads, no optional events (Jan 1: the figures at set speed with no setup are kept
+in the rows marked so).
 
 | Input | Expected | Tolerance | Source |
 |---|---|---|---|
 | Needle thread per piece | 72 m = 78.74 yd; 1.944 g; 0.004286 lb | exact to the shown digits | Spec v0.7 section 4, by hand |
 | Needle thread per order | 108,000 m = 118,110.24 yd; 2,916 g; 6.4287 lb | exact to the shown digits | same |
-| Cones | 0.0144 per piece; 21.6 exact, 22 to buy | exact | same |
+| Cones | 0.0144 per piece; 21.6 exact, 22 by length; 5 colors with no per-color rows: at least 5, so 22 to buy | exact | same |
+| Cones to buy, no per-color rows: 5,000 stitches, 5 colors, 10 pieces | 360 m = 0.072 cones by length, 1; 5 colors: 5 to buy, 50.00 on cones to buy | exact | by hand (audit Jan 1, `test_with_no_per_color_rows_the_cones_to_buy_and_their_cost_are_at_least_one_per_color`) |
 | Thread cost (placeholder 10.00) | 0.144 per piece; 216.00 per order; 220.00 on 22 cones | exact | same |
 | Bobbin thread per piece | 36 m = 39.37 yd; 0.972 g; 0.002143 lb | exact to the shown digits | same |
 | Bobbins | L 0.30 per piece, 450 per order; M 0.18, 270 | exact | same |
 | Cut size | 7.5 x 7.5 in = 56.25 in² (0.0363 m²) | exact to the shown digits | same |
 | Pre-cut sheets | 1,575 | exact | same |
 | Roll form | 2 across; 3.75 in per piece; 156.25 yd, 164.06 yd with waste; 1.64 rolls, 2 to buy | exact to the shown digits | same |
-| Machine time | cycle 13.667 min; 2.278 min per piece; 3,417 min = 56.9 h per order | exact to the shown digits | same |
-| Capacity | 26.3 pieces per machine hour (6 heads) | exact to the shown digits | same |
+| Machine time | cycle 10,000 / 600 + 70 / 60 = 17.833 min; 2.972 min per piece; 250 x 17.833 = 4,458.3 min + 15 = 4,473.3 min = 74.56 h per order | exact to the shown digits | by hand from the defaults |
+| Machine time at set speed, no setup | cycle 13.667 min; 2.278 min per piece; 3,417 min = 56.9 h per order | exact to the shown digits | Spec v0.7 section 4, by hand |
+| Capacity | 20.2 pieces per machine hour (6 heads) | exact to the shown digits | by hand from the defaults |
 | Bobbin cross-check | an L bobbin lasts 33,333 stitches | exact | same |
 | Legal weekly hours by plan year | 2026 48, 2027 46, 2028 44, 2029 42, 2030 on 40 | exact | LFT reform, https://www.diputados.gob.mx/LeyesBiblio/ref/lft/LFT_ref52_01may26.pdf, retrieved 2026-12-16 |
-| Pieces per week, plan year 2027 | 26.34 x 46 = 1,211.7 | exact to the shown digits | the two rows above |
-| People, worked example (operator model on) | 6 heads / 4 per operator = 1.5 operators, 2 people; operator side 2.5 x 4 = 10 min against the machine's 13.667, so the machine limits and the rows above hold | exact | by hand from the defaults |
-| Small logo on one head (operator model on): 2,000 stitches, 3 colors, 1,000 pieces, Machine 1 | cycle 2.5 + 14 / 60 = 2.733 min (no hoop change); machine side 2.733 + 2.5 = 5.233 min; operator side 2.5 x 4 = 10 min, the limit; 48 pieces a head and 192 an operator in 8 h; 10,000 machine minutes; 1,104 pieces per operator a week at 46 h | exact to the shown digits | by hand from the defaults |
-| Same, at 450 or 650 spm | machine side 7.178 or 5.810 min, still under 10: the same 48 and 192 | exact to the shown digits | by hand |
+| Pieces per week, plan year 2027 | 20.19 x 46 = 928.6 | exact to the shown digits | the two rows above |
+| People, worked example (operator model on) | 6 heads / 4 per operator = 1.5 operators, 2 people; operator side 2.5 x 4 = 10 min against the machine's 17.833, so the machine limits and the rows above hold | exact | by hand from the defaults |
+| Gang hooping, worked example at 2 pieces per hoop (operator model off) | 20,000 / 600 + (4 x 7 + 12 x 5 + 12) / 60 = 35 min a cycle; 35 / 12 = 2.917 min a piece; thread 72 m a piece | exact | by hand (audit Jan 1) |
+| Optional events on, worked example | bobbins 10,000 / 33,333.3 x 6 = 1.8 changes x 60 s; breaks 10,000 x 6 / 20,000 = 3 x 90 s; 378 s a cycle | exact | by hand (【M】 Jan 1, every head) |
+| Small logo on one head (operator model on): 2,000 stitches, 3 colors, 1,000 pieces, Machine 1 | cycle 3.333 + 14 / 60 = 3.567 min (no hoop change); machine side 3.567 + 2.5 = 6.067 min; operator side 2.5 x 4 = 10 min, the limit; 48 pieces a head and 192 an operator in 8 h; 10,000 + 15 = 10,015 machine minutes; 1,104 pieces per operator a week at 46 h | exact to the shown digits | by hand from the defaults |
+| Same, set at 450 or 650 spm (337.5 or 487.5 average) | machine side 8.659 or 6.836 min, still under 10: the same 48 and 192 | exact to the shown digits | by hand |
 | Same, 6 heads per operator | 2.5 x 6 = 15 min a head: 32 a head, 192 an operator in 8 h | exact | by hand |
-| Same, rate (4 heads per operator) | 6 an hour and 48 a shift per head; 24 and 192 per operator; 20.83 shifts of 8 h for 1,000 pieces; the head waits 10 − 5.233 = 4.77 min a piece | exact to the shown digits | by hand |
+| Same, rate (4 heads per operator) | 6 an hour and 48 a shift per head; 24 and 192 per operator; 20.86 shifts of 8 h for 1,000 pieces with the setup; the head waits 10 − 6.067 = 3.93 min a piece | exact to the shown digits | by hand |
 | A DST file built by hand: 30 stitches 0.1 mm right, three jumps, a color stop, 20 stitches 0.1 mm down, the end | 50 stitches; 2 colors (blocks of 30 and 20); 1 trim; 3.2 x 2.0 mm = 0.13 x 0.08 in | exact | the DST record layout, by hand (`test_the_known_answer_built_by_hand_from_the_record_layout`) |
 | A made-up picture of 200 x 100 pixels: a 100 x 60 block, a 10 x 80 bar, a 2 x 90 line, with a 10-pixel margin left and above; 70 mm wide | Artwork 140 x 90 pixels: 0.5 mm per pixel, 70 x 45 mm. Bands 0.5 to 1.5 mm and 5 to 15 mm. Block 6,000 pixels, 320 edges: 1,500 mm², 160 mm, stroke 18.75 mm, a fill, 15 cm² x 110 = 1,650 to x 310 = 4,650. Bar 800, 180: 200 mm², 90 mm, 4.44 mm, a satin, 4.5 cm x 44 = 198 to x 90 = 405. Line 180, 184: 45 mm², 92 mm, 0.98 mm, share of satin (0.98 − 0.5) / 1 = 0.48: 0.52 x 46 + 0.48 x 202.4 = 121.072, shown 121, to 0.52 x 73.6 + 0.48 x 414 = 236.992, shown 237. Whole logo 1,969 to 5,292, middle 3,630.5, shown 3,631; 3 colors | exact | by hand from the defaults (`test_the_known_answer_worked_by_hand_from_the_three_shapes`) |
 | Same, the block counted as satin and the bar left out | block 8 cm x 44 = 352 to x 90 = 720; whole logo 473 to 957, middle 715; 2 colors | exact | by hand |
 | Same, blend 0 | the line a running line, 4.6 cm x 10 = 46 to x 16 = 73.6, shown 74; whole logo 1,894 to 5,129, middle 3,511.5, shown 3,512 | exact | by hand |
-| Same, due in 14 days | 14 / 7 x 46 = 92 machine hours; 92 − 166.67 = 74.67 h short; 10 x 1,000 / (92 x 60) = 1.81, so 2 heads; 2 / 4 = 0.5, so 1 person | exact to the shown digits | by hand |
+| Same, due in 14 days | 14 / 7 x 46 = 92 machine hours; 92 − 166.92 = 74.92 h short; 10 x 1,000 / (92 x 60 − 15) = 1.82, so 2 heads; 2 / 4 = 0.5, so 1 person | exact to the shown digits | by hand |
 
 ## Sources (retrieved 2026-12-14)
 
@@ -494,6 +514,10 @@ estimates; every default can be changed in the settings.
 - Blank Style, embroidery stitch estimator (2,000 stitches per solid square inch): https://www.blankstyle.com/embroidery-stitch-estimator.pdf
 - Wilcom, satin and tatami stitch types (satin within 10 mm; tatami spacing 0.38 mm, length 4 mm): https://wilcom.com/resources/blog/mastering-basic-stitch-types-satin-stitch-and-tatami-stitch
 - Wilcom, stitch count and scaling (stitch count is not exactly proportional to area): https://help.wilcom.com/portal/en/kb/wilcom-international/embroidery-web-api/faqs/articles/stitch-count-scaling
+
+Retrieved 2027-01-01, for the average running speed and the setup per order:
+
+- ASI, Is it time to buy a multi-head machine? (a 7,500-stitch, 6-color job at 800 spm, about 13 min sewing; 15 min setup): https://members.asicentral.com/news/how-to/may-2017/is-it-time-to-buy-a-multi-head-machine/
 
 ## Where data goes
 

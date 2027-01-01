@@ -33,9 +33,9 @@ test('the app opens on the quick answer, with the sample answered and its note',
   await expect(page.getByLabel(en.simple.heads)).toHaveValue('21')
   await expect(page.getByTestId('simple-form').locator('select')).toHaveCount(0)
   await expect(page.getByTestId('due-7')).toHaveAttribute('aria-pressed', 'true')
-  await expect(page.getByTestId('answer-value')).toHaveText('8')
-  await expect(page.getByTestId('answer-second')).toHaveText('and 2 people')
-  await expect(page.getByTestId('simple-verdict')).toHaveText('Yes: with 21 heads, the order is ready with 29.33 h to spare, if it starts today and runs 46.0 machine hours a week.')
+  await expect(page.getByTestId('answer-value')).toHaveText('10')
+  await expect(page.getByTestId('answer-second')).toHaveText('and 3 people')
+  await expect(page.getByTestId('simple-verdict')).toHaveText('Yes: with 21 heads, the order is ready with 25.03 h to spare, if it starts today and runs 46.0 machine hours a week.')
   await expect(page.getByTestId('sample-note')).toContainText('The order quantity, the due date and the product are made up.')
   // How it's figured starts closed, and opens on the settings used and each step with its numbers
   const toggle = page.getByTestId('simple-how-toggle')
@@ -46,7 +46,9 @@ test('the app opens on the quick answer, with the sample answered and its note',
   await expect(page.getByTestId('simple-uses')).toContainText(`${en.simple.sampleMachine}Machine 4: 21 heads, 800 stitches a minute`)
   await expect(page.getByTestId('simple-uses')).toContainText('Heads per operator')
   await expect(page.getByTestId('simple-how').getByTestId('math-step')).toHaveCount(4)
-  await expect(page.getByTestId('simple-heads-note')).toHaveText('With your 21 heads, the order takes 16.67 machine hours, the full planner\'s Heads compared row for 21. To the due date: 46.00 h − 16.67 h = 29.33 h (below zero, the hours short).')
+  await expect(page.getByTestId('simple-uses')).toContainText('Average running speed (% of set speed)')
+  await expect(page.getByTestId('simple-uses')).toContainText('Setup per order')
+  await expect(page.getByTestId('simple-heads-note')).toHaveText('With your 21 heads, the order takes 20.97 machine hours, the full planner\'s Heads compared row for 21. To the due date: 46.00 h − 20.97 h = 25.03 h (below zero, the hours short).')
   await expect(page.getByTestId('simple-how').getByTestId('formula').first()).toContainText('(')
   // A new order of one's own, then the sample back
   await page.getByTestId('simple-start-own').click()
@@ -54,7 +56,7 @@ test('the app opens on the quick answer, with the sample answered and its note',
   await expect(page.getByTestId('simple-heads')).toHaveValue('')
   await expect(page.getByTestId('answer-empty')).toHaveText(en.simple.empty)
   await page.getByTestId('simple-sample-back').click()
-  await expect(page.getByTestId('answer-value')).toHaveText('8')
+  await expect(page.getByTestId('answer-value')).toHaveText('10')
 })
 
 // The headline figures read the same on both tabs: the quick answer sends the Calculate tab's own run. The heads typed
@@ -157,11 +159,11 @@ test('in Spanish, the question, the buttons and the answer read in Spanish', asy
   await expect(page.getByTestId('simple-question')).toHaveText('¿Llegamos a la fecha?')
   await expect(page.getByLabel('Puntadas por logo')).toHaveValue('7340')
   await expect(page.getByTestId('due-7')).toContainText('En 1 semana')
-  await expect(page.getByTestId('answer-second')).toHaveText('y 2 personas')
+  await expect(page.getByTestId('answer-second')).toHaveText('y 3 personas')
   await expect(page.getByLabel('Cabezas que puede correr (1 a 24)')).toHaveValue('21')
-  await expect(page.getByTestId('simple-verdict')).toContainText('Sí: con 21 cabezas, la orden queda lista con 29.33 h de sobra')
+  await expect(page.getByTestId('simple-verdict')).toContainText('Sí: con 21 cabezas, la orden queda lista con 25.03 h de sobra')
   await page.getByTestId('due-1').click()
-  await expect(page.getByTestId('simple-verdict')).toHaveText('Con 21 cabezas, a la orden le faltan 10.10 h. Para llegar a la fecha, programe 54 cabezas y 14 personas, empezando la orden hoy con 46.0 horas de máquina a la semana, o pida una fecha más tarde.')
+  await expect(page.getByTestId('simple-verdict')).toHaveText('Con 21 cabezas, a la orden le faltan 14.40 h. Para llegar a la fecha, programe 69 cabezas y 18 personas, empezando la orden hoy con 46.0 horas de máquina a la semana, o pida una fecha más tarde.')
   await expect(page.getByTestId('sample-note')).toContainText('Basada en un estudio publicado')
   await expect(page.getByTestId('simple-how-toggle')).toHaveText('Ver cómo se calcula')
   await page.getByLabel('Cabezas que puede correr (1 a 24)').fill('25')
@@ -199,12 +201,12 @@ for (const lang of ['en', 'es'] as const) {
     test('nothing is cut off or wider than the screen, every tap target is 44 px, no text under 14 px', async ({ page }) => {
       await page.addInitScript(l => localStorage.setItem('language', l), lang)
       await open(page)
-      await expect(page.getByTestId('answer-value')).toHaveText('8')
+      await expect(page.getByTestId('answer-value')).toHaveText('10')
       await page.getByTestId('simple-how-toggle').click()
       await expect(page.getByTestId('simple-how')).toBeVisible()
       // The short answer too, with its longer line
       await page.getByTestId('due-1').click()
-      await expect(page.getByTestId('answer-value')).toHaveText('54')
+      await expect(page.getByTestId('answer-value')).toHaveText('69')
 
       // The whole page, the app bar and the tabs included, stays inside the screen; on the quick answer itself every
       // tap target is 44 px and no text is under 14 px.

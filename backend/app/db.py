@@ -41,6 +41,7 @@ VERSION_CODES = {
     "shift_hours": "code:upgrade_shift_hours",
     "picture_estimate": "code:upgrade_picture_estimate",
     "picture_seed": "code:upgrade_picture_seed",
+    "running_speed": "code:upgrade_running_speed",
 }
 APP_BY = {SEED_BY: "seed", UPGRADE_BY: "upgrade"}
 APP_NOTES = {code: code[5:] for code in VERSION_CODES.values()}
@@ -207,6 +208,7 @@ def first_run(db: Session) -> None:
     upgrade_shift_hours(db)
     upgrade_picture_estimate(db)
     upgrade_picture_seed(db)
+    upgrade_running_speed(db)
 
 
 def upgrade_thread_items(db: Session) -> None:
@@ -267,6 +269,26 @@ def upgrade_operator_model(db: Session) -> None:
         settings[name] = seed[name]
     db.add(SettingsVersion(version=current.version + 1, settings=settings, lists=copy.deepcopy(current.lists),
                            saved_by=UPGRADE_BY, note=VERSION_CODES["operator_model"], by_app=True))
+    db.commit()
+
+
+RUNNING_SETTINGS = ("running_speed_percent", "setup_min_per_order")
+
+
+def upgrade_running_speed(db: Session) -> None:
+    """Settings saved before the average running speed and the setup per order get one new version that adds both
+    from the seed file (owner, Jan 1: 75% and 15 min). From that version on, machine time plans on the average speed
+    and adds the setup once per order; results saved earlier keep the settings they used."""
+    current = latest_settings(db)
+    missing = [name for name in RUNNING_SETTINGS if name not in current.settings]
+    if not missing:
+        return
+    settings = copy.deepcopy(current.settings)
+    seed = seed_settings()
+    for name in missing:
+        settings[name] = seed[name]
+    db.add(SettingsVersion(version=current.version + 1, settings=settings, lists=copy.deepcopy(current.lists),
+                           saved_by=UPGRADE_BY, note=VERSION_CODES["running_speed"], by_app=True))
     db.commit()
 
 

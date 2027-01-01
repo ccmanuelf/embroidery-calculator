@@ -38,15 +38,16 @@ async function workedJob(page: Page, compareHeads = '') {
 test('a first visit opens the sample order from a published study, with its answer and its note', async ({ page }) => {
   await firstVisit(page)
   await expect(page.getByTestId('sample-note')).toContainText('Based on a published study from a textile journal')
-  // 21 heads at 4 heads per operator: the operator's 10 min a head sets the pace (owner, Dec 20)
+  // 21 heads at 4 heads per operator, at the 75% average running speed (Jan 1): the machine's 12.43 min cycle is
+  // slower than the operator's 10 min, so the machine sets the pace
   // The rate leads (one head's pieces an hour), then the time, then the people (owner, Dec 20)
-  await expect(page.getByTestId('answer-value')).toHaveText('6.0')
-  await expect(page.getByTestId('rate-head')).toContainText('48.0')
-  await expect(page.getByTestId('rate-job')).toContainText('1,008.0')
+  await expect(page.getByTestId('answer-value')).toHaveText('4.8')
+  await expect(page.getByTestId('rate-head')).toContainText('38.6')
+  await expect(page.getByTestId('rate-job')).toContainText('810.7')
   await expect(page.getByTestId('answer-people-needed')).toHaveText('6 people needed')
   await expect(page.getByTestId('answer-people')).toContainText('5.25 operators for 21 heads, 4 heads each')
-  await expect(page.getByTestId('answer-people')).toContainText('Limited by the operator')
-  await expect(page.getByTestId('answer-people')).toContainText('Each head waits 0.63 min a piece for its operator')
+  await expect(page.getByTestId('answer-people')).toContainText('Limited by the machine')
+  await expect(page.getByTestId('answer-people')).toContainText('Heads don\'t wait: the machine sets the pace')
   await expect(page.getByTestId('answer-people')).toContainText('Hooped on spare frames while the heads sew')
   await expect(page.getByTestId('guide-hint')).toContainText('sample order')
   // The sample names its own made-up product, so the answer says what the numbers are for
@@ -65,8 +66,8 @@ test('a first visit opens the sample order from a published study, with its answ
 
 test('a job answers while it is typed, names its defaults, and its saved result keeps the known answers', async ({ page }) => {
   await workedJob(page)
-  // One head: 60 ÷ the machine's 13.667 min cycle, which sets the pace; 6 heads at 4 heads per operator: 1.5 operators
-  await expect(page.getByTestId('answer-value')).toHaveText('4.4')
+  // One head: 60 ÷ the machine's 17.833 min cycle, which sets the pace; 6 heads at 4 heads per operator: 1.5 operators
+  await expect(page.getByTestId('answer-value')).toHaveText('3.4')
   await expect(page.getByTestId('answer-people-needed')).toHaveText('2 people needed')
   await expect(page.getByTestId('answer-people')).toContainText('1.50 operators for 6 heads, 4 heads each')
   await expect(page.getByTestId('answer-people')).toContainText('Limited by the machine')
@@ -80,21 +81,22 @@ test('a job answers while it is typed, names its defaults, and its saved result 
   const heads = page.getByTestId('result-heads')
   // Left empty, the heads table stops at Machine 2's own 6 heads, and its last row is this machine's pieces per week
   await expect(heads.locator('.ag-row')).toHaveCount(6)
-  await expect(heads.locator('.ag-row[row-index="5"] [col-id="c3"]')).toHaveText('1,211.7')
+  await expect(heads.locator('.ag-row[row-index="5"] [col-id="c3"]')).toHaveText('928.6')
 
   // An order of one's own names no product until one is typed, and the answer says so
   await expect(page.getByTestId('answer-product')).toHaveText('For: product not named in the order')
   await page.getByLabel('Product or style').fill('Example polo, style 1001')
   await page.getByLabel('Description', { exact: true }).fill('Example knit')
   await expect(page.getByTestId('answer-product')).toHaveText('For: Example polo, style 1001 · Example knit')
-  await expect(page.getByTestId('answer-value')).toHaveText('4.4')
+  await expect(page.getByTestId('answer-value')).toHaveText('3.4')
 
   await page.getByLabel('Result name (optional)').fill('E2E order')
   await page.getByTestId('save').click()
   await expect(page.getByTestId('exports')).toBeVisible()
   const href = await page.getByTestId('exports').getByRole('link', { name: 'CSV' }).getAttribute('href')
   const csv = await (await page.request.get(href!)).text()
-  expect(csv).toMatch(/Cones to buy,[^\n]*,22,/)
+  // 5 colors and no per-color rows: at least one cone per color, and 22 by length, so 22 to buy (Jan 1)
+  expect(csv).toMatch(/"Cones to buy, at least one per color",[^\n]*,22,/)
   expect(csv).toContain('Product,"Example polo, style 1001"')
   expect(csv).toContain('Description,Example knit')
   // Once saved, the button says so and waits for a change, and the hint no longer asks to save
@@ -108,7 +110,7 @@ test('a job answers while it is typed, names its defaults, and its saved result 
   await page.getByRole('tab', { name: 'Saved results' }).click()
   await page.getByRole('tabpanel').locator('.ag-row', { hasText: 'E2E order' }).click()
   await expect(page.getByTestId('result-name')).toHaveText('E2E order')
-  await expect(page.getByTestId('result').getByTestId('answer-value')).toHaveText('4.4')
+  await expect(page.getByTestId('result').getByTestId('answer-value')).toHaveText('3.4')
   await expect(page.getByTestId('result').getByTestId('answer-product')).toHaveText('For: Example polo, style 1001 · Example knit')
 })
 
@@ -172,14 +174,14 @@ test('the math behind every number shows each formula with this run\'s numbers',
 
 test('the answer leads and the working detail starts folded, each section one press away', async ({ page }) => {
   await workedJob(page)
-  await expect(page.getByTestId('answer-value')).toHaveText('4.4')
+  await expect(page.getByTestId('answer-value')).toHaveText('3.4')
   // The answer, what to buy and the inputs that took a default stay in view
   await expect(page.getByTestId('tile-cones')).toBeVisible()
   await expect(page.getByTestId('defaults-used')).toBeVisible()
   // The settings that are estimated until verified are counted in view while their table is folded
   await expect(page.getByTestId('estimate-count')).toBeVisible()
-  // The seed tags 22 settings as estimated; 9 are the picture's, which this job did not use, so 13 count here
-  await expect(page.getByTestId('estimate-count')).toHaveText('13 settings are estimated until verified')
+  // The seed tags 24 settings as estimated; 9 are the picture's, which this job did not use, so 15 count here
+  await expect(page.getByTestId('estimate-count')).toHaveText('15 settings are estimated until verified')
   // Each detail section shows its heading and a button; its content waits behind it
   const folded = { math: 'math-step', heads: 'result-heads', rows: 'result-rows', 'settings-used': 'result-settings' }
   for (const [section, content] of Object.entries(folded)) {
@@ -274,8 +276,8 @@ test('a due date says whether the order fits and what would finish it', async ({
   due.setDate(due.getDate() + 14)
   const iso = `${due.getFullYear()}-${String(due.getMonth() + 1).padStart(2, '0')}-${String(due.getDate()).padStart(2, '0')}`
   await form.getByLabel('Due date (optional)').fill(iso)
-  // The guide's due-date example: 92 machine hours left against the 166.67 the order takes
-  await expect(page.getByTestId('answer-due')).toContainText('The order is 74.67 h short')
+  // The guide's due-date example: 92 machine hours left against the 166.92 the order takes, its 15 min setup included
+  await expect(page.getByTestId('answer-due')).toContainText('The order is 74.92 h short')
   await expect(page.getByTestId('answer-people')).toContainText(`To finish by ${iso}: 2 heads of this kind and 1 person`)
 })
 
@@ -591,7 +593,7 @@ for (const width of [390, 1280]) {
 
 test('a result saved unnamed reads Order or Orden in the page\'s language, on the hint, the list and the result', async ({ page }) => {
   await workedJob(page)
-  await expect(page.getByTestId('answer-value')).toHaveText('4.4')
+  await expect(page.getByTestId('answer-value')).toHaveText('3.4')
   await page.getByTestId('save').click()
   await expect(page.getByTestId('exports')).toBeVisible()
   const hint = page.getByTestId('guide-hint')

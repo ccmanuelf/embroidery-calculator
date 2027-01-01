@@ -27,10 +27,10 @@ Order quantity (pieces): 2100
 Heads you can run (1 to 24): 12
 Machine (the sample's): Machine 4
 When is it due?: In 1 week
-=> Heads it takes to make the date: 8 heads of this kind and 2 people
-=> Pieces a shift, per head: 48.0
-=> Pieces a week, your heads: 3,312.0
-=> The order takes, with 12 heads: 29.17 machine hours
+=> Heads it takes to make the date: 10 heads of this kind and 3 people
+=> Pieces a shift, per head: 38.6
+=> Pieces a week, your heads: 2,663.8
+=> The order takes, with 12 heads: 36.51 machine hours
 => Machine hours to the due date: 46.00 h
 ```
 
@@ -130,7 +130,7 @@ The rate leads: pieces an hour for one head, the big number, then a shift. The t
 
 **People and heads** gives the people the machine needs, whole people, beside its heads, then what limits the pace and how long a head waits for its operator (Operators and people, below). Capacity is stated in pieces; each reduction is one named setting, applied once, never a stack of percentages.
 
-**Materials to buy** sits beside the answer: cones of needle thread, bobbins, and backing and topping as sheets or rolls. Each shows the whole number to buy first and the exact figure under it. PowerUser and Admin also see the thread cost; Creator and Reader see **Rates and costs are seen by PowerUser and Admin.** in its place. Before the order has an answer, the panel says what to buy shows there once it has one.
+**Materials to buy** sits beside the answer: cones of needle thread, bobbins, and backing and topping as sheets or rolls. Each shows the whole number to buy first and the exact figure under it. With no stitches per color, every color still needs a cone of its own, so the cones to buy are at least one per color, and the tile says so. PowerUser and Admin also see the thread cost; Creator and Reader see **Rates and costs are seen by PowerUser and Admin.** in its place. Before the order has an answer, the panel says what to buy shows there once it has one.
 
 **See the math** opens the math behind every number. Each result is a named formula with every group in parentheses, then the same formula with this run's numbers in it, so anyone can redo it by hand. Each result shows at the decimals the answer uses, rounded half up, so the math ends on the answer's own number; a numbers line writes its values with as many more decimals as redoing it by hand needs.
 
@@ -154,12 +154,12 @@ Hoop: Hoop 1
 Machine: Machine 2
 Bobbin: Type L
 => Needle thread: Thread item 1 (Color 1, tex 27), length, Per piece: 78.74 yd
-=> Cones to buy, Per order: 22 cones
+=> Cones to buy, at least one per color, Per order: 22 cones
 => Bobbin thread (Type L), bobbins to buy, Per order: 450 each
 => Backing, sheets to buy, Per order: 1575 pieces
-=> Cycle (Machine 2, 6 heads), Per period: 13.67 min
-=> Machine minutes, Per order: 3,416.7 min
-=> Pieces per week, Per period: 1,211.7 pieces
+=> Cycle (Machine 2, 6 heads), Per period: 17.83 min
+=> Machine minutes, Per order: 4,473.3 min
+=> Pieces per week, Per period: 928.6 pieces
 ```
 
 ## Operators and people
@@ -168,23 +168,23 @@ A head makes a piece no faster than the machine sews it or the operator serves i
 
 Heads per operator is set for each job under Heads per operator; left empty it takes the setting. The handling time ships as an estimate: time it on your own floor and set it under Settings and lists, or switch the operator model off to see the machine alone. A head slowed down for the operator costs no output while the operator sets the pace. Every row of Heads compared keeps the picked machine's hooping.
 
-A small logo on a single-head machine, with the default 2.5 minutes of handling and 4 heads per operator: the head sews in 2.7 minutes, but the operator serves it every 10.
+A small logo on a single-head machine, with the default 2.5 minutes of handling and 4 heads per operator: the head sews in 3.6 minutes, but the operator serves it every 10.
 
 ```example
 Order quantity (pieces): 1000
 Stitch count per logo: 2000
 Colors: 3
 Machine: Machine 1
-=> Cycle (Machine 1, 1 head), Per period: 2.73 min
+=> Cycle (Machine 1, 1 head), Per period: 3.57 min
 => Head minutes per piece (limited by the operator), Per piece: 10.000 min
-=> Machine minutes, Per order: 10,000.0 min
+=> Machine minutes, Per order: 10,015.0 min
 => Pieces per shift, per head, Per period: 48.0 pieces
 => Pieces per shift, per operator, Per period: 192.0 pieces
-=> Head waiting per piece, Per piece: 4.77 min
+=> Head waiting per piece, Per piece: 3.93 min
 => Pieces per operator per week, Per period: 1,104.0 pieces
 ```
 
-Here the head sews for 5.23 minutes, handling included, then waits 4.77 for its operator. With fewer heads on the machine than one operator tends, the operator is taken to tend the rest on other machines: one head at 4 heads per operator gets a quarter of an operator, and the result still shows one whole person.
+Here the head sews for 6.07 minutes, handling included, then waits 3.93 for its operator. With fewer heads on the machine than one operator tends, the operator is taken to tend the rest on other machines: one head at 4 heads per operator gets a quarter of an operator, and the result still shows one whole person.
 
 ## Time your own handling
 
@@ -200,15 +200,15 @@ Type a day in **Due date (optional)**, from tomorrow up to 3,660 days ahead; any
 
 hours left = ((days left) ÷ 7) × (machine hours per week)
 
-The order fits when its machine hours are no more than the hours left; the answer gives the hours to spare, or how many are short. It also gives the heads of this machine's kind that would finish by then, and the people they need at your heads per operator:
+The order fits when its machine hours, setup included, are no more than the hours left; the answer gives the hours to spare, or how many are short. It also gives the heads of this machine's kind that would finish by then, and the people they need at your heads per operator. The setup comes out of the time left first:
 
-heads to finish = round up of (((head minutes per piece) × (order quantity)) ÷ ((hours left) × 60))
+heads to finish = round up of (((head minutes per piece) × (order quantity)) ÷ (((hours left) × 60) − (setup per order)))
 
 people to finish = round up of ((heads to finish) ÷ (heads per operator))
 
 Those heads may sit on more than one machine.
 
-The small logo again, due in 14 days: 92 machine hours against the 166.67 it takes.
+The small logo again, due in 14 days: 92 machine hours against the 166.92 it takes, its 15 minutes of setup included.
 
 ```example
 Order quantity (pieces): 1000
@@ -216,7 +216,7 @@ Stitch count per logo: 2000
 Colors: 3
 Machine: Machine 1
 Due date (optional): in 14 days
-=> Hours to spare (short when below 0), Per order: -74.67 h
+=> Hours to spare (short when below 0), Per order: -74.92 h
 => Heads to finish by the due date, Per order: 2 heads
 => People to finish by the due date, Per order: 1 person
 ```
@@ -231,7 +231,7 @@ Due date (optional): in 14 days
 
 **Topping**: **Topping supply form**, with **Topping sheet length** and **Topping sheet width** or **Topping roll width** and **Topping roll length**; **Topping basis weight**; and **Topping waste**. Topping is used only when a job ticks Topping. It is cut to the backing's size, the hoop plus the cut margin on each side, in one layer; the two-layer rule is the backing's alone.
 
-**Machine time**: the seconds for a **Color change**, a **Trim** and a **Hoop change**, and three events you can switch on, each with its time: **Bobbin change event**, a change each time a bobbin runs out, with **Bobbin change time**; **Thread break event**, a break every so many stitches (**Thread break every**), with **Thread break time**; and **Cone change event**, with **Cone change time**. Each machine on the list has its heads, from 1 to 24, and its speed in stitches a minute, up to 2,000.
+**Machine time**: **Average running speed (% of set speed)**, 75% as it ships: a machine averages less than the speed it is set to (starts, slow stitches, short stops), so the sewing runs at the machine's speed × this percentage, and only the sewing; **Setup per order**, 15 minutes as it ships, for loading the design, threading and the first sew-out, added once to the order's machine minutes. Both are estimates: time them on your floor. Then the seconds for a **Color change**, a **Trim** and a **Hoop change**, and three events you can switch on, each with its time: **Bobbin change event**, a change each time a bobbin runs out, with **Bobbin change time**; **Thread break event**, a break every so many stitches (**Thread break every**), with **Thread break time**; and **Cone change event**, with **Cone change time**. The three are off as they ship, since the average running speed already covers ordinary stops; switched on, they count every head of the machine, since a break on any head stops the machine and every head's bobbin runs out in the same cycle. A hoop holding more than one piece sews every piece's stitches and trims; only the hoop change and the color changes are shared. Each machine on the list has its heads, from 1 to 24, and its speed in stitches a minute, up to 2,000.
 
 **Operators**: **Operator model**, on or off; **Handling per piece**; **Heads per operator**, from 1 to 100, the default for the job's Heads per operator; and **Single heads hooped on** the machine or on spare frames. A multi-head machine is taken as hooped on spare frames while it sews, so it stops only for the hoop change. Another shop sets its own handling time and heads per operator here.
 

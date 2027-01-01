@@ -277,7 +277,9 @@ def test_every_export_is_a_copy_of_the_saved_result(solo):
     text = solo.get(f"{base}/csv").content.decode("utf-8-sig")
     rows = list(csv.reader(io.StringIO(text)))
     assert ["Result", "Example order 1"] in rows
-    assert any(r[1] == "Cones to buy" and r[3] == "22" for r in rows if len(r) > 3)
+    # 5 colors and no per-color rows: 22 cones by length, and at least one per color, so 22 to buy (Jan 1)
+    assert any(r[1] == "Cones by length" and r[3] == "22" for r in rows if len(r) > 3)
+    assert any(r[1] == "Cones to buy, at least one per color" and r[3] == "22" for r in rows if len(r) > 3)
     assert any(r[1] == "Needle thread cost on cones to buy" and r[3] == "220.00" for r in rows if len(r) > 3)
     book = load_workbook(io.BytesIO(solo.get(f"{base}/xlsx").content))
     assert book.sheetnames == ["Summary", "Rate", "Time to finish", "People and heads", "Logo and order", "Materials",
@@ -391,7 +393,8 @@ def test_heads_per_operator_is_an_everyday_input_named_when_it_takes_its_default
     shown = solo.get(f"/api/results/{view['id']}?lang=en&units=us").json()["shown"]
     assert shown["head_columns"][-1] == "Operators" and shown["heads"][-1][-1] == "0.25"
     assert ["Capacity planning", "People needed", "", "1", "", ""] in shown["rows"]
-    assert ["Capacity planning", "Operator hours", "", "41.67", "", "h"] in shown["rows"]
+    # (1,000 x 10 min + 15 min setup) / 60 x 0.25 operators = 41.73 h
+    assert ["Capacity planning", "Operator hours", "", "41.73", "", "h"] in shown["rows"]
     assert any(r[1] == "Hooping: on the machine, the head stands still while each piece is handled" for r in shown["rows"])
     bad = solo.post("/api/calculate", json={"inputs": {**single, "heads_per_operator": "0"}})
     assert bad.status_code == 422 and bad.json()["detail"]["field"] == "heads_per_operator"
@@ -403,18 +406,19 @@ def test_a_due_date_reaches_the_answer_the_tables_and_the_report(solo):
     due = (date.today() + timedelta(days=14)).isoformat()
     view = solo.post("/api/calculate", json={"inputs": {**single, "due_date": due}}).json()
     out = view["output"]
-    # 14 days at 46 h a week: 92 machine hours, against 166.67 for the order: 74.67 h short; 2 heads, 1 person
+    # 14 days at 46 h a week: 92 machine hours, against 166.92 for the order (15 min setup): 74.92 h short; 2 heads,
+    # 1 person
     assert out["due"]["due_date"] == due and out["due"]["from_date"] == date.today().isoformat()
     assert out["due"]["hours_available"] == pytest.approx(92) and out["due"]["fits"] is False
     assert out["due"]["heads_needed"] == 2 and out["due"]["people_needed"] == 1
     assert out["inputs_used"]["due_date"] == due
     rows = solo.get(f"/api/results/{view['id']}?lang=en&units=us").json()["shown"]["rows"]
     assert ["Capacity planning", f"Due date: {due}", "", "", "", ""] in rows
-    assert ["Capacity planning", "Hours to spare (short when below 0)", "", "-74.67", "", "h"] in rows
+    assert ["Capacity planning", "Hours to spare (short when below 0)", "", "-74.92", "", "h"] in rows
     assert ["Capacity planning", "Heads to finish by the due date", "", "2", "", "heads"] in rows
     assert ["Capacity planning", "Pieces per shift, per head", "", "", "48.0", "pieces"] in rows
     assert ["Capacity planning", "Pieces per shift, per operator", "", "", "192.0", "pieces"] in rows
-    assert ["Capacity planning", "Head waiting per piece", "4.77", "", "", "min"] in rows
+    assert ["Capacity planning", "Head waiting per piece", "3.93", "", "", "min"] in rows
     steps = {s["key"]: s for s in view["math"]}
     assert steps["due"]["result"] == "1 person" and steps["rate"]["result"] == "6 pieces per hour"
     # the last inputs keep the due date, so a returning person finds it
@@ -490,7 +494,13 @@ def test_the_hand_off_file_carries_quantities_and_minutes_never_a_rate_or_cost(s
         assert body["purpose"] == purpose
         assert body["order"] == {"name": "Example order 1", "quantity": 1500, "unit": "pieces"}
         work = body["work_lines"][0]
-        assert work["minutes"] == pytest.approx(3416.67, abs=0.01)
+        # 250 cycles x 17.833 min (Jan 1: 75% average running speed), and the 15 min setup on a line of its own
+        assert work["minutes"] == pytest.approx(4458.33, abs=0.01)
+        assert all(w["minutes"] == pytest.approx(w["count"] * w["minutes_per_unit"]) for w in body["work_lines"])
+        setup = [w for w in body["work_lines"] if w["step"] == "Set up"]
+        assert [(w["resource"], w["minutes"]) for w in setup] == [("Machine 2", 15), ("Operator", 22.5)]
+        machine_total = sum(w["minutes"] for w in body["work_lines"] if w["resource"] == "Machine 2")
+        assert machine_total == pytest.approx(view["output"]["machine"]["min_per_order"])
         assert {m["unit"] for m in body["material_lines"]} >= {"lb", "cones", "each"}
         assert not has_cost_words(r.text)
         assert "10.0" not in r.text.replace("10.00", "")  # the cone price placeholder appears nowhere
@@ -648,7 +658,7 @@ def test_the_page_shows_the_same_rows_the_exports_write(solo):
             for row in shown["rows"] + shown["settings"]:
                 assert row in rows
     es = solo.get(f"/api/results/{view['id']}?lang=es").json()["shown"]
-    assert ["Planeación de capacidad", "Ciclo (Máquina 2, 6 cabezas)", "", "", "13.67", "min"] in es["rows"]
+    assert ["Planeación de capacidad", "Ciclo (Máquina 2, 6 cabezas)", "", "", "17.83", "min"] in es["rows"]
     assert any(r[5] == "conos" for r in es["rows"])
 
 

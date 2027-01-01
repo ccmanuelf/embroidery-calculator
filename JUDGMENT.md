@@ -380,3 +380,22 @@ What reviews changed. One entry per change a review made, in the same commit as 
     active box (0 px, already so on main), so every column but the last keeps 12 px on its right, heading and cells
     alike, checked at 720, 900, 1280 and 1920 px in both languages (shown failing in CI first), the phone's rows as
     before; and a unit test shows `keepTogether` gives every example label and value of both guides back unchanged.
+- **2027-01-01 — The running speed's pull request: browser checks, sources, the cycle chart and the hand-off lines**
+  (pull request for the Jan 1 audit's findings 2 to 4)
+  - Produced: the change to the average running speed left three browser checks expecting the worked job's old 4.4
+    pieces an hour and the old count of 13 estimated settings; SPEC's running-speed row named two sources with figures
+    and no address; the PDF's cycle chart still said sewing runs at the set 800 stitches a minute; the README and SPEC
+    described the hand-off file's work lines without the new setup lines; the cost worked out the cones to buy a
+    second time; and the new backend tests were not shown failing on the old code.
+  - Wrong: checks that would go red in CI, figures a reader could not trace to a public page, a chart caption the
+    code no longer made true, a file format documented wrong, one figure worked out in two places, and tests with no
+    evidence that they catch the fault.
+  - Caught by: the publication check and the separate review of this pull request (the reviewer agent).
+  - Decision: settled by the agent: the checks expect 3.4 and 15; the two unaddressed sources and their figures are
+    gone, and the ASI article, opened signed out, is listed with its date and the trims its 13.78 min assumes; the
+    chart says "Sewing runs at an average of 600 stitches a minute, 75% of the set 800" for a result with the running
+    speed and keeps its set speed for one saved before; the README and SPEC name the "Set up" lines; the cost reads
+    the cones to buy; the setting's name reads "Average running speed (% of set speed)" so a list of names does not
+    split it; the setup that does not fit before the date is marked as the agent's choice; two tests were added (cone
+    changes on every piece and head, a result saved before keeping its set speed and no setup), and the eight new
+    backend tests were run against main's code, where all eight fail.

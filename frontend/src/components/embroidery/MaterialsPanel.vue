@@ -20,8 +20,12 @@ const tiles = computed(() => {
     return []
   const n = o.needle
   const b = o.bobbin
+  // With no per-color rows each color needs its own cone, so the backend's cones to buy are at least one per color
+  // (owner, Jan 1); a result saved before then recorded none and bought by length.
+  const perColorMinimum = n.cones_to_buy !== undefined && !n.counted_per_color
   const out = [
-    { key: 'cones', icon: IconNeedleThread, label: t('materials.cones'), value: num.value(n.cones_up, 0),
+    { key: 'cones', icon: IconNeedleThread, label: perColorMinimum ? t('materials.conesPerColor') : t('materials.cones'),
+      value: num.value(perColorMinimum ? n.cones_to_buy : n.cones_up, 0),
       detail: t('materials.conesDetail', { exact: num.value(n.cones_exact, 2), lb: num.value(n.per_order_lb, 2), length: length(n.per_order_m) }) },
     { key: 'bobbins', icon: IconSpiral, label: t('materials.bobbins'), value: num.value(b.per_order_each_up, 0),
       detail: t('materials.bobbinsDetail', { exact: num.value(b.per_order_each_exact, 2), lb: num.value(b.per_order_lb, 2) }) },
