@@ -28,18 +28,19 @@ def test_the_pdf_opens_on_a_cover_of_the_floors_answers_in_its_order_each_linkin
     lines = pdf_text(c.get(f"/api/results/{view['id']}/export/pdf?lang=en&units=us").content).splitlines()
     cover = lines[:lines.index("Filled with defaults")]
     # The embroidery floor's order (owner, Dec 20): rate, then time, then people, then the logo and order, then what
-    # to buy. The sample on 21 heads at 4 heads per operator: 10 min a head is the operator's pace, so 6 an hour a head.
-    expected = (("Rate", "6.0", "Section 1, page 2"), ("Time to finish", "16.67", "Section 2, page 3"),
-                ("People and heads", "6", "Section 3, page 4"), ("Logo and order", "9.38", "Section 4, page 5"),
+    # to buy. The sample on 21 heads at 4 heads per operator, at the 75% average running speed (Jan 1): the machine's
+    # 12.43 min a cycle is slower than the operator's 10 min, so 4.8 an hour a head; 15 min setup in the order's hours.
+    expected = (("Rate", "4.8", "Section 1, page 2"), ("Time to finish", "20.97", "Section 2, page 3"),
+                ("People and heads", "6", "Section 3, page 4"), ("Logo and order", "12.43", "Section 4, page 5"),
                 ("Materials", "23", "Section 5, page 6"), ("Cost", "230.00", "Section 6, page 7"))
     assert [line for line in cover if line in {label for label, _, _ in expected}] == [e[0] for e in expected]
     for label, value, link in expected:
         assert cover[cover.index(label) + 1] == value
         assert link in cover
-    assert "48.0 a shift per head · per operator 24.0 an hour · whole job 126.0 an hour, 1,008.0 a shift" in cover
-    assert "2.08 shifts of 8 h · 0.36 weeks" in cover
+    assert "38.6 a shift per head · per operator 19.3 an hour · whole job 101.3 an hour, 810.7 a shift" in cover
+    assert "2.62 shifts of 8 h · 0.46 weeks" in cover
     # people needed is a headline answer on the cover, with what limits the pace
-    assert "people needed" in cover and "5.25 operators for 21 heads · limited by the operator" in cover
+    assert "people needed" in cover and "5.25 operators for 21 heads · limited by the machine" in cover
     text = "\n".join(lines)
     assert "Hoop: \nHoop 1" in text and "Trims: \n0" in text
 
@@ -64,26 +65,31 @@ def test_every_section_stands_alone_with_its_question_conditions_answer_and_char
         assert "The math behind it" not in part, title
     assert [lines.count(f"Section {n} of 6 · {t} · Sample order") for n, t in enumerate(titles, start=1)] == [1] * 6
     rate = lines[bounds[0][0]:bounds[0][1]]
-    assert "Pieces per hour, per head" in rate and "6.0" in rate
+    assert "Pieces per hour, per head" in rate and "4.8" in rate
     # pieces an hour, then a shift; per head, per operator, then the whole job
-    assert rate.index("Per head: 6.0 an hour · 48.0 a shift of 8 h") < \
-        rate.index("Per operator, 4 heads: 24.0 an hour · 192.0 a shift") < \
-        rate.index("Whole job, Machine 4 with 21 heads: 126.0 an hour · 1,008.0 a shift")
-    assert "Pieces a shift: per head, per operator, whole job" in rate and "1,008.0" in rate
+    assert rate.index("Per head: 4.8 an hour · 38.6 a shift of 8 h") < \
+        rate.index("Per operator, 4 heads: 19.3 an hour · 154.4 a shift") < \
+        rate.index("Whole job, Machine 4 with 21 heads: 101.3 an hour · 810.7 a shift")
+    assert "Pieces a shift: per head, per operator, whole job" in rate and "810.7" in rate
+    assert "Average running speed (%" in rate and "of set speed)" in rate and "75 %" in rate
     time = lines[bounds[1][0]:bounds[1][1]]
-    assert "Machine hours for the order" in time and "16.67" in time
-    assert "2.08 shifts of 8 h · 0.36 weeks at 46 h a week" in time
+    assert "Machine hours for the order" in time and "20.97" in time
+    assert "2.62 shifts of 8 h · 0.46 weeks at 46 h a week" in time
+    assert "Setup per order" in time and "15 min" in time
     assert "Machine hours per week" in time and "legal max 2027" in time and "Shift length" in time
     people = lines[bounds[2][0]:bounds[2][1]]
-    assert "Pieces a week by number of heads" in people and "5,796" in people
-    # 21 heads at 4 heads per operator: 5.25 operators, 6 people, and the operator sets the pace; each head waits for
-    # its operator 10 - 9.375 = 0.63 min a piece; a multi-head machine is hooped on spare frames, and it says so
+    assert "Pieces a week by number of heads" in people and "4,662" in people
+    # 21 heads at 4 heads per operator: 5.25 operators, 6 people, and at 12.43 min a cycle against the operator's
+    # 10 the machine sets the pace, so no head waits; a multi-head machine is hooped on spare frames, and it says so
     assert "5.25 operators for 21 heads, 4 heads each" in people
-    assert "Limited by the operator · pieces per operator a week: 1,104.0" in people
-    assert "Each head waits 0.63 min a piece for its operator, after it sews" in people
+    assert "Limited by the machine · pieces per operator a week: 887.9" in people
+    assert not any(line.startswith("Each head waits") for line in people)
     assert "Hooped on spare frames while the heads sew: the machine stops only for the frame change" in people
     cycle = lines[bounds[3][0]:bounds[3][1]]
-    assert "Where a cycle's time goes" in cycle and "9.18 min" in cycle
+    assert "Where a cycle's time goes" in cycle and "12.23 min" in cycle
+    # the chart says the speed the sewing runs at, and the set speed it comes from (Jan 1)
+    assert "Sewing runs at an average of 600 stitches a minute, 75% of the set 800. Stops are the color changes, " \
+        "trims, the frame change and any" in cycle
     assert "Stitch count per logo" in cycle and "Order quantity" in cycle
     materials = lines[bounds[4][0]:bounds[4][1]]
     assert "Cones of needle thread" in materials and "2,205" in materials
@@ -117,7 +123,7 @@ def test_the_xlsx_has_a_sheet_per_section_with_live_formulas_on_named_cells(save
                                    "Materials", "Cost", "Math", "Inputs"]
     summary = book["Summary"]
     assert [summary.cell(r, 2).value for r in range(7, 13)] == ["=head_pieces_hour", "=hours_order", "=people_needed",
-                                                                 "=cycle_min", "=cones_up", "=cost_order_up"]
+                                                                 "=cycle_min", "=cones_min", "=cost_order_up"]
     assert summary.cell(7, 5).hyperlink.location == "'Rate'!A1"
     names = book.defined_names
     for code in ("quantity", "stitches", "needle_m_piece", "cycle_min", "pieces_week", "cones_up", "shift_h",
@@ -580,14 +586,17 @@ def test_an_unnamed_result_reads_as_an_order_in_the_reports_language(app):
 # The sweep's stitch-count job (Dec 22): sewing 16,095 / 450 = 35.7667 min and stops 148 s = 2.4667 min make a
 # 38.2333 min cycle. Rounded alone, 35.77 + 2.47 = 38.24 against 38.23, and the two parts tie for the missing
 # hundredth; the split used to take it from sewing (35.76), which the math view shows on its own line as 35.77.
-E3 = {"stitches": 16095, "colors": 10, "trims": 17, "quantity": 4274, "machine_id": "machine-3", "pieces_per_hoop": 3}
+# Since Jan 1 a hoop of 3 sews 3 logos and the machine averages 75% of its set speed, so the tie is kept with one hoop
+# per piece and the running speed at 100% for this run.
+E3 = {"stitches": 16095, "colors": 10, "trims": 17, "quantity": 4274, "machine_id": "machine-3", "pieces_per_hoop": 1}
+E3_RUN = {"inputs": E3, "one_run": {"running_speed_percent": 100}}
 
 
 @pytest.mark.parametrize("lang,split", [("en", "Sewing 35.77 min · stops 2.46 min"),
                                         ("es", "Costura 35.77 min · paros 2.46 min")])
 def test_sewing_reads_the_same_in_the_split_and_in_the_math_and_the_parts_add_up(app, lang, split):
     c = local(app)
-    view = c.post("/api/calculate", json={"inputs": E3}).json()
+    view = c.post("/api/calculate", json=E3_RUN).json()
     assert view["output"]["machine"]["sew_min"] == pytest.approx(16095 / 450)  # the figure itself is unchanged
     text = pdf_text(c.get(f"/api/results/{view['id']}/export/pdf?lang={lang}").content)
     flat = re.sub(r"\s+", " ", text)
@@ -599,7 +608,7 @@ def test_sewing_reads_the_same_in_the_split_and_in_the_math_and_the_parts_add_up
 @pytest.mark.skipif(shutil.which("soffice") is None, reason="LibreOffice is not installed here")
 def test_the_xlsx_split_recalculates_to_the_typed_report(app, tmp_path):
     c = local(app)
-    view = c.post("/api/calculate", json={"inputs": E3}).json()
+    view = c.post("/api/calculate", json=E3_RUN).json()
     source = tmp_path / "e3.xlsx"
     source.write_bytes(c.get(f"/api/results/{view['id']}/export/xlsx").content)
     bare = tmp_path / "bare.xlsx"

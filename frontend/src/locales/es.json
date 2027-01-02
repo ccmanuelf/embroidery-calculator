@@ -347,7 +347,8 @@
       "upgrade_operator_model": "se agrega el modelo de operador: tiempo de manejo y cabezas por operador",
       "upgrade_shift_hours": "se agrega la duración del turno: ritmo por turno y turnos para la orden",
       "upgrade_picture_estimate": "se agrega el estimado desde la imagen: densidades de puntada, anchos de trazo y mezcla",
-      "upgrade_picture_seed": "estimado desde la imagen: la densidad de satín, alta, y el máximo de la mezcla toman los valores iniciales de hoy (90 y 80) donde aún tenían los del archivo inicial anterior (60 y 90)"
+      "upgrade_picture_seed": "estimado desde la imagen: la densidad de satín, alta, y el máximo de la mezcla toman los valores iniciales de hoy (90 y 80) donde aún tenían los del archivo inicial anterior (60 y 90)",
+      "upgrade_running_speed": "se agregan la velocidad media de trabajo (75% de la velocidad fijada) y la preparación por orden (15 min)"
     },
     "demoReadOnly": "En la demostración pública esta configuración es solo para leer: cambie cualquier valor para su propio cálculo, en Configuración solo para este cálculo de la pestaña Calcular."
   },
@@ -381,6 +382,7 @@
     "not_on_off": "{field} debe ser sí o no.",
     "cut_bigger_than_sheet": "El corte de entretela es más grande que la hoja. Use una hoja más grande, un rollo o un bastidor más chico.",
     "cut_wider_than_roll": "El corte de entretela es más ancho que el rollo en ambos sentidos. Use un rollo más ancho o un bastidor más chico.",
+    "setup_over_due": "La preparación de {setup} min no cabe en las {hours} horas de máquina que quedan antes de la fecha de entrega.",
     "hours_above_legal": "Las horas de máquina por semana pueden ser como máximo {legal} h en {year}, el máximo legal semanal.",
     "list_empty": "La lista de {field} está vacía. Pida a un Usuario avanzado o a un Administrador que agregue una fila.",
     "lists_incomplete": "Hay que enviar todas las listas.",
@@ -487,6 +489,7 @@
     "title": "Materiales a comprar",
     "empty": "Lo que hay que comprar aparece aquí cuando la orden tiene respuesta.",
     "cones": "Conos a comprar",
+    "conesPerColor": "Conos a comprar, al menos uno por color",
     "conesDetail": "exacto {exact} · {lb} lb · {length}",
     "bobbins": "Bobinas a comprar",
     "bobbinsDetail": "exacto {exact} · {lb} lb",

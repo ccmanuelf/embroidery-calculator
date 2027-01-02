@@ -27,6 +27,8 @@
     "color_change_s": {"group": "machine", "value": 7, "unit": "s", "kind": "number", "min": 0, "source": "default", "estimated": false},
     "trim_s": {"group": "machine", "value": 5, "unit": "s", "kind": "number", "min": 0, "source": "default", "estimated": false},
     "hoop_change_s": {"group": "machine", "value": 12, "unit": "s", "kind": "number", "min": 0, "source": "default", "estimated": false},
+    "running_speed_percent": {"group": "machine", "value": 75, "unit": "%", "kind": "number", "min": 1, "max": 100, "source": "estimated", "estimated": true, "note": "estimate; time it on your floor"},
+    "setup_min_per_order": {"group": "machine", "value": 15, "unit": "min", "kind": "number", "min": 0, "source": "estimated", "estimated": true, "note": "estimate; time it on your floor"},
     "bobbin_change_on": {"group": "machine", "value": false, "unit": "", "kind": "bool", "source": "default", "estimated": false},
     "bobbin_change_s": {"group": "machine", "value": 60, "unit": "s", "kind": "number", "min": 0, "source": "default", "estimated": false},
     "thread_break_on": {"group": "machine", "value": false, "unit": "", "kind": "bool", "source": "default", "estimated": false},

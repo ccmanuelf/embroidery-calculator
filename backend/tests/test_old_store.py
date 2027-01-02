@@ -358,12 +358,13 @@ def test_the_dec_21_seeds_satin_and_blend_ceiling_take_todays_seed_once(tmp_path
     # The satin takes today's seed entry (90 and its note); the blend keeps its value and takes today's ceiling of 80
     assert s["picture_satin_high"] == seed_settings()["picture_satin_high"]
     assert s["picture_blend_percent"] == {**DEC_21_BLEND, "max": 80}
-    # One version the app made, read as a code in each language
+    # One version the app made, read as a code in each language; the running speed's upgrade (Jan 1) comes after it
     versions = c.get("/api/settings/versions").json()
-    assert versions[0]["saved_by_code"] == "upgrade" and versions[0]["note_code"] == "upgrade_picture_seed"
+    assert versions[1]["saved_by_code"] == "upgrade" and versions[1]["note_code"] == "upgrade_picture_seed"
+    assert versions[0]["note_code"] == "upgrade_running_speed"
     # No other stored value changed
     with store.make_sessionmaker(f"sqlite:///{path}")() as db:
-        last, before = db.query(store.SettingsVersion).order_by(store.SettingsVersion.version.desc()).limit(2)
+        _, last, before = db.query(store.SettingsVersion).order_by(store.SettingsVersion.version.desc()).limit(3)
         assert last.by_app is True
         assert {k for k in last.settings if last.settings[k] != before.settings.get(k)} == {
             "picture_satin_high", "picture_blend_percent"}
@@ -517,3 +518,39 @@ def test_a_blend_a_person_types_later_is_never_moved(tmp_path):
     assert (blend["value"], blend["max"], blend["source"]) == (70, 80, "entered")
     assert latest(path)["picture_satin_high"]["value"] == 75
     assert [n for _, n in start(path)].count(UPGRADE) == 1
+
+
+def test_a_store_saved_before_the_running_speed_gets_it_and_the_setup_once_and_nothing_else(tmp_path):
+    """Audit Jan 1 (owner: 75%, 15 min): a store from before the two settings gets both from the seed, in one version
+    the app saves, once; every other value stays as stored."""
+    from app.defaults import seed_settings
+    c, path = dec_21_store(tmp_path)
+    s = c.get("/api/settings").json()["settings"]
+    assert s["running_speed_percent"] == seed_settings()["running_speed_percent"]
+    assert s["running_speed_percent"]["value"] == 75 and s["running_speed_percent"]["estimated"] is True
+    assert s["setup_min_per_order"] == seed_settings()["setup_min_per_order"]
+    with store.make_sessionmaker(f"sqlite:///{path}")() as db:
+        last, before = db.query(store.SettingsVersion).order_by(store.SettingsVersion.version.desc()).limit(2)
+        assert last.by_app is True and last.note == "code:upgrade_running_speed"
+        assert set(last.settings) - set(before.settings) == {"running_speed_percent", "setup_min_per_order"}
+        assert all(last.settings[k] == before.settings[k] for k in before.settings)
+        assert last.lists == before.lists
+    first = start(path)
+    assert [n for _, n in first].count("code:upgrade_running_speed") == 1
+    assert start(path) == first
+
+
+def test_a_result_saved_before_the_running_speed_keeps_its_set_speed_and_no_setup(tmp_path):
+    # Saved Dec 20 at 800 spm with no setup: its math, PDF and hand-off show what it recorded, never today's 75% or
+    # 15 min (Jan 1)
+    c = old_store(tmp_path, "6e3216b")
+    view = c.get("/api/results/1?lang=en&units=us").json()
+    codes = {f["code"]: f for s in view["math"] for f in s["formulas"]}
+    assert "running_spm" not in codes and "setup_min" not in codes and "cycle_stitches" not in codes
+    assert codes["sew_min"]["exact"] == pytest.approx(12.5, abs=1e-9)
+    assert view["output"]["machine"]["cycle_min"] == pytest.approx(13.6666666, abs=1e-6)
+    text = pdf_text(c.get("/api/results/1/export/pdf?lang=en").content).replace("\n", " ")
+    assert "Sewing runs at 800 stitches a minute." in text and "an average of" not in text
+    assert "Average running speed" not in text and "Setup per order" not in text
+    work = c.get("/api/results/1/export/json?purpose=crp").json()
+    assert "Set up" not in json.dumps(work)

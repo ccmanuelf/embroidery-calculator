@@ -25,3 +25,10 @@ Decisions settled outside a single pull request, one line each, dated.
   reads "rows are 32 px with a 36 px header, and 48 px on a phone (a container 700 px wide or less)", so an editor
   opened in a grid's cell is at least 44 px tall on a phone; wider screens keep 32 px and 36 px exactly. The grid theme
   (`frontend/src/design-system/grid-theme.js` and `grid-theme.css`) is the only place that sets them.
+- Jan 1, 2027 (the app audit's findings 2 to 4, which the owner acted on, and his answers): machine time plans on an
+  average running speed, one named setting of 75% of the machine's set speed, marked as an estimate and applied once,
+  to the sewing only; a setup of 15 min, an estimate, is added once per order and comes out of the time to the due date
+  before the heads are counted; thread breaks, bobbin changes and cone changes stay off by default and, when on, count
+  every head of the machine; with no stitches per color, the cones to buy are at least one per color, labelled so;
+  a hoop holding more than one piece sews every piece's stitches and trims, and shares only the hoop change and the
+  color changes (the last settled by the agent: a ganged design is sewn color by color across its pieces).

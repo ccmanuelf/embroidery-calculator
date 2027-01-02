@@ -183,9 +183,11 @@ npm run test:e2e
 Each saved result exports as CSV, XLSX or PDF, each a copy of the saved result, and as a JSON hand-off file for
 another app. The hand-off file carries quantities and minutes only, never a rate or a cost, whoever exports it
 (`handoff()` in `backend/app/exports.py` writes none). With
-the operator model on, it has a second work line, the operators' minutes for the order; a result saved before the
+the operator model on, it has a second work line, the operators' minutes for the pieces; a result saved before the
 operator model says so in a flag ("Not recorded: operator time"), so a missing line reads as not recorded, not as
-the model off. Its fields follow the Calculator conventions note v1.3 (`docs/CONVENTIONS.md`), section 6; an example is
+the model off. A result saved from Jan 1, 2027 adds the setup per order on lines of their own, "Set up", counted once
+per order (driver "orders", source "estimated"): one for the machine and, with the operator model on, one for the
+operators; a result saved before then recorded no setup and has none. Its fields follow the Calculator conventions note v1.3 (`docs/CONVENTIONS.md`), section 6; an example is
 `examples/handoff-example.json`.
 
 The PDF is a report in the same order as the answer on the screen. Its cover names the product the numbers are for (the order's

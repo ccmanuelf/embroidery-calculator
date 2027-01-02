@@ -465,6 +465,9 @@ def calculate(inputs: dict, settings: dict, lists: dict, today: date | None = No
         "cones_up": cones_up,
         "counted_per_color": bool(per_color),
         "cones_at_least_by_colors": max(cones_up, colors),
+        # What to buy: whole cones per item when colors have their own rows; with none, at least one cone per color,
+        # since each color needs its own cone (owner, Jan 1, "One cone per color").
+        "cones_to_buy": cones_up if per_color else max(cones_up, colors),
         "items": items_out,
     }
 
@@ -522,7 +525,10 @@ def calculate(inputs: dict, settings: dict, lists: dict, today: date | None = No
     # time alone and the hoop change leaves the cycle (owner, Dec 20: no double counting).
     hooped_on_machine = operator_on and heads == 1 and settings.get("single_head_hooping") == "machine"
     color_changes = colors - 1
-    events_s = color_changes * t_cc + trims * t_trim + (0 if hooped_on_machine else t_hoop)
+    # One cycle is one hoop: it sews every logo it holds, so stitches and trims count once per piece in the hoop,
+    # while a ganged design changes color once for all of them and the hoop changes once (audit Jan 1, owner "Act").
+    cycle_stitches = stitches * per_hoop
+    events_s = color_changes * t_cc + trims * per_hoop * t_trim + (0 if hooped_on_machine else t_hoop)
     optional = []
     # A bobbin is changed when it runs out: the stitches one bobbin lasts, never a separate setting (owner, D3).
     bobbin_life = bobbin["length_m"] / tm.with_waste(bobbin_mm / 1000, bobbin_waste)
@@ -534,19 +540,26 @@ def calculate(inputs: dict, settings: dict, lists: dict, today: date | None = No
     else:
         bobbin_typed = _require_int(inputs, "bobbin_stitches", 1)
         bobbin_used = bobbin_typed
+    # Breaks and bobbin changes count on every head (owner, Jan 1, "Every head, off"): a break on any head stops the
+    # machine, and every head's bobbin runs out in the same cycle.
     if settings.get("bobbin_change_on"):
-        n = stitches / bobbin_used
+        n = cycle_stitches / bobbin_used * heads
         optional.append({"event": "bobbin_change", "per_cycle": n, "seconds": n * _setting(settings, "bobbin_change_s")})
     if settings.get("thread_break_on"):
-        n = stitches / _setting(settings, "thread_break_every_st")
+        n = cycle_stitches * heads / _setting(settings, "thread_break_every_st")
         optional.append({"event": "thread_break", "per_cycle": n, "seconds": n * _setting(settings, "thread_break_s")})
     if settings.get("cone_change_on"):
-        # One cycle sews one logo; each thread item empties its cones at its own waste and cone length.
+        # One cycle sews the hoop's logos on every head; each thread item empties its cones at its own waste and cone
+        # length.
         n = sum(tm.with_waste(e["stitches"] * needle_mm / 1000, e["item"]["waste_percent"]) / e["item"]["cone_length_m"]
-                for e in by_item.values())
+                for e in by_item.values()) * per_hoop * heads
         optional.append({"event": "cone_change", "per_cycle": n, "seconds": n * _setting(settings, "cone_change_s")})
     optional_s = sum(e["seconds"] for e in optional)
-    sew_min = stitches / speed
+    # The machine averages less than its set speed (starts, slow stitches, short stops): one named setting, applied
+    # once to the sewing (owner, Jan 1, 75%).
+    running_pct = _setting(settings, "running_speed_percent")
+    running_speed = speed * running_pct / 100
+    sew_min = cycle_stitches / running_speed
     cycle_min = sew_min + (events_s + optional_s) / 60
     if operator_on:
         # Minutes one head spends per piece, seen from each side; the slower side sets the pace.
@@ -557,12 +570,18 @@ def calculate(inputs: dict, settings: dict, lists: dict, today: date | None = No
     else:
         head_pace = cycle_min * logos / per_hoop
         min_per_piece = cycle_min * logos / (heads * per_hoop)
-    order_min = min_per_piece * quantity
+    # Setup (design load, threading, first sew-out) once per order, not per piece (owner, Jan 1, 15 min).
+    setup_min = _setting(settings, "setup_min_per_order")
+    run_min = min_per_piece * quantity
+    order_min = run_min + setup_min
     machine_out = {
         "machine_id": machine["id"],
         "name": machine["name"],
         "heads": heads,
         "speed_spm": speed,
+        "running_speed_percent": running_pct,
+        "running_speed_spm": running_speed,
+        "cycle_stitches": cycle_stitches,
         "color_changes": color_changes,
         "sew_min": sew_min,
         "events_min": events_s / 60,
@@ -571,6 +590,8 @@ def calculate(inputs: dict, settings: dict, lists: dict, today: date | None = No
         "cycle_min": cycle_min,
         "cycles_per_order": quantity * logos / (heads * per_hoop),
         "min_per_piece": min_per_piece,
+        "run_min_per_order": run_min,
+        "setup_min": setup_min,
         "min_per_order": order_min,
         "hours_per_order": order_min / 60,
     }
@@ -624,8 +645,8 @@ def calculate(inputs: dict, settings: dict, lists: dict, today: date | None = No
             "min_per_piece": per_piece,
             "pieces_per_machine_hour": 60 / per_piece,
             "pieces_per_week": 60 / per_piece * hours_week,
-            "hours_per_order": per_piece * quantity / 60,
-            "weeks_for_order": per_piece * quantity / 60 / hours_week,
+            "hours_per_order": (per_piece * quantity + setup_min) / 60,
+            "weeks_for_order": (per_piece * quantity + setup_min) / 60 / hours_week,
             "operators": n_heads / per_operator if operator_on else None,
         })
 
@@ -639,7 +660,11 @@ def calculate(inputs: dict, settings: dict, lists: dict, today: date | None = No
     if due is not None:
         days = (due - today).days
         hours_available = days / 7 * hours_week
-        heads_exact = head_pace * quantity / (hours_available * 60)
+        # The setup takes its minutes out of the time to the date before the pieces share what is left.
+        run_available_min = hours_available * 60 - setup_min
+        if run_available_min <= 0:
+            raise InputError("setup_over_due", "due_date", setup=setup_min, hours=round(hours_available, 2))
+        heads_exact = head_pace * quantity / run_available_min
         heads_due = tm.whole_up(heads_exact)
         due_out = {
             "due_date": due.isoformat(),
@@ -660,7 +685,7 @@ def calculate(inputs: dict, settings: dict, lists: dict, today: date | None = No
     cost = {
         "thread_per_piece": needle["cones_per_piece"] * price,
         "thread_per_order_exact": cones_exact * price,
-        "thread_per_order_up": cones_up * price,
+        "thread_per_order_up": needle["cones_to_buy"] * price,
     }
 
     # Cross-check between settings (SPEC 4)

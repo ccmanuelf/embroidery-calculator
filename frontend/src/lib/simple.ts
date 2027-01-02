@@ -180,7 +180,7 @@ export function simpleAnswer(view: ResultView | null) {
 }
 
 /** The settings the quick answer names under "See how it's figured", in this order. */
-export const SIMPLE_SETTINGS = ['operator_model_on', 'heads_per_operator', 'handling_min_per_piece', 'shift_hours', 'machine_hours_per_week'] as const
+export const SIMPLE_SETTINGS = ['running_speed_percent', 'setup_min_per_order', 'operator_model_on', 'heads_per_operator', 'handling_min_per_piece', 'shift_hours', 'machine_hours_per_week'] as const
 
 /** Those settings as this run used them, read from the result's own settings table (its rows follow the result's
  * settings list, one row each, then the thread items' rows), so each name, value and unit reads as the job screen
@@ -205,7 +205,7 @@ export const SIMPLE_STEPS = ['machine', 'heads', 'rate', 'due'] as const
 /** The formulas left out of a step, each one a figure of the listed machine's own heads, which this screen does not
  * show: it answers for the heads typed. The job screen still shows them all. */
 export const LEFT_OUT: Record<string, readonly string[]> = {
-  machine: ['min_piece', 'min_order', 'hours_order'],
+  machine: ['min_piece', 'run_min_order', 'min_order', 'hours_order'],
   rate: ['op_pieces_shift', 'job_pieces_shift', 'shifts_order'],
   due: ['hours_spare'],
 }

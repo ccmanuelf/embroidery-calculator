@@ -3,7 +3,7 @@ the whole job; the time to finish in hours, shifts and weeks; the people needed,
 operator, and, with a due date, whether the order fits and the heads and people that would finish it by then.
 
 Known answers are worked by hand from the seed defaults (8 h shift, 2.5 min handling, 4 heads per operator, 46 h a
-week for plan year 2027), the SPEC's S7 case and its worked example.
+week for plan year 2027, 75% average running speed, 15 min setup per order), the SPEC's S7 case and its worked example.
 """
 from datetime import date, timedelta
 
@@ -33,8 +33,8 @@ def test_the_s7_case_rates_48_a_head_and_192_an_operator_in_a_shift():
     assert rt["per_operator_shift"] == pytest.approx(192, abs=1e-9)
     assert rt["per_job_hour"] == pytest.approx(6, abs=1e-9)
     assert rt["per_job_shift"] == pytest.approx(48, abs=1e-9)
-    # 1,000 pieces x 10 min = 10,000 min = 166.67 h = 20.83 shifts of 8 h
-    assert rt["shifts_for_order"] == pytest.approx(10000 / 60 / 8, abs=1e-9)
+    # 1,000 pieces x 10 min + 15 min setup = 10,015 min = 166.92 h = 20.86 shifts of 8 h
+    assert rt["shifts_for_order"] == pytest.approx(10015 / 60 / 8, abs=1e-9)
 
 
 def test_six_heads_per_operator_rate_32_a_head_and_still_192_an_operator():
@@ -46,13 +46,13 @@ def test_six_heads_per_operator_rate_32_a_head_and_still_192_an_operator():
 def test_the_worked_example_rates_its_heads_at_the_machines_pace():
     out = run(EXAMPLE)
     rt = out["rate"]
-    # the machine limits: 13.667 min a head, 4.39 an hour, 35.12 a shift; 6 heads: 26.34 an hour (the known answer)
-    assert rt["per_head_hour"] == pytest.approx(60 / (13 + 2 / 3), abs=1e-9)
-    assert rt["per_head_shift"] == pytest.approx(480 / (13 + 2 / 3), abs=1e-9)
+    # the machine limits: 17.833 min a head, 3.36 an hour, 26.92 a shift; 6 heads: 20.19 an hour (the known answer)
+    assert rt["per_head_hour"] == pytest.approx(60 / (17 + 5 / 6), abs=1e-9)
+    assert rt["per_head_shift"] == pytest.approx(480 / (17 + 5 / 6), abs=1e-9)
     assert rt["per_job_hour"] == pytest.approx(out["capacity"]["pieces_per_machine_hour"], abs=1e-12)
-    assert round(rt["per_job_hour"], 1) == 26.3
-    # 4 heads at the machine's pace: 4 x 4.39 = 17.56 an hour
-    assert rt["per_operator_hour"] == pytest.approx(4 * 60 / (13 + 2 / 3), abs=1e-9)
+    assert round(rt["per_job_hour"], 1) == 20.2
+    # 4 heads at the machine's pace: 4 x 3.36 = 13.46 an hour
+    assert rt["per_operator_hour"] == pytest.approx(4 * 60 / (17 + 5 / 6), abs=1e-9)
 
 
 def test_a_longer_shift_changes_only_the_per_shift_numbers():
@@ -66,37 +66,38 @@ def test_a_longer_shift_changes_only_the_per_shift_numbers():
 def test_the_operator_model_off_has_no_operator_rate():
     rt = run(SMALL_LOGO, operator_model_on=False)["rate"]
     assert rt["per_operator_hour"] is None and rt["per_operator_shift"] is None
-    # 2.9333 min a head on one head
-    assert rt["per_head_hour"] == pytest.approx(60 / (2.5 + 26 / 60), abs=1e-9)
+    # 3.7667 min a head on one head
+    assert rt["per_head_hour"] == pytest.approx(60 / (2000 / 600 + 26 / 60), abs=1e-9)
 
 
 def test_a_head_waits_for_its_operator_only_when_the_operator_sets_the_pace():
     small = run(SMALL_LOGO)["operator"]
-    # 10 min the operator's round against 5.2333 min the head's own: it waits 4.7667 min a piece
-    assert small["head_wait_min"] == pytest.approx(10 - (2.5 + 14 / 60 + 2.5), abs=1e-9)
+    # 10 min the operator's round against 6.0667 min the head's own: it waits 3.9333 min a piece
+    assert small["head_wait_min"] == pytest.approx(10 - (2000 / 600 + 14 / 60 + 2.5), abs=1e-9)
     assert run(EXAMPLE)["operator"]["head_wait_min"] == 0
 
 
 def test_a_due_date_says_whether_the_order_fits_and_what_would_finish_it():
-    # 1,000 pieces at 10 min a head on one head: 166.67 machine hours. 14 days = 2 weeks = 92 machine hours: short
+    # 1,000 pieces at 10 min a head on one head + 15 min setup: 166.92 machine hours. 14 days = 92 machine hours: short
     due = run({**SMALL_LOGO, "due_date": (TODAY + timedelta(days=14)).isoformat()})["due"]
     assert due["days_left"] == 14 and due["weeks_left"] == pytest.approx(2)
     assert due["hours_available"] == pytest.approx(92, abs=1e-9)
-    assert due["hours_spare"] == pytest.approx(92 - 10000 / 60, abs=1e-9)
+    assert due["hours_spare"] == pytest.approx(92 - 10015 / 60, abs=1e-9)
     assert due["fits"] is False
-    # heads to finish by then: 10 min x 1,000 / (92 h x 60) = 1.81 heads, so 2; at 4 heads an operator: 1 person
-    assert due["heads_needed_exact"] == pytest.approx(10000 / (92 * 60), abs=1e-9)
+    # heads to finish by then: 10 min x 1,000 / (92 h x 60 − 15 min setup) = 1.82 heads, so 2; at 4 heads an
+    # operator: 1 person
+    assert due["heads_needed_exact"] == pytest.approx(10000 / (92 * 60 - 15), abs=1e-9)
     assert due["heads_needed"] == 2
     assert due["operators_needed_exact"] == pytest.approx(0.5) and due["people_needed"] == 1
-    # four weeks: 184 h, the order fits with 17.33 h to spare, on the one head it has
+    # four weeks: 184 h, the order fits with 17.08 h to spare, on the one head it has
     later = run({**SMALL_LOGO, "due_date": (TODAY + timedelta(days=28)).isoformat()})["due"]
-    assert later["fits"] is True and later["hours_spare"] == pytest.approx(184 - 10000 / 60, abs=1e-9)
+    assert later["fits"] is True and later["hours_spare"] == pytest.approx(184 - 10015 / 60, abs=1e-9)
     assert later["heads_needed"] == 1
 
 
 def test_a_due_date_with_the_operator_model_off_counts_heads_only():
     due = run({**SMALL_LOGO, "due_date": (TODAY + timedelta(days=7)).isoformat()}, operator_model_on=False)["due"]
-    # 2.9333 min a head x 1,000 = 48.89 h against 46 h: 1.06 heads, so 2; no people without the operator model
+    # 3.7667 min a head x 1,000 = 62.78 h against 46 h: 1.37 heads, so 2; no people without the operator model
     assert due["heads_needed"] == 2 and due["people_needed"] is None and due["operators_needed_exact"] is None
 
 
@@ -157,10 +158,10 @@ def test_the_due_date_chart_names_each_bar_for_what_it_is(saved_result):
     split = time.visuals[0]
     labels = [label for label, *_ in split.parts]
     assert labels[0].startswith("Machine hours to ") and labels[1] == "Short"
-    assert split.parts[0][2] == "92.00 h" and split.breakdown == [("The order needs", "166.67 h")]
+    assert split.parts[0][2] == "92.00 h" and split.breakdown == [("The order needs", "166.92 h")]
     # The tick bar measures the order against the hours to the due date, and says so; amber marks the shortfall
-    assert time.answer.ticks == (pytest.approx(166.6667, abs=1e-3), 92.0, True)
-    assert any(line.startswith("The bar: the order's 166.67 h against the 92.00 machine hours to") for line in time.answer.lines)
+    assert time.answer.ticks == (pytest.approx(166.9167, abs=1e-3), 92.0, True)
+    assert any(line.startswith("The bar: the order's 166.92 h against the 92.00 machine hours to") for line in time.answer.lines)
     # The heads and people that would finish by then sit beside the due line
     assert any(line.startswith("To finish by") and "2 heads of this kind and 1 person" in line for line in time.answer.lines)
 
@@ -170,7 +171,7 @@ def test_with_no_due_date_the_bar_is_a_week_yardstick_not_a_warning(saved_result
     time = next(s for s in exports.pdf_report(view, "en", "us").sections if s.key == "time")
     assert time.visuals == []
     assert time.answer.ticks[2] is False
-    assert any(line.startswith("The bar: the order's 166.67 h against one week, 46.0 machine hours on Machine 1, 1 head")
+    assert any(line.startswith("The bar: the order's 166.92 h against one week, 46.0 machine hours on Machine 1, 1 head")
                for line in time.answer.lines)
 
 

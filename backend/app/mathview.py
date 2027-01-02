@@ -271,6 +271,7 @@ N = {
     "needle_lb_order": ("Needle thread per order (lb)", "Hilo de aguja por orden (lb)"),
     "cones_exact": ("Cones, exact", "Conos, exacto"),
     "cones_up": ("Cones to buy", "Conos a comprar"),
+    "cones_length": ("Cones by length", "Conos por longitud"),
     "cones_min": ("Cones to buy, at least one per color", "Conos a comprar, al menos uno por color"),
     "bobbin_mm": ("Bobbin thread per stitch (mm)", "Hilo de bobina por puntada (mm)"),
     "bobbin_waste": ("Bobbin thread waste (%)", "Desperdicio de hilo de bobina (%)"),
@@ -326,11 +327,18 @@ N = {
     "cone_change_s": ("Cone change (s)", "Cambio de cono (s)"),
     "optional_s": ("Optional events per cycle (s)", "Eventos opcionales por ciclo (s)"),
     "speed": ("Machine speed (stitches a minute)", "Velocidad de la máquina (puntadas por minuto)"),
+    "running_pct": ("Average running speed (% of set speed)", "Velocidad media de trabajo (% de la velocidad fijada)"),
+    "running_spm": ("Average running speed (stitches a minute)", "Velocidad media de trabajo (puntadas por minuto)"),
+    "cycle_stitches": ("Stitches per cycle (every piece in the hoop)", "Puntadas por ciclo (cada pieza del bastidor)"),
+    "cycle_trims": ("Trims per cycle", "Cortes de hilo por ciclo"),
     "sew_min": ("Sewing time per cycle (min)", "Tiempo de costura por ciclo (min)"),
     "s_per_min": ("Seconds per minute", "Segundos por minuto"),
     "cycle_min": ("Cycle (min)", "Ciclo (min)"),
     "heads": ("Heads", "Cabezas"),
     "min_piece": ("Machine minutes per piece", "Minutos de máquina por pieza"),
+    "run_min_order": ("Machine minutes for the pieces", "Minutos de máquina para las piezas"),
+    "setup_min": ("Setup per order (min)", "Preparación por orden (min)"),
+    "run_min_available": ("Minutes to the due date left for the pieces", "Minutos hasta la entrega que quedan para las piezas"),
     "min_order": ("Machine minutes per order", "Minutos de máquina por orden"),
     "hours_order": ("Machine hours per order", "Horas de máquina por orden"),
     "min_per_hour": ("Minutes per hour", "Minutos por hora"),
@@ -571,11 +579,17 @@ def build(view: dict, lang: str, units: str) -> Builder:
             fs.append(cones_up)
         result = cones_up
     else:
+        # Rounded up by length alone; from Jan 1 it is named so, since the cones to buy are the line below it.
         cones_up = b.f("cones_up", round_up(total_exact.result), 0, "cones", n["cones_up"])
+        if "cones_to_buy" in n:
+            cones_up.label = b.name("cones_length")
         cones_min = b.f("cones_min", larger(cones_up.result, b.q("colors", iu.get("colors", 1), 0, src="input:colors")), 0, "cones",
                         n["cones_at_least_by_colors"])
         fs += [cones_up, cones_min]
-        result = cones_up
+        # With no per-color rows each color still needs its own cone, so what to buy is at least one per color
+        # (owner, Jan 1); a result saved before then bought the length's cones.
+        result = cones_min if "cones_to_buy" in n else cones_up
+    to_buy = result
     b.step("needle", fs, result)
 
     # 2. Bobbin thread
@@ -658,10 +672,21 @@ def build(view: dict, lang: str, units: str) -> Builder:
     changes = b.f("color_changes", sub(colors, ONE), 0, "", m["color_changes"])
     op = out.get("operator")
     heads = b.q("heads", m["heads"], 0, src="list")
-    stops = add(mul(changes.result, b.q("cc_s", values["color_change_s"], src="setting:color_change_s")),
-                mul(b.q("trims", iu["trims"], 0, src="input:trims"), b.q("trim_s", values["trim_s"], src="setting:trim_s")))
-    hoop_s = b.q("hoop_s", values["hoop_change_s"], src="setting:hoop_change_s")
+    # A result saved before Jan 1 sewed one logo per cycle at the set speed with no setup; its math stays as it was.
+    gang = "cycle_stitches" in m
+    trims_q = b.q("trims", iu["trims"], 0, src="input:trims")
     fs = [changes]
+    if gang:
+        # One cycle is one hoop: every piece in it is sewn and trimmed, while colors and the hoop change once.
+        cycle_st = b.f("cycle_stitches", mul(stitches, per_hoop), 0, "stitches", m["cycle_stitches"])
+        cycle_trims = b.f("cycle_trims", mul(trims_q, per_hoop), 0, "", iu["trims"] * iu["pieces_per_hoop"])
+        fs += [cycle_st, cycle_trims]
+        sewn, trims_r = cycle_st.result, cycle_trims.result
+    else:
+        sewn, trims_r = stitches, trims_q
+    stops = add(mul(changes.result, b.q("cc_s", values["color_change_s"], src="setting:color_change_s")),
+                mul(trims_r, b.q("trim_s", values["trim_s"], src="setting:trim_s")))
+    hoop_s = b.q("hoop_s", values["hoop_change_s"], src="setting:hoop_change_s")
     if op:
         # Whether the head is hooped on the machine, written as arithmetic so the XLSX follows it when Heads changes:
         # a single head (larger of 0 and 2 − heads is 1 only for one head) where the setting says "on the machine".
@@ -682,14 +707,17 @@ def build(view: dict, lang: str, units: str) -> Builder:
         if e["event"] == "bobbin_change":
             typed = iu.get("bobbin_stitches")
             life = b.q("bobbin_typed", typed, 0, src="input:bobbin_stitches") if typed else lasts.result
-            count = b.f("bobbin_changes", div(stitches, life), 6, "", e["per_cycle"])
+            count = b.f("bobbin_changes", mul(div(sewn, life), heads) if gang else div(stitches, life), 6, "",
+                        e["per_cycle"])
             sec = b.q("bobbin_change_s", values["bobbin_change_s"], src="setting:bobbin_change_s")
         elif e["event"] == "thread_break":
-            count = b.f("breaks", div(stitches, b.q("break_every", values["thread_break_every_st"], src="setting:thread_break_every_st")), 6, "", e["per_cycle"])
+            every = b.q("break_every", values["thread_break_every_st"], src="setting:thread_break_every_st")
+            count = b.f("breaks", div(mul(sewn, heads), every) if gang else div(stitches, every), 6, "", e["per_cycle"])
             sec = b.q("break_s", values["thread_break_s"], src="setting:thread_break_s")
         else:
             per_cone = [div(div(p, logos), cone) for p, cone in piece_m_r]
-            count = b.f("cone_changes", add(*per_cone) if len(per_cone) > 1 else per_cone[0], 6, "", e["per_cycle"])
+            cones_logo = add(*per_cone) if len(per_cone) > 1 else per_cone[0]
+            count = b.f("cone_changes", mul(cones_logo, per_hoop, heads) if gang else cones_logo, 6, "", e["per_cycle"])
             sec = b.q("cone_change_s", values["cone_change_s"], src="setting:cone_change_s")
         fs.append(count)
         optional_r.append(mul(count.result, sec))
@@ -699,7 +727,14 @@ def build(view: dict, lang: str, units: str) -> Builder:
         all_events = add(events.result, opt.result)
     else:
         all_events = events.result
-    sew = b.f("sew_min", div(stitches, b.q("speed", m["speed_spm"], 0, src="list")), 2, "min", m["sew_min"])
+    speed = b.q("speed", m["speed_spm"], 0, src="list")
+    if "running_speed_percent" in m:
+        pct = b.q("running_pct", m["running_speed_percent"], src="setting:running_speed_percent")
+        running = b.f("running_spm", mul(speed, div(pct, PCT)), 1, "", m["running_speed_spm"])
+        fs.append(running)
+        sew = b.f("sew_min", div(sewn, running.result), 2, "min", m["sew_min"])
+    else:
+        sew = b.f("sew_min", div(stitches, speed), 2, "min", m["sew_min"])
     cycle = b.f("cycle_min", add(sew.result, div(all_events, C("s_per_min", 60))), 2, "min", m["cycle_min"])
     fs += [sew, cycle]
     if op:
@@ -716,9 +751,17 @@ def build(view: dict, lang: str, units: str) -> Builder:
         fs += [head_machine, head_operator, head_pace]
     else:
         per_piece = b.f("min_piece", div(mul(cycle.result, logos), mul(heads, per_hoop)), 3, "min", m["min_per_piece"])
-    order_min = b.f("min_order", mul(per_piece.result, qty), 1, "min", m["min_per_order"])
+    setup = None
+    if "setup_min" in m:
+        setup = b.q("setup_min", m["setup_min"], src="setting:setup_min_per_order")
+        run_min = b.f("run_min_order", mul(per_piece.result, qty), 1, "min", m["run_min_per_order"])
+        order_min = b.f("min_order", add(run_min.result, setup), 1, "min", m["min_per_order"])
+        fs += [per_piece, run_min]
+    else:
+        order_min = b.f("min_order", mul(per_piece.result, qty), 1, "min", m["min_per_order"])
+        fs += [per_piece]
     order_h = b.f("hours_order", div(order_min.result, C("min_per_hour", 60)), 2, "h", m["hours_per_order"])
-    fs += [per_piece, order_min, order_h]
+    fs += [order_min, order_h]
     b.step("machine", fs, order_h)
 
     # 5. Capacity, in pieces; hours stay as the working detail
@@ -798,11 +841,20 @@ def build(view: dict, lang: str, units: str) -> Builder:
                         due["hours_available"])
         spare = b.f("hours_spare", sub(available.result, order_h.result), 2, "h", due["hours_spare"])
         head_min_due = head_pace.result if op else div(mul(cycle.result, logos), per_hoop)
-        heads_exact = b.f("heads_due_exact", div(mul(head_min_due, qty), mul(available.result, C("min_per_hour", 60))),
-                          2, "heads", due["heads_needed_exact"])
+        due_fs = [available, spare]
+        if setup is not None:
+            # The setup comes out of the time to the date before the pieces share what is left.
+            left = b.f("run_min_available", sub(mul(available.result, C("min_per_hour", 60)), setup), 1, "min",
+                       due["hours_available"] * 60 - m["setup_min"])
+            due_fs.append(left)
+            per_heads = left.result
+        else:
+            per_heads = mul(available.result, C("min_per_hour", 60))
+        heads_exact = b.f("heads_due_exact", div(mul(head_min_due, qty), per_heads), 2, "heads",
+                          due["heads_needed_exact"])
         heads_due = b.f("heads_due", round_up(heads_exact.result), 0, "head" if due["heads_needed"] == 1 else "heads",
                         due["heads_needed"])
-        due_fs = [available, spare, heads_exact, heads_due]
+        due_fs += [heads_exact, heads_due]
         result = heads_due
         if op:
             ops_due = b.f("operators_due", div(heads_due.result, per_operator), 4,
@@ -822,7 +874,7 @@ def build(view: dict, lang: str, units: str) -> Builder:
         fs = [cpp,
               b.f("cost_piece", mul(cpp.result, price), 4, "", k["thread_per_piece"]),
               b.f("cost_order", mul(total_exact.result, price), 2, "", k["thread_per_order_exact"]),
-              b.f("cost_order_up", mul(cones_up.result, price), 2, "", k["thread_per_order_up"])]
+              b.f("cost_order_up", mul(to_buy.result, price), 2, "", k["thread_per_order_up"])]
         b.step("cost", fs, fs[-1])
     return b
 
